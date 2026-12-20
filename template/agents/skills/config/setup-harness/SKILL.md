@@ -2,7 +2,7 @@
 name: setup-harness
 description: Bootstrap a project harness from the public Crucible CLI. Use when starting a project, installing crucible skills, or running the harness setup wizard.
 metadata:
-  version: "1.3.0"
+  version: "1.4.0"
   updated: "2026-12-20"
   dependencies: ""
 ---
@@ -24,13 +24,13 @@ cd cli
 npx tsx src/cli.ts --target <project-root>
 ```
 
-Non-TTY sessions must pass `--skills` and/or `--technologies`. Otherwise the CLI errors.
+Non-TTY sessions (agents, CI, pipes) must pass `--skills` and/or `--technologies`. Do not try to drive the keyboard menu. Otherwise the CLI errors.
 
 ```bash
 npx --yes github:Kiyameh/crucible#path:cli --skills conceptualize,implement --technologies react,css --target <project-root>
 ```
 
-Flags: `--target` (default cwd), `--skills`, `--technologies`, `--help`. `--source` and `--catalog` are optional local/dev overrides, not the default path.
+Flags: `--target` (default cwd), `--skills`, `--technologies`, `--yes`, `--help`. `--source` and `--catalog` are optional local/dev overrides, not the default path.
 
 ## 1. Target
 
@@ -42,7 +42,7 @@ Done when the target project root is known.
 
 If the session is non-TTY, or the user already passed `--skills` or `--technologies`, run the non-interactive command.
 
-Otherwise run `npx --yes github:Kiyameh/crucible#path:cli` in the target project so the TTY wizard can ask, in order: Concept, Design, Development, Stack (by technology), Content, Validation, Distribution. Empty phases are skipped.
+Otherwise run `npx --yes github:Kiyameh/crucible#path:cli` in the target project's own terminal so the person can use the keyboard menu (arrows, space, enter). Phases: Concept, Design, Development, Stack (by technology, filterable), Content, Validation, Distribution. Empty phases are skipped. Do not run that unflagged command from an agent session.
 
 Always-on categories (`config`, `tools`, `documentation`, `core`), `.cursor/rules/`, and `docs/` install without asking.
 
@@ -50,7 +50,7 @@ Overwrite policy: existing skills are replaced; existing rule files and docs fil
 
 Third-party skills come from the official remote at the catalog pin (SHA, not a branch). Fetch failures are recorded in `crucible-lock.json` under `failed`; the CLI continues.
 
-The CLI prints `crucible-lock.json` to stdout.
+Non-interactive runs print `crucible-lock.json` to stdout. Interactive TTY runs print a short summary instead.
 
 Done when the CLI exits 0 and `crucible-lock.json` exists at the target root.
 
