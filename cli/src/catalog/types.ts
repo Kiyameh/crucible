@@ -20,6 +20,7 @@ export interface CatalogSkill {
   description: string;
   phase: string;
   technology: string | null;
+  dependencies: readonly string[];
   origin: SkillOrigin;
 }
 

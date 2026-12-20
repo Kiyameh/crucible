@@ -1,7 +1,7 @@
 import type { CrucibleCatalog } from "../catalog/types.ts";
 
 export interface FetchedSkillTree {
-  files: Record<string, string>;
+  files: Record<string, string | Buffer>;
 }
 
 export interface ThirdPartyFetcher {
@@ -21,6 +21,8 @@ export interface InstallHarnessInput {
   technologies: readonly string[];
   fetcher: ThirdPartyFetcher;
   warn?: (message: string) => void;
+  installerVersion?: string;
+  sourceRevision?: string;
 }
 
 export interface InstalledSkillRecord {
@@ -42,6 +44,8 @@ export interface CrucibleLockfile {
   catalogVersion: string;
   installed: InstalledSkillRecord[];
   failed: FailedThirdPartyRecord[];
+  installerVersion?: string;
+  sourceRevision?: string;
 }
 
 export interface InstallHarnessResult {

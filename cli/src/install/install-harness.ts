@@ -1,6 +1,16 @@
-import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import { cpSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { resolveSkillNames } from "../catalog/resolve-skills.ts";
 import type { CatalogSkill } from "../catalog/types.ts";
+import {
+  CURSOR_RULES,
+  CURSOR_SKILLS,
+  PROJECT_DOCS,
+  TEMPLATE_DOCS,
+  TEMPLATE_RULES,
+  TEMPLATE_SKILLS,
+} from "../template-layout.ts";
 import type {
   CrucibleLockfile,
   FailedThirdPartyRecord,
@@ -9,11 +19,10 @@ import type {
   InstalledSkillRecord,
 } from "./types.ts";
 
-const RULES_DIR = path.join(".cursor", "rules");
-const DOCS_DIR = "docs";
 const LOCKFILE_NAME = "crucible-lock.json";
 
 export async function installHarness(input: InstallHarnessInput): Promise<InstallHarnessResult> {
+  warnUnknownSelections(input);
   const selected = resolveSelectedSkills(input);
   const installed: InstalledSkillRecord[] = [];
   const failed: FailedThirdPartyRecord[] = [];
@@ -27,7 +36,8 @@ export async function installHarness(input: InstallHarnessInput): Promise<Instal
           pin: skill.origin.pin,
           remotePath: skill.origin.remotePath,
         });
-        writeFetchedTree(path.join(input.cwd, skill.origin.dest), tree.files);
+        const destDir = resolveInsideRoot(input.cwd, skill.origin.dest);
+        writeFetchedTree(destDir, tree.files);
         installed.push({
           name: skill.name,
           origin: "third_party",
@@ -47,55 +57,113 @@ export async function installHarness(input: InstallHarnessInput): Promise<Instal
       }
       continue;
     }
-    const relativeDir = path.join(".cursor", "skills", skill.origin.path);
+    const destDir = path.join(CURSOR_SKILLS, skill.origin.path);
     copySkillDirectory(
-      path.join(input.sourceRoot, relativeDir),
-      path.join(input.cwd, relativeDir),
+      path.join(input.sourceRoot, TEMPLATE_SKILLS, skill.origin.path),
+      resolveInsideRoot(input.cwd, destDir),
     );
     installed.push({
       name: skill.name,
       origin: skill.origin.kind,
       pin: null,
-      dest: posixPath(relativeDir),
+      dest: posixPath(destDir),
     });
   }
 
-  copyMissingTree(path.join(input.sourceRoot, RULES_DIR), path.join(input.cwd, RULES_DIR));
-  copyMissingTree(path.join(input.sourceRoot, DOCS_DIR), path.join(input.cwd, DOCS_DIR));
+  copyMissingTree(path.join(input.sourceRoot, TEMPLATE_RULES), path.join(input.cwd, CURSOR_RULES));
+  copyMissingTree(path.join(input.sourceRoot, TEMPLATE_DOCS), path.join(input.cwd, PROJECT_DOCS));
 
   const lockfile: CrucibleLockfile = {
     catalogVersion: input.catalog.version,
     installed,
     failed,
+    ...(input.installerVersion !== undefined ? { installerVersion: input.installerVersion } : {}),
+    ...(input.sourceRevision !== undefined ? { sourceRevision: input.sourceRevision } : {}),
   };
   writeFileSync(path.join(input.cwd, LOCKFILE_NAME), `${JSON.stringify(lockfile, null, 2)}\n`);
   return { lockfile };
+}
+
+function warnUnknownSelections(input: InstallHarnessInput): void {
+  const catalogNames = new Set(input.catalog.skills.map((skill) => skill.name));
+  const catalogTechnologies = new Set(
+    input.catalog.skills.flatMap((skill) => (skill.technology ? [skill.technology] : [])),
+  );
+  for (const name of input.skills) {
+    if (!catalogNames.has(name)) {
+      input.warn?.(`Unknown skill: ${name}`);
+    }
+  }
+  for (const technology of input.technologies) {
+    if (!catalogTechnologies.has(technology)) {
+      input.warn?.(`Unknown technology: ${technology}`);
+    }
+  }
 }
 
 function resolveSelectedSkills(input: InstallHarnessInput): CatalogSkill[] {
   const alwaysOn = new Set(input.catalog.alwaysOnCategories);
   const selectedNames = new Set(input.skills);
   const selectedTechs = new Set(input.technologies);
-  return input.catalog.skills.filter((skill) => {
-    if (alwaysOn.has(skill.phase)) {
-      return true;
+  const byName = new Map(input.catalog.skills.map((skill) => [skill.name, skill]));
+  const requested = input.catalog.skills
+    .filter((skill) => {
+      if (alwaysOn.has(skill.phase)) {
+        return true;
+      }
+      if (selectedNames.has(skill.name)) {
+        return true;
+      }
+      if (skill.technology && selectedTechs.has(skill.technology)) {
+        return true;
+      }
+      return false;
+    })
+    .map((skill) => skill.name);
+  return resolveSkillNames(input.catalog.skills, requested).map((name) => {
+    const skill = byName.get(name);
+    if (skill === undefined) {
+      throw new Error(`Unknown skill: ${name}`);
     }
-    if (selectedNames.has(skill.name)) {
-      return true;
-    }
-    if (skill.technology && selectedTechs.has(skill.technology)) {
-      return true;
-    }
-    return false;
+    return skill;
   });
 }
 
 function copySkillDirectory(fromDir: string, toDir: string): void {
-  if (existsSync(toDir)) {
-    rmSync(toDir, { recursive: true, force: true });
+  if (!existsSync(fromDir) || !statSync(fromDir).isDirectory()) {
+    throw new Error(`Skill source is not a directory: ${fromDir}`);
   }
   mkdirSync(path.dirname(toDir), { recursive: true });
-  cpSync(fromDir, toDir, { recursive: true });
+  const stagingDir = uniqueSibling(toDir, "staging");
+  cpSync(fromDir, stagingDir, { recursive: true });
+  try {
+    replaceDirectory(stagingDir, toDir);
+  } catch (error) {
+    rmSync(stagingDir, { recursive: true, force: true });
+    throw error;
+  }
+}
+
+function replaceDirectory(stagingDir: string, toDir: string): void {
+  const backupDir = existsSync(toDir) ? uniqueSibling(toDir, "bak") : undefined;
+  if (backupDir !== undefined) {
+    renameSync(toDir, backupDir);
+  }
+  try {
+    renameSync(stagingDir, toDir);
+  } catch (error) {
+    if (backupDir !== undefined && existsSync(backupDir) && !existsSync(toDir)) {
+      renameSync(backupDir, toDir);
+    }
+    throw error;
+  }
+  if (backupDir !== undefined) {
+    rmSync(backupDir, { recursive: true, force: true });
+  }
+}
+
+function uniqueSibling(targetDir: string, label: string): string {
+  return `${targetDir}.${label}-${randomBytes(8).toString("hex")}`;
 }
 
 function copyMissingTree(fromDir: string, toDir: string): void {
@@ -136,13 +204,32 @@ function posixPath(value: string): string {
   return value.split(path.sep).join("/");
 }
 
-function writeFetchedTree(destDir: string, files: Record<string, string>): void {
+function writeFetchedTree(destDir: string, files: Record<string, string | Buffer>): void {
+  const targets: Array<{ targetPath: string; contents: string | Buffer }> = [];
+  for (const [relativePath, contents] of Object.entries(files)) {
+    targets.push({ targetPath: resolveInsideRoot(destDir, relativePath), contents });
+  }
   if (existsSync(destDir)) {
     rmSync(destDir, { recursive: true, force: true });
   }
-  for (const [relativePath, contents] of Object.entries(files)) {
-    const targetPath = path.join(destDir, relativePath);
+  for (const { targetPath, contents } of targets) {
     mkdirSync(path.dirname(targetPath), { recursive: true });
     writeFileSync(targetPath, contents);
   }
+}
+
+function resolveInsideRoot(root: string, relativePath: string): string {
+  if (path.isAbsolute(relativePath)) {
+    throw new Error(`Path escapes destination: ${relativePath}`);
+  }
+  const rootDir = path.resolve(root);
+  const resolved = path.resolve(rootDir, relativePath);
+  const relative = path.relative(rootDir, resolved);
+  if (relative === "") {
+    return resolved;
+  }
+  if (relative.startsWith("..") || path.isAbsolute(relative)) {
+    throw new Error(`Path escapes destination: ${relativePath}`);
+  }
+  return resolved;
 }

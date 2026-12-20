@@ -3,8 +3,8 @@ name: specs-store
 description: "Repository storage adapter and conventions for reading, creating, and updating specs and issues under docs/specs/."
 metadata:
   version: "1.0.0"
-  updated: "2026-12-19"
-  dependencies: "triage"
+  updated: "2026-12-20"
+  dependencies: ""
 ---
 
 # Specs Store

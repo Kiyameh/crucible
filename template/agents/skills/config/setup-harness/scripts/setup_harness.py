@@ -222,27 +222,34 @@ def resolve_skills(
     requested.extend(selected_names)
     requested.extend(skills_for_technologies(skills, technologies))
 
+    known = set(skills)
+    for name in requested:
+        if name not in known:
+            raise HarnessError(f"Unknown skill: {name}")
+    for skill in skills.values():
+        for dependency in skill["dependencies"]:
+            if str(dependency) not in known:
+                raise HarnessError(f"Unknown skill: {dependency}")
+
     resolved: List[str] = []
     visiting: Set[str] = set()
     visited: Set[str] = set()
 
-    def visit(name: str) -> None:
+    def visit(name: str, stack: List[str]) -> None:
         if name in visited:
             return
         if name in visiting:
-            return
-        skill = skills.get(name)
-        if skill is None:
-            raise HarnessError(f"Unknown skill: {name}")
+            raise HarnessError("Circular skill dependency: " + " -> ".join([*stack, name]))
+        skill = skills[name]
         visiting.add(name)
         for dependency in skill["dependencies"]:
-            visit(str(dependency))
+            visit(str(dependency), [*stack, name])
         visiting.remove(name)
         visited.add(name)
         resolved.append(name)
 
     for name in requested:
-        visit(name)
+        visit(name, [])
     return resolved
 
 
@@ -252,10 +259,33 @@ def copy_skill(source_root: Path, target_root: Path, skill: Dict[str, object]) -
     target_dir = target_root / SKILLS_RELATIVE_DIR / relative_dir
     if not source_dir.is_dir():
         raise HarnessError(f"Skill directory missing: {source_dir}")
-    if target_dir.exists():
-        shutil.rmtree(target_dir)
     target_dir.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copytree(source_dir, target_dir)
+    staging_dir = _unique_sibling(target_dir, "staging")
+    shutil.copytree(source_dir, staging_dir)
+    try:
+        _replace_directory(staging_dir, target_dir)
+    except Exception:
+        if staging_dir.exists():
+            shutil.rmtree(staging_dir, ignore_errors=True)
+        raise
+
+
+def _unique_sibling(target: Path, label: str) -> Path:
+    return target.with_name(f"{target.name}.{label}-{os.urandom(8).hex()}")
+
+
+def _replace_directory(staging_dir: Path, target_dir: Path) -> None:
+    backup_dir = _unique_sibling(target_dir, "bak") if target_dir.exists() else None
+    if backup_dir is not None:
+        target_dir.rename(backup_dir)
+    try:
+        staging_dir.rename(target_dir)
+    except Exception:
+        if backup_dir is not None and backup_dir.exists() and not target_dir.exists():
+            backup_dir.rename(target_dir)
+        raise
+    if backup_dir is not None:
+        shutil.rmtree(backup_dir)
 
 
 def copy_missing_tree(source_dir: Path, target_dir: Path) -> Tuple[List[str], List[str]]:

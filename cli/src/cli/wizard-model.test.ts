@@ -12,6 +12,7 @@ const catalog: CrucibleCatalog = {
       description: "Always on",
       phase: "config",
       technology: null,
+      dependencies: [],
       origin: { kind: "own", path: "config/setup-harness" },
     },
     {
@@ -19,6 +20,7 @@ const catalog: CrucibleCatalog = {
       description: "Turn an idea into a spec",
       phase: "concept",
       technology: null,
+      dependencies: [],
       origin: { kind: "own", path: "concept/conceptualize" },
     },
     {
@@ -26,6 +28,7 @@ const catalog: CrucibleCatalog = {
       description: "Implement a spec",
       phase: "development",
       technology: null,
+      dependencies: [],
       origin: { kind: "own", path: "development/implement" },
     },
     {
@@ -33,6 +36,7 @@ const catalog: CrucibleCatalog = {
       description: "CSS rules",
       phase: "stack",
       technology: "css",
+      dependencies: [],
       origin: { kind: "own", path: "stack/css/css-conventions" },
     },
     {
@@ -40,6 +44,7 @@ const catalog: CrucibleCatalog = {
       description: "CSS modules",
       phase: "stack",
       technology: "css",
+      dependencies: [],
       origin: { kind: "own", path: "stack/css/css-modules" },
     },
     {
@@ -47,6 +52,7 @@ const catalog: CrucibleCatalog = {
       description: "Firebase CLI",
       phase: "stack",
       technology: "firebase",
+      dependencies: [],
       origin: {
         kind: "third_party",
         remote: "https://github.com/firebase/agent-skills.git",

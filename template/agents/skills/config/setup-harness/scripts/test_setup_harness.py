@@ -89,7 +89,7 @@ class CatalogAndResolveTests(unittest.TestCase):
         write_skill(self.source, "stack/css/css-conventions", "css-conventions")
         write_skill(self.source, "development/implement", "implement", "specs-store")
         write_skill(self.source, "documentation/specs-store", "specs-store", "triage")
-        write_skill(self.source, "development/triage", "triage", "specs-store")
+        write_skill(self.source, "development/triage", "triage")
         (self.source / ".cursor" / "skills" / "content").mkdir(parents=True, exist_ok=True)
         (self.source / ".cursor" / "rules").mkdir(parents=True, exist_ok=True)
         (self.source / ".cursor" / "rules" / "clean-code.mdc").write_text("rule", encoding="utf-8")
@@ -137,6 +137,19 @@ class CatalogAndResolveTests(unittest.TestCase):
             resolve_skills(skills, ["missing-skill"], [])
         with self.assertRaises(HarnessError):
             resolve_skills(skills, [], ["unknown-tech"])
+
+    def test_unknown_declared_dependency_fails_before_resolution(self) -> None:
+        write_skill(self.source, "development/broken", "broken", "does-not-exist")
+        skills = discover_skills(self.source)
+        with self.assertRaisesRegex(HarnessError, "Unknown skill: does-not-exist"):
+            resolve_skills(skills, ["conceptualize"], [])
+
+    def test_circular_dependency_fails(self) -> None:
+        write_skill(self.source, "development/alpha", "alpha", "beta")
+        write_skill(self.source, "development/beta", "beta", "alpha")
+        skills = discover_skills(self.source)
+        with self.assertRaisesRegex(HarnessError, "Circular skill dependency"):
+            resolve_skills(skills, ["alpha"], [])
 
 
 class InstallTests(unittest.TestCase):

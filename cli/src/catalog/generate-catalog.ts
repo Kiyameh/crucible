@@ -1,5 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { CURSOR_SKILLS_POSIX } from "../template-layout.ts";
+import { resolveSkillNames } from "./resolve-skills.ts";
 import type {
   CatalogSkill,
   CrucibleCatalog,
@@ -9,7 +11,9 @@ import type {
 } from "./types.ts";
 
 export const ALWAYS_ON_CATEGORIES = ["config", "tools", "documentation", "core"] as const;
-const STACK_CATEGORY = "stack";
+export const STACK_CATEGORY = "stack";
+const DEFAULT_CATALOG_VERSION = "1";
+const SKILL_FILENAME = "SKILL.md";
 
 export function generateCatalog(input: GenerateCatalogInput): CrucibleCatalog {
   const inspiredMatchers = input.inspiredPaths.map(normalizePath);
@@ -18,7 +22,7 @@ export function generateCatalog(input: GenerateCatalogInput): CrucibleCatalog {
   const skills: CatalogSkill[] = [];
 
   for (const scannedSkill of scanned) {
-    if (isCoveredByThirdPartyStub(scannedSkill.relativeDir, thirdPartyDests, input.thirdPartyStubs)) {
+    if (isCoveredByThirdPartyStub(scannedSkill.relativeDir, thirdPartyDests)) {
       continue;
     }
     const origin: OriginKind = isInspired(scannedSkill.relativeDir, inspiredMatchers)
@@ -29,6 +33,7 @@ export function generateCatalog(input: GenerateCatalogInput): CrucibleCatalog {
       description: scannedSkill.description,
       phase: scannedSkill.phase,
       technology: scannedSkill.technology,
+      dependencies: scannedSkill.dependencies,
       origin: {
         kind: origin,
         path: scannedSkill.relativeDir,
@@ -40,10 +45,14 @@ export function generateCatalog(input: GenerateCatalogInput): CrucibleCatalog {
     skills.push(skillFromStub(stub));
   }
 
+  resolveSkillNames(
+    skills,
+    skills.map((skill) => skill.name),
+  );
   skills.sort(compareSkills);
 
   return {
-    version: input.version ?? "1",
+    version: input.version ?? DEFAULT_CATALOG_VERSION,
     alwaysOnCategories: ALWAYS_ON_CATEGORIES,
     skills,
   };
@@ -55,6 +64,7 @@ function skillFromStub(stub: ThirdPartyStub): CatalogSkill {
     description: stub.description,
     phase: stub.phase,
     technology: stub.technology,
+    dependencies: [],
     origin: {
       kind: "third_party",
       remote: stub.remote,
@@ -72,16 +82,8 @@ function isInspired(relativeDir: string, inspiredMatchers: readonly string[]): b
   });
 }
 
-function isCoveredByThirdPartyStub(
-  relativeDir: string,
-  dests: Set<string>,
-  stubs: readonly ThirdPartyStub[],
-): boolean {
-  const dest = normalizePath(`.cursor/skills/${relativeDir}`);
-  if (dests.has(dest)) {
-    return true;
-  }
-  return stubs.some((stub) => normalizePath(stub.dest) === dest);
+function isCoveredByThirdPartyStub(relativeDir: string, dests: Set<string>): boolean {
+  return dests.has(normalizePath(`${CURSOR_SKILLS_POSIX}/${relativeDir}`));
 }
 
 interface ScannedSkill {
@@ -89,6 +91,7 @@ interface ScannedSkill {
   description: string;
   phase: string;
   technology: string | null;
+  dependencies: readonly string[];
   relativeDir: string;
 }
 
@@ -116,6 +119,7 @@ function scanInRepoSkills(skillsRoot: string): ScannedSkill[] {
       description: frontmatter.description ?? "",
       phase,
       technology,
+      dependencies: frontmatter.dependencies,
       relativeDir,
     });
   }
@@ -139,7 +143,7 @@ function listSkillFiles(skillsRoot: string): string[] {
         walk(fullPath);
         continue;
       }
-      if (entry.isFile() && entry.name === "SKILL.md") {
+      if (entry.isFile() && entry.name === SKILL_FILENAME) {
         files.push(fullPath);
       }
     }
@@ -149,13 +153,17 @@ function listSkillFiles(skillsRoot: string): string[] {
   return files.sort((left, right) => left.localeCompare(right));
 }
 
-function parseFrontmatter(text: string): { name?: string; description?: string } {
+function parseFrontmatter(text: string): {
+  name?: string;
+  description?: string;
+  dependencies: string[];
+} {
   if (!text.startsWith("---")) {
-    return {};
+    return { dependencies: [] };
   }
   const endIndex = text.indexOf("\n---", 3);
   if (endIndex === -1) {
-    return {};
+    return { dependencies: [] };
   }
 
   const fields: Record<string, string> = {};
@@ -192,7 +200,9 @@ function parseFrontmatter(text: string): { name?: string; description?: string }
   }
   flush();
 
-  const parsed: { name?: string; description?: string } = {};
+  const parsed: { name?: string; description?: string; dependencies: string[] } = {
+    dependencies: parseDependencies(fields.dependencies),
+  };
   if (fields.name) {
     parsed.name = fields.name;
   }
@@ -200,6 +210,13 @@ function parseFrontmatter(text: string): { name?: string; description?: string }
     parsed.description = fields.description;
   }
   return parsed;
+}
+
+function parseDependencies(rawValue: string | undefined): string[] {
+  if (!rawValue?.trim()) {
+    return [];
+  }
+  return rawValue.split(",").map((part) => part.trim()).filter(Boolean);
 }
 
 function unquote(value: string): string {

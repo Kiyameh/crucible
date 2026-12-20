@@ -6,12 +6,18 @@ import { test } from "node:test";
 import { generateCatalog } from "./generate-catalog.ts";
 import type { ThirdPartyStub } from "./types.ts";
 
-function writeSkill(root: string, relativeDir: string, name: string, description: string): void {
+function writeSkill(
+  root: string,
+  relativeDir: string,
+  name: string,
+  description: string,
+  dependencies = "",
+): void {
   const dir = path.join(root, relativeDir);
   mkdirSync(dir, { recursive: true });
   writeFileSync(
     path.join(dir, "SKILL.md"),
-    `---\nname: ${name}\ndescription: ${description}\n---\n\n# ${name}\n`,
+    `---\nname: ${name}\ndescription: ${description}\nmetadata:\n  dependencies: "${dependencies}"\n---\n\n# ${name}\n`,
   );
 }
 
@@ -36,6 +42,65 @@ test("generateCatalog classifies in-repo skills as own or inspired_by", () => {
     assert.equal(byName["react-best-practices"]?.origin.kind, "inspired_by");
     assert.equal(byName["react-best-practices"]?.technology, "react");
     assert.equal(byName["react-best-practices"]?.phase, "stack");
+  } finally {
+    rmSync(skillsRoot, { recursive: true, force: true });
+  }
+});
+
+test("generateCatalog derives phase and technology from the skill directory", () => {
+  const skillsRoot = mkdtempSync(path.join(tmpdir(), "crucible-catalog-"));
+  try {
+    writeSkill(skillsRoot, "core/naming-conventions", "naming-conventions", "Naming rules.");
+    writeSkill(skillsRoot, "stack/astro/astro-page", "astro-page", "Astro pages.");
+
+    const catalog = generateCatalog({
+      skillsRoot,
+      inspiredPaths: [],
+      thirdPartyStubs: [],
+    });
+
+    const byName = Object.fromEntries(catalog.skills.map((skill) => [skill.name, skill]));
+    assert.equal(byName["naming-conventions"]?.phase, "core");
+    assert.equal(byName["naming-conventions"]?.technology, null);
+    assert.equal(byName["astro-page"]?.phase, "stack");
+    assert.equal(byName["astro-page"]?.technology, "astro");
+  } finally {
+    rmSync(skillsRoot, { recursive: true, force: true });
+  }
+});
+
+test("generateCatalog parses dependencies and rejects unknown or circular graphs", () => {
+  const skillsRoot = mkdtempSync(path.join(tmpdir(), "crucible-catalog-"));
+  try {
+    writeSkill(skillsRoot, "concept/conceptualize", "conceptualize", "Turn an idea into a spec.", "grill-me");
+    writeSkill(skillsRoot, "tools/grill-me", "grill-me", "Ask clarifying questions.");
+    const catalog = generateCatalog({
+      skillsRoot,
+      inspiredPaths: [],
+      thirdPartyStubs: [],
+    });
+    const conceptualize = catalog.skills.find((skill) => skill.name === "conceptualize");
+    assert.deepEqual(conceptualize?.dependencies, ["grill-me"]);
+
+    writeSkill(skillsRoot, "development/broken", "broken", "Broken skill.", "does-not-exist");
+    assert.throws(
+      () => generateCatalog({ skillsRoot, inspiredPaths: [], thirdPartyStubs: [] }),
+      /Unknown skill: does-not-exist/,
+    );
+  } finally {
+    rmSync(skillsRoot, { recursive: true, force: true });
+  }
+});
+
+test("generateCatalog rejects circular skill dependencies", () => {
+  const skillsRoot = mkdtempSync(path.join(tmpdir(), "crucible-catalog-"));
+  try {
+    writeSkill(skillsRoot, "development/alpha", "alpha", "Alpha skill.", "beta");
+    writeSkill(skillsRoot, "development/beta", "beta", "Beta skill.", "alpha");
+    assert.throws(
+      () => generateCatalog({ skillsRoot, inspiredPaths: [], thirdPartyStubs: [] }),
+      /Circular skill dependency/,
+    );
   } finally {
     rmSync(skillsRoot, { recursive: true, force: true });
   }
