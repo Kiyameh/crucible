@@ -23,6 +23,13 @@ test("parseArgs defaults to an interactive setup with no skill flags", () => {
   assert.deepEqual(parsed.skills, []);
   assert.deepEqual(parsed.technologies, []);
   assert.equal(parsed.help, false);
+  assert.equal(parsed.yes, false);
+});
+
+test("parseArgs sets yes for --yes", () => {
+  const parsed = parseArgs(["--yes", "--skills", "conceptualize"]);
+  assert.equal(parsed.yes, true);
+  assert.equal(parsed.interactive, false);
 });
 
 test("parseArgs sets help for --help and -h", () => {

@@ -1,20 +1,21 @@
 #!/usr/bin/env node
-import { createInterface } from "node:readline/promises";
-import { stdin as input, stdout as output } from "node:process";
+import * as p from "@clack/prompts";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import { rmSync } from "node:fs";
+import { stdin as input } from "node:process";
 import { runCli } from "./cli/run-cli.ts";
 import { fetchTemplate } from "./cli/fetch-template.ts";
 import { runSetup } from "./cli/run-setup.ts";
 import { DEFAULT_CATALOG_URL, loadCatalog } from "./catalog/load-catalog.ts";
 import { createGitFetcher } from "./install/git-fetcher.ts";
+import { createClackWizard } from "./cli/clack-wizard.ts";
+import type { InstallProgress } from "./cli/install-progress.ts";
 
 async function main(): Promise<void> {
   const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
   const isTty = input.isTTY === true;
-  let promptIo: ReturnType<typeof createInterface> | undefined;
   let cleanupRoot: string | undefined;
   try {
     await runCli({
@@ -27,10 +28,7 @@ async function main(): Promise<void> {
       loadCatalog,
       runSetup,
       createFetcher: createGitFetcher,
-      prompt: (message) => {
-        promptIo ??= createInterface({ input, output });
-        return promptIo.question(`${message}\n> `);
-      },
+      wizard: createClackWizard(),
       warn: (message) => {
         process.stderr.write(`${message}\n`);
       },
@@ -40,13 +38,28 @@ async function main(): Promise<void> {
         cleanupRoot = fetched.cleanupRoot;
         return fetched.sourceRoot;
       },
+      progress: createClackProgress(),
     });
   } finally {
-    promptIo?.close();
     if (cleanupRoot) {
       rmSync(cleanupRoot, { recursive: true, force: true });
     }
   }
+}
+
+function createClackProgress(): InstallProgress {
+  const spin = p.spinner();
+  return {
+    start(message) {
+      spin.start(message);
+    },
+    succeed(message) {
+      spin.stop(message);
+    },
+    fail(message) {
+      spin.stop(message);
+    },
+  };
 }
 
 function ensureGit(): void {

@@ -4,6 +4,8 @@ export { installHarness } from "./install/install-harness.ts";
 export { runSetup } from "./cli/run-setup.ts";
 export { parseArgs } from "./cli/parse-args.ts";
 export { buildWizardModel } from "./cli/wizard-model.ts";
+export { SetupCancelled, isSetupCancelled } from "./cli/wizard-ui.ts";
+export type { WizardUi } from "./cli/wizard-ui.ts";
 export { createGitFetcher } from "./install/git-fetcher.ts";
 export type { CrucibleCatalog, CatalogSkill, ThirdPartyStub } from "./catalog/types.ts";
 export type { InstallHarnessInput, ThirdPartyFetcher, CrucibleLockfile } from "./install/types.ts";

@@ -2,8 +2,8 @@ import type { CrucibleCatalog } from "../catalog/types.ts";
 import { installHarness } from "../install/install-harness.ts";
 import type { InstallHarnessResult, ThirdPartyFetcher } from "../install/types.ts";
 import { STACK_CATEGORY } from "../catalog/generate-catalog.ts";
-import { splitCsv } from "./split-csv.ts";
 import { buildWizardModel } from "./wizard-model.ts";
+import { SetupCancelled, type WizardChoice, type WizardUi } from "./wizard-ui.ts";
 
 export interface RunSetupInput {
   cwd: string;
@@ -11,10 +11,11 @@ export interface RunSetupInput {
   technologies: readonly string[];
   interactive: boolean;
   isTty?: boolean;
+  skipConfirm?: boolean;
   loadCatalog: () => Promise<CrucibleCatalog>;
   sourceRoot: string;
   fetcher: ThirdPartyFetcher;
-  prompt: (message: string) => Promise<string>;
+  wizard: WizardUi;
   warn?: (message: string) => void;
   installerVersion?: string;
   sourceRevision?: string;
@@ -31,9 +32,19 @@ export async function runSetup(input: RunSetupInput): Promise<InstallHarnessResu
   let skills = [...input.skills];
   let technologies = [...input.technologies];
   if (input.interactive) {
-    const selection = await promptWizard(catalog, input.prompt);
+    input.wizard.start?.();
+    const selection = await promptWizard(catalog, input.wizard);
     skills = selection.skills;
     technologies = selection.technologies;
+    if (!input.skipConfirm) {
+      const confirmed = unwrap(
+        await input.wizard.confirm({ skills, technologies }),
+        "cancel",
+      );
+      if (!confirmed) {
+        throw new SetupCancelled("declined");
+      }
+    }
   }
   return installHarness({
     cwd: input.cwd,
@@ -50,7 +61,7 @@ export async function runSetup(input: RunSetupInput): Promise<InstallHarnessResu
 
 async function promptWizard(
   catalog: CrucibleCatalog,
-  prompt: (message: string) => Promise<string>,
+  wizard: WizardUi,
 ): Promise<{ skills: string[]; technologies: string[] }> {
   const model = buildWizardModel(catalog);
   const skills: string[] = [];
@@ -60,25 +71,20 @@ async function promptWizard(
       if (phase.technologies.length === 0) {
         continue;
       }
-      const lines = phase.technologies
-        .map((technology) => `- ${technology.id} (${technology.skillNames.join(", ")})`)
-        .join("\n");
-      const answer = await prompt(`Stack — choose technologies:\n${lines}\nComma-separated technologies:`);
-      technologies.push(...splitCsv(answer));
+      technologies.push(...unwrap(await wizard.selectTechnologies(phase.technologies), "cancel"));
       continue;
     }
     if (phase.skills.length === 0) {
       continue;
     }
-    const lines = phase.skills.map((skill) => `- ${skill.name}: ${skill.description}`).join("\n");
-    const answer = await prompt(
-      `${titleCase(phase.id)} — choose skills:\n${lines}\nComma-separated skill names:`,
-    );
-    skills.push(...splitCsv(answer));
+    skills.push(...unwrap(await wizard.selectSkills(phase.id, phase.skills), "cancel"));
   }
   return { skills, technologies };
 }
 
-function titleCase(value: string): string {
-  return value.charAt(0).toUpperCase() + value.slice(1);
+function unwrap<T>(choice: WizardChoice<T>, reason: "cancel"): T {
+  if (choice.cancelled) {
+    throw new SetupCancelled(reason);
+  }
+  return choice.value;
 }

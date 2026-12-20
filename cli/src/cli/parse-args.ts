@@ -4,6 +4,7 @@ export interface ParsedCliArgs {
   skills: string[];
   technologies: string[];
   interactive: boolean;
+  yes: boolean;
   help: boolean;
   target: string;
   source?: string;
@@ -19,6 +20,7 @@ export function parseArgs(argv: readonly string[]): ParsedCliArgs {
     skills,
     technologies,
     interactive: !hasSelectionFlags,
+    yes: flags.yes !== undefined,
     help: flags.help !== undefined || flags.h !== undefined,
     target: flags.target ?? process.cwd(),
   };

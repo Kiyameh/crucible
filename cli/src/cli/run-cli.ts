@@ -2,18 +2,26 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import type { CrucibleCatalog } from "../catalog/types.ts";
-import type { InstallHarnessResult, ThirdPartyFetcher } from "../install/types.ts";
+import type { CrucibleLockfile, InstallHarnessResult, ThirdPartyFetcher } from "../install/types.ts";
+import type { InstallProgress } from "./install-progress.ts";
 import { parseArgs } from "./parse-args.ts";
 import { resolveSourceRoot } from "./resolve-source-root.ts";
 import type { RunSetupInput } from "./run-setup.ts";
+import { isSetupCancelled, type WizardUi } from "./wizard-ui.ts";
 
 export const USAGE = `Usage: crucible [options]
 
 Install the Crucible agent harness into a project.
 
+With a TTY and no selection flags, an interactive menu (arrows, space, enter)
+asks for optional skills by phase. Always-on categories install without asking.
+
+Without a TTY, pass --skills and/or --technologies.
+
 Options:
   --skills <csv>          Comma-separated skill names
   --technologies <csv>    Comma-separated technology ids
+  --yes                   Skip the install confirmation
   --target <dir>          Destination project directory
   --source <dir>          Local template root (template/)
   --catalog <path-or-url> Catalog JSON path or URL
@@ -32,10 +40,11 @@ export interface RunCliInput {
   loadCatalog: (source: string) => Promise<CrucibleCatalog>;
   runSetup: (input: RunSetupInput) => Promise<InstallHarnessResult>;
   createFetcher: () => ThirdPartyFetcher;
-  prompt: (message: string) => Promise<string>;
+  wizard: WizardUi;
   warn: (message: string) => void;
   ensureGit: () => void;
   cloneSource: () => string;
+  progress?: InstallProgress;
 }
 
 export async function runCli(input: RunCliInput): Promise<void> {
@@ -51,24 +60,81 @@ export async function runCli(input: RunCliInput): Promise<void> {
   const catalogSource =
     args.catalog ?? (existsSync(bundledCatalog) ? bundledCatalog : input.defaultCatalogUrl);
   const resolvedSource = resolveSourceRoot(args.source, input.packageRoot, input.env);
-  const sourceRoot = resolvedSource ?? input.cloneSource();
+  const progress = args.interactive && input.isTty ? input.progress : undefined;
+  const sourceRoot = resolvedSource ?? cloneWithProgress(input.cloneSource, progress);
   const installerVersion = readPackageVersion(input.packageRoot);
   const sourceRevision = readSourceRevision(sourceRoot);
-  const result = await input.runSetup({
-    cwd: args.target,
-    skills: args.skills,
-    technologies: args.technologies,
-    interactive: args.interactive,
-    isTty: input.isTty,
-    loadCatalog: () => input.loadCatalog(catalogSource),
-    sourceRoot,
-    fetcher: input.createFetcher(),
-    prompt: input.prompt,
-    warn: input.warn,
-    ...(installerVersion !== undefined ? { installerVersion } : {}),
-    ...(sourceRevision !== undefined ? { sourceRevision } : {}),
-  });
+  let result: InstallHarnessResult;
+  try {
+    result = await input.runSetup({
+      cwd: args.target,
+      skills: args.skills,
+      technologies: args.technologies,
+      interactive: args.interactive,
+      isTty: input.isTty,
+      ...(args.yes ? { skipConfirm: true } : {}),
+      loadCatalog: () => input.loadCatalog(catalogSource),
+      sourceRoot,
+      fetcher: wrapFetcher(input.createFetcher(), progress),
+      wizard: input.wizard,
+      warn: input.warn,
+      ...(installerVersion !== undefined ? { installerVersion } : {}),
+      ...(sourceRevision !== undefined ? { sourceRevision } : {}),
+    });
+  } catch (error) {
+    if (isSetupCancelled(error)) {
+      return;
+    }
+    throw error;
+  }
+  if (args.interactive) {
+    input.wizard.finish?.(formatInteractiveSummary(result.lockfile, args.target));
+    return;
+  }
   input.stdout.write(`${JSON.stringify(result.lockfile, null, 2)}\n`);
+}
+
+export function formatInteractiveSummary(lockfile: CrucibleLockfile, target: string): string {
+  const lockfilePath = path.join(target, "crucible-lock.json");
+  const installed = lockfile.installed.length;
+  const failed = lockfile.failed.length;
+  const installedPart = `${installed} skill${installed === 1 ? "" : "s"}`;
+  const failedPart = failed === 0 ? "no failed fetches" : `${failed} failed fetch${failed === 1 ? "" : "es"}`;
+  return `Installed ${installedPart}, ${failedPart}. Lockfile: ${lockfilePath}`;
+}
+
+function cloneWithProgress(cloneSource: () => string, progress: InstallProgress | undefined): string {
+  if (!progress) {
+    return cloneSource();
+  }
+  progress.start("Fetching Crucible template");
+  try {
+    const sourceRoot = cloneSource();
+    progress.succeed("Fetched template");
+    return sourceRoot;
+  } catch (error) {
+    progress.fail("Failed to fetch template");
+    throw error;
+  }
+}
+
+function wrapFetcher(fetcher: ThirdPartyFetcher, progress: InstallProgress | undefined): ThirdPartyFetcher {
+  if (!progress) {
+    return fetcher;
+  }
+  return {
+    async fetchSkill(request) {
+      progress.start(`Fetching ${request.name}`);
+      try {
+        const tree = await fetcher.fetchSkill(request);
+        progress.succeed(`Fetched ${request.name}`);
+        return tree;
+      } catch (error) {
+        progress.fail(`Failed ${request.name}`);
+        throw error;
+      }
+    },
+  };
 }
 
 function readPackageVersion(packageRoot: string): string | undefined {
