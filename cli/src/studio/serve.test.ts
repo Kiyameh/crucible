@@ -385,6 +385,12 @@ test("GET / is the Skills map chrome", async () => {
     assert.match(response.body, /id="dependency-svg"/);
     assert.match(response.body, /Search skills/);
     assert.match(response.body, /Depends on/);
+    assert.match(response.body, /id="tt-confirm-btn"/);
+    assert.match(response.body, /id="tt-cancel-btn"/);
+    assert.match(response.body, /id="tt-remove-last-btn"/);
+    assert.match(response.body, />Confirm</);
+    assert.match(response.body, />Cancel</);
+    assert.match(response.body, /Remove last/);
     assert.equal(response.body.includes("Skills map will appear here."), false);
   } finally {
     rmSync(project, { recursive: true, force: true });

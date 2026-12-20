@@ -136,7 +136,7 @@ test("dependencyEdges skips missing names and links installed names", () => {
   ]);
 });
 
-test("stats average is null without votes and mean with votes keyed by path", () => {
+test("stats average is null without votes and mean of per-skill means", () => {
   const empty = buildMapView({
     skills: sample,
     query: "",
@@ -152,31 +152,44 @@ test("stats average is null without votes and mean with votes keyed by path", ()
     categoryFilter: null,
     sortByRating: false,
     votes: {
-      ".cursor/skills/concept/prd": 4,
+      ".cursor/skills/concept/prd": [5, 1],
       ".cursor/skills/core/a11y": 2,
     },
   });
-  assert.equal(rated.stats.avgRating, 3);
+  assert.equal(rated.stats.avgRating, 2.5);
 });
 
-test("top rated sorts by local vote then path with unvoted last", () => {
+test("top rated sorts by mean then count with unrated last", () => {
   const view = buildMapView({
-    skills: sample.slice(0, 3),
+    skills: [
+      skill({ name: "prd", phase: "concept", path: ".cursor/skills/concept/prd" }),
+      skill({ name: "grill", phase: "concept", path: ".cursor/skills/concept/grill" }),
+      skill({ name: "idle", phase: "concept", path: ".cursor/skills/concept/idle" }),
+    ],
     query: "",
     categoryFilter: null,
     sortByRating: true,
     votes: {
-      ".cursor/skills/core/a11y": 5,
-      ".cursor/skills/stack/tailwind/ds": 3,
+      ".cursor/skills/concept/prd": [4, 4],
+      ".cursor/skills/concept/grill": [4],
+      ".cursor/skills/concept/idle": [],
     },
   });
-  const names = [
-    ...view.bands.transversal.flatMap((column) => column.skills.map((item) => item.name)),
-    ...view.bands.stack.flatMap((column) => column.skills.map((item) => item.name)),
-    ...view.bands.phases.flatMap((column) => column.skills.map((item) => item.name)),
-  ];
   assert.deepEqual(
-    names.filter((name) => ["a11y", "tailwind", "prd"].includes(name)),
-    ["a11y", "tailwind", "prd"],
+    view.bands.phases[0].skills.map((item) => item.name),
+    ["prd", "grill", "idle"],
   );
+});
+
+test("invalid ratings are ignored and empty lists are unrated", () => {
+  const view = buildMapView({
+    skills: sample.slice(0, 1),
+    query: "",
+    categoryFilter: null,
+    sortByRating: false,
+    votes: {
+      ".cursor/skills/concept/prd": [0, 6, 3.5, "4", 5],
+    },
+  });
+  assert.equal(view.stats.avgRating, 5);
 });

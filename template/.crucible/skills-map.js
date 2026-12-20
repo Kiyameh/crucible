@@ -1,6 +1,7 @@
-import { buildMapView, dependencyEdges } from "./skills-map-model.mjs";
+import { buildMapView, dependencyEdges, ratingsFor, scoreFor } from "./skills-map-model.mjs";
 
-const VOTES_KEY = "harness_studio_votes_v1";
+const VOTES_KEY = "harness_studio_votes_v2";
+const LEGACY_VOTES_KEY = "harness_studio_votes_v1";
 const DASH = "—";
 const ICONS = {
   concept: "bulb",
@@ -24,6 +25,7 @@ let showAllLines = true;
 let selectedPath = null;
 let hoveredPath = null;
 let votes = loadVotes();
+let pending = null;
 let view = emptyView();
 
 const sidebarList = document.getElementById("sidebar-category-list");
@@ -52,6 +54,10 @@ const ttAvgScore = document.getElementById("tt-avg-score");
 const ttVoteCount = document.getElementById("tt-vote-count");
 const ttStarButtons = document.getElementById("tt-star-buttons");
 const ttVoteFeedback = document.getElementById("tt-vote-feedback");
+const ttRatingActions = document.getElementById("tt-rating-actions");
+const ttConfirmBtn = document.getElementById("tt-confirm-btn");
+const ttCancelBtn = document.getElementById("tt-cancel-btn");
+const ttRemoveLastBtn = document.getElementById("tt-remove-last-btn");
 const ttCloseBtn = document.getElementById("tt-close-btn");
 
 function emptyView() {
@@ -60,12 +66,33 @@ function emptyView() {
 
 function loadVotes() {
   try {
-    const raw = localStorage.getItem(VOTES_KEY);
-    const parsed = raw ? JSON.parse(raw) : {};
-    return parsed && typeof parsed === "object" ? parsed : {};
+    const rawV2 = localStorage.getItem(VOTES_KEY);
+    if (rawV2) {
+      return coerceVoteMap(JSON.parse(rawV2));
+    }
+    const rawV1 = localStorage.getItem(LEGACY_VOTES_KEY);
+    if (rawV1) {
+      return coerceVoteMap(JSON.parse(rawV1));
+    }
+    return {};
   } catch {
     return {};
   }
+}
+
+function coerceVoteMap(parsed) {
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return {};
+  }
+  const next = {};
+  for (const path of Object.keys(parsed)) {
+    next[path] = ratingsFor(parsed, path);
+  }
+  return next;
+}
+
+function formatMean(value) {
+  return value === null ? DASH : value.toFixed(1);
 }
 
 function saveVotes() {
@@ -152,9 +179,8 @@ function createColumn(col) {
   return article;
 }
 
-function localVote(path) {
-  const value = votes[path];
-  return typeof value === "number" ? value : null;
+function formatCount(count) {
+  return `${count} ratings`;
 }
 
 function createCard(item) {
@@ -175,8 +201,13 @@ function createCard(item) {
   star.width = 13;
   star.height = 13;
   star.className = "studio-icon";
-  const vote = localVote(item.path);
-  score.append(star, document.createTextNode(vote === null ? DASH : String(vote)));
+  const rating = scoreFor(votes, item.path);
+  score.append(
+    star,
+    document.createTextNode(
+      rating.mean === null ? DASH : `${formatMean(rating.mean)} · ${rating.count}`,
+    ),
+  );
   card.append(name, score);
   card.addEventListener("mouseenter", () => {
     hoveredPath = item.path;
@@ -330,6 +361,9 @@ function updateHighlightAndEdges() {
 }
 
 function openSheet(skill, anchorEl) {
+  if (pending && pending.path !== skill.path) {
+    pending = null;
+  }
   const categoryLabel =
     skill.phase === "stack" && skill.technology
       ? `stack / ${skill.technology}`
@@ -420,17 +454,28 @@ function relationRow(label, names, installedByName) {
 }
 
 function renderSheetVote(skill) {
-  const vote = localVote(skill.path);
-  ttAvgScore.textContent = vote === null ? DASH : String(vote);
-  ttVoteCount.textContent = vote === null ? "" : "(your vote)";
-  ttVoteFeedback.textContent = vote ? `Your vote: ${vote}` : "";
+  const rating = scoreFor(votes, skill.path);
+  const addPending = pending?.kind === "add" && pending.path === skill.path;
+  const removePending = pending?.kind === "remove" && pending.path === skill.path;
+  const fill = addPending ? pending.rating : rating.fill;
+  ttAvgScore.textContent = formatMean(rating.mean);
+  ttVoteCount.textContent = rating.count > 0 ? formatCount(rating.count) : "";
+  if (addPending) {
+    ttVoteFeedback.textContent = `Add rating ${pending.rating}?`;
+  } else if (removePending) {
+    ttVoteFeedback.textContent = "Remove last rating?";
+  } else {
+    ttVoteFeedback.textContent = "";
+  }
+  ttRatingActions.hidden = !addPending && !removePending;
+  ttRemoveLastBtn.disabled = rating.count === 0;
   ttStarButtons.replaceChildren();
-  for (let rating = 1; rating <= 5; rating += 1) {
+  for (let value = 1; value <= 5; value += 1) {
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.setAttribute("aria-label", `Rate ${rating} stars`);
+    btn.setAttribute("aria-label", `Rate ${value} stars`);
     const img = document.createElement("img");
-    img.src = rating <= (vote ?? 0) ? "/icons/star-filled.svg" : "/icons/star.svg";
+    img.src = value <= fill ? "/icons/star-filled.svg" : "/icons/star.svg";
     img.alt = "";
     img.width = 20;
     img.height = 20;
@@ -438,21 +483,24 @@ function renderSheetVote(skill) {
     btn.append(img);
     btn.addEventListener("click", (event) => {
       event.stopPropagation();
-      votes = { ...votes, [skill.path]: rating };
-      saveVotes();
-      renderAll();
-      const card = document.querySelector(`[data-skill-path="${CSS.escape(skill.path)}"]`);
-      if (card) {
-        openSheet(skill, card);
-      }
+      pending = { kind: "add", path: skill.path, rating: value };
+      renderSheetVote(skill);
     });
     ttStarButtons.append(btn);
+  }
+}
+
+function reopenSheet(skill) {
+  const card = document.querySelector(`[data-skill-path="${CSS.escape(skill.path)}"]`);
+  if (card) {
+    openSheet(skill, card);
   }
 }
 
 function closeTooltip() {
   tooltipEl.hidden = true;
   selectedPath = null;
+  pending = null;
   updateHighlightAndEdges();
 }
 
@@ -483,6 +531,47 @@ toggleLinesBtn.addEventListener("click", () => {
   toggleLinesBtn.setAttribute("aria-pressed", showAllLines ? "true" : "false");
   toggleLinesLabel.textContent = showAllLines ? "Routes visible" : "Selection only";
   drawDependencyEdges();
+});
+ttConfirmBtn.addEventListener("click", (event) => {
+  event.stopPropagation();
+  if (!pending) {
+    return;
+  }
+  const path = pending.path;
+  const list = ratingsFor(votes, path).slice();
+  if (pending.kind === "add") {
+    list.push(pending.rating);
+    votes = { ...votes, [path]: list };
+  } else if (list.length > 0) {
+    list.pop();
+    votes = { ...votes, [path]: list };
+  }
+  pending = null;
+  saveVotes();
+  renderAll();
+  const skill = skillByPath(path);
+  if (skill) {
+    selectedPath = path;
+    reopenSheet(skill);
+    updateHighlightAndEdges();
+  }
+});
+ttCancelBtn.addEventListener("click", (event) => {
+  event.stopPropagation();
+  pending = null;
+  const skill = selectedPath ? skillByPath(selectedPath) : null;
+  if (skill) {
+    renderSheetVote(skill);
+  }
+});
+ttRemoveLastBtn.addEventListener("click", (event) => {
+  event.stopPropagation();
+  const skill = selectedPath ? skillByPath(selectedPath) : null;
+  if (!skill || scoreFor(votes, skill.path).count === 0) {
+    return;
+  }
+  pending = { kind: "remove", path: skill.path };
+  renderSheetVote(skill);
 });
 ttCloseBtn.addEventListener("click", (event) => {
   event.stopPropagation();

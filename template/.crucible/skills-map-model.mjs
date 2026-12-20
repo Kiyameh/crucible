@@ -8,6 +8,21 @@ const PHASE_IDS = [
 ];
 const TRANSVERSAL_IDS = ["config", "documentation", "tools", "core"];
 const STACK_PHASE = "stack";
+const MIN_RATING = 1;
+const MAX_RATING = 5;
+
+export function ratingsFor(votes, path) {
+  return normalizeList(votes?.[path]);
+}
+
+export function scoreFor(votes, path) {
+  const ratings = ratingsFor(votes, path);
+  if (ratings.length === 0) {
+    return { mean: null, count: 0, fill: 0 };
+  }
+  const meanValue = mean(ratings);
+  return { mean: meanValue, count: ratings.length, fill: Math.round(meanValue) };
+}
 
 export function buildMapView(input) {
   const skills = input.skills ?? [];
@@ -60,13 +75,15 @@ export function buildMapView(input) {
   applyDim(stack, categoryFilter, "stack");
 
   const depCount = skills.reduce((sum, item) => sum + (item.dependencies ?? []).length, 0);
-  const voteValues = Object.values(votes).filter((value) => typeof value === "number");
+  const skillMeans = skills
+    .map((item) => scoreFor(votes, item.path).mean)
+    .filter((value) => value !== null);
   return {
     bands: { phases, transversal, stack },
     stats: {
       skillCount: skills.length,
       depCount,
-      avgRating: voteValues.length === 0 ? null : mean(voteValues),
+      avgRating: skillMeans.length === 0 ? null : mean(skillMeans),
     },
     sidebar: buildSidebar(skills, categoryFilter),
   };
@@ -209,14 +226,31 @@ function sidebarItem(id, group, count, categoryFilter) {
 }
 
 function compareByRating(left, right, votes) {
-  const leftVote = votes[left.path];
-  const rightVote = votes[right.path];
-  const leftRank = typeof leftVote === "number" ? leftVote : -1;
-  const rightRank = typeof rightVote === "number" ? rightVote : -1;
+  const leftScore = scoreFor(votes, left.path);
+  const rightScore = scoreFor(votes, right.path);
+  const leftRank = leftScore.mean ?? -1;
+  const rightRank = rightScore.mean ?? -1;
   if (rightRank !== leftRank) {
     return rightRank - leftRank;
   }
+  if (rightScore.count !== leftScore.count) {
+    return rightScore.count - leftScore.count;
+  }
   return left.path.localeCompare(right.path);
+}
+
+function normalizeList(value) {
+  if (typeof value === "number") {
+    return isRating(value) ? [value] : [];
+  }
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  return value.filter((entry) => isRating(entry));
+}
+
+function isRating(value) {
+  return Number.isInteger(value) && value >= MIN_RATING && value <= MAX_RATING;
 }
 
 function unique(values) {
