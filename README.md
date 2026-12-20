@@ -2,33 +2,41 @@
 
 Crucible es el arnés de agente. Incluye rules, skills y la estructura de `docs/` que un proyecto necesita para trabajar con contexto estable.
 
-El remoto canónico es [github.com/Kiyameh/crucible](https://github.com/Kiyameh/crucible).
+El remoto canónico es [github.com/Kiyameh/crucible](https://github.com/Kiyameh/crucible). El CLI no se publica en npm.
 
-## Uso
+## Instalar en otro proyecto
 
-Instala y valida el arnés con las skills de `config`. Invócalas por su nombre.
+Desde la raíz del proyecto destino, con Node 20+ y git:
+
+```bash
+npx --yes github:Kiyameh/crucible#path:cli
+```
+
+Eso instala siempre `config`, `tools`, `documentation`, `core`, `.cursor/rules/` y `docs/`, y luego un asistente TTY por fases (Concept, Design, Development, Stack por tecnología, Content, Validation, Distribution). Skills de terceros se descargan del remoto oficial en el pin del catálogo. Si un rule o un archivo de `docs/` ya existe, no se pisa.
+
+Sin asistente:
+
+```bash
+npx --yes github:Kiyameh/crucible#path:cli --skills conceptualize,implement --technologies react,css
+```
+
+El destino por defecto es el directorio actual. Otro path: `--target /ruta/al/proyecto`.
+
+En un checkout local de Crucible:
+
+```bash
+cd cli
+npm install
+npx tsx src/cli.ts --target /ruta/al/proyecto --skills conceptualize --technologies css
+```
+
+Desde Cursor, `/setup-harness` lanza el mismo CLI.
+
+Valida el arnés con la skill `config`. Invócala por su nombre.
 
 ### setup-harness
 
-Usa `/setup-harness` al iniciar un proyecto.
-
-1. El agente lee el catálogo remoto de skills.
-2. Instala siempre `config`, `tools`, `documentation` y `core`.
-3. Instala siempre las rules y el árbol `docs/`.
-4. Pregunta, fase a fase: Concept, Design, Development, Stack, Content, Validation y Distribution.
-5. En Stack pregunta por tecnología, no por skill.
-6. Resuelve las dependencias de `metadata.dependencies`.
-7. Muestra la lista final y pide confirmación.
-8. Copia las skills elegidas al proyecto.
-
-Si un rule o un archivo de `docs/` ya existe, el instalador no lo pisa. No copia `.cursor/agents/`.
-
-Para ejecutar el instalador a mano:
-
-```bash
-python3 .cursor/skills/config/setup-harness/scripts/setup_harness.py catalog
-python3 .cursor/skills/config/setup-harness/scripts/setup_harness.py install --target . --skills conceptualize,implement --technologies react,css
-```
+Usa `/setup-harness` al iniciar un proyecto. El agente debe ejecutar `npx --yes github:Kiyameh/crucible#path:cli`, no clonar este repositorio ni correr el script de Python.
 
 ### validate-harness
 
