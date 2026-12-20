@@ -1,0 +1,514 @@
+import { buildMapView, dependencyEdges } from "./skills-map-model.mjs";
+
+const VOTES_KEY = "harness_studio_votes_v1";
+const DASH = "—";
+const ICONS = {
+  concept: "bulb",
+  design: "palette",
+  development: "code",
+  validation: "rosette-discount-check",
+  content: "file-text",
+  distribution: "rocket",
+  config: "adjustments-horizontal",
+  documentation: "book-2",
+  tools: "tool",
+  core: "cpu",
+  stack: "layers-linked",
+};
+
+let skills = [];
+let query = "";
+let categoryFilter = null;
+let sortByRating = false;
+let showAllLines = true;
+let selectedPath = null;
+let hoveredPath = null;
+let votes = loadVotes();
+let view = emptyView();
+
+const sidebarList = document.getElementById("sidebar-category-list");
+const resetCategoryBtn = document.getElementById("reset-category-btn");
+const phasesGrid = document.getElementById("phases-grid");
+const transversalGrid = document.getElementById("transversal-grid");
+const stackGrid = document.getElementById("stack-grid");
+const svgEdgesLayer = document.getElementById("svg-edges-layer");
+const dependencySvg = document.getElementById("dependency-svg");
+const graphCanvas = document.getElementById("graph-canvas");
+const skillSearch = document.getElementById("skill-search");
+const sortRatingBtn = document.getElementById("sort-rating-btn");
+const toggleLinesBtn = document.getElementById("toggle-lines-btn");
+const toggleLinesLabel = document.getElementById("toggle-lines-label");
+const statTotalSkills = document.getElementById("stat-total-skills");
+const statTotalLinks = document.getElementById("stat-total-links");
+const statAvgRating = document.getElementById("stat-avg-rating");
+const tooltipEl = document.getElementById("skill-tooltip");
+const ttCategory = document.getElementById("tt-category");
+const ttVersion = document.getElementById("tt-version");
+const ttName = document.getElementById("tt-name");
+const ttDescription = document.getElementById("tt-description");
+const ttUpdated = document.getElementById("tt-updated");
+const ttRelations = document.getElementById("tt-relations");
+const ttAvgScore = document.getElementById("tt-avg-score");
+const ttVoteCount = document.getElementById("tt-vote-count");
+const ttStarButtons = document.getElementById("tt-star-buttons");
+const ttVoteFeedback = document.getElementById("tt-vote-feedback");
+const ttCloseBtn = document.getElementById("tt-close-btn");
+
+function emptyView() {
+  return buildMapView({ skills: [], query: "", categoryFilter: null, sortByRating: false, votes: {} });
+}
+
+function loadVotes() {
+  try {
+    const raw = localStorage.getItem(VOTES_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveVotes() {
+  try {
+    localStorage.setItem(VOTES_KEY, JSON.stringify(votes));
+  } catch {
+    /* ignore quota */
+  }
+}
+
+function iconImg(name, size) {
+  const img = document.createElement("img");
+  img.src = `/icons/${ICONS[name] ?? "layers-linked"}.svg`;
+  img.alt = "";
+  img.width = size;
+  img.height = size;
+  img.className = "studio-icon";
+  return img;
+}
+
+function rebuildView() {
+  view = buildMapView({ skills, query, categoryFilter, sortByRating, votes });
+}
+
+function renderSidebar() {
+  sidebarList.replaceChildren();
+  for (const item of view.sidebar) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.setAttribute("aria-pressed", item.pressed ? "true" : "false");
+    btn.className = item.pressed
+      ? "w-full flex items-center justify-between px-gutter-md py-gutter-xs rounded-full bg-light-primary text-light-on-primary"
+      : "w-full flex items-center justify-between px-gutter-md py-gutter-xs rounded-full text-light-on-surface-variant hover:bg-light-surface-container";
+    const left = document.createElement("span");
+    left.className = "flex items-center gap-gutter-sm min-w-0";
+    left.append(iconImg(item.id, 16));
+    const label = document.createElement("span");
+    label.className = "font-label text-label-md";
+    label.textContent = item.id;
+    left.append(label);
+    const count = document.createElement("span");
+    count.className = "font-mono text-mono-sm tabular-nums";
+    count.textContent = String(item.count);
+    btn.append(left, count);
+    btn.addEventListener("click", () => {
+      categoryFilter = item.pressed ? null : item.id;
+      closeTooltip();
+      renderAll();
+    });
+    sidebarList.append(btn);
+  }
+}
+
+function renderStats() {
+  statTotalSkills.textContent = String(view.stats.skillCount);
+  statTotalLinks.textContent = String(view.stats.depCount);
+  statAvgRating.textContent =
+    view.stats.avgRating === null ? DASH : view.stats.avgRating.toFixed(1);
+}
+
+function createColumn(col) {
+  const article = document.createElement("article");
+  article.dataset.categoryCol = col.id;
+  article.className = `rounded-md bg-light-surface-container-low border border-light-outline-variant p-gutter-md flex flex-col gap-gutter-sm ${col.dimmed ? "opacity-30" : ""}`;
+  const header = document.createElement("header");
+  header.className = "flex items-center justify-between gap-gutter-xs pb-gutter-sm border-b border-light-outline-variant";
+  const titleWrap = document.createElement("div");
+  titleWrap.className = "flex items-center gap-gutter-xs min-w-0";
+  titleWrap.append(iconImg(col.id, 16));
+  const heading = document.createElement("h4");
+  heading.className = "font-title text-title-sm text-light-on-surface";
+  heading.textContent = col.label;
+  titleWrap.append(heading);
+  const count = document.createElement("span");
+  count.className = "font-mono text-mono-sm text-light-on-surface-variant tabular-nums";
+  count.textContent = String(col.skills.length);
+  header.append(titleWrap, count);
+  const list = document.createElement("div");
+  list.className = "flex flex-col gap-gutter-xs flex-1";
+  for (const item of col.skills) {
+    list.append(createCard(item));
+  }
+  article.append(header, list);
+  return article;
+}
+
+function localVote(path) {
+  const value = votes[path];
+  return typeof value === "number" ? value : null;
+}
+
+function createCard(item) {
+  const card = document.createElement("div");
+  card.setAttribute("role", "button");
+  card.tabIndex = 0;
+  card.dataset.skillPath = item.path;
+  card.className =
+    "skill-card rounded-DEFAULT bg-light-surface-container-lowest px-gutter-sm py-1.5 border border-light-outline-variant hover:border-light-primary cursor-pointer flex items-center justify-between gap-gutter-xs";
+  const name = document.createElement("span");
+  name.className = "font-title text-label-md text-light-on-surface";
+  name.textContent = item.name;
+  const score = document.createElement("span");
+  score.className = "inline-flex items-center gap-0.5 shrink-0 font-mono text-mono-sm";
+  const star = document.createElement("img");
+  star.src = "/icons/star.svg";
+  star.alt = "";
+  star.width = 13;
+  star.height = 13;
+  star.className = "studio-icon";
+  const vote = localVote(item.path);
+  score.append(star, document.createTextNode(vote === null ? DASH : String(vote)));
+  card.append(name, score);
+  card.addEventListener("mouseenter", () => {
+    hoveredPath = item.path;
+    updateHighlightAndEdges();
+  });
+  card.addEventListener("mouseleave", () => {
+    hoveredPath = null;
+    updateHighlightAndEdges();
+  });
+  card.addEventListener("click", (event) => {
+    event.stopPropagation();
+    selectedPath = item.path;
+    updateHighlightAndEdges();
+    openSheet(item, card);
+  });
+  card.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      selectedPath = item.path;
+      updateHighlightAndEdges();
+      openSheet(item, card);
+    }
+  });
+  return card;
+}
+
+function renderGrids() {
+  phasesGrid.replaceChildren(...view.bands.phases.map(createColumn));
+  transversalGrid.replaceChildren(...view.bands.transversal.map(createColumn));
+  stackGrid.replaceChildren(...view.bands.stack.map(createColumn));
+  requestAnimationFrame(drawDependencyEdges);
+}
+
+function skillByPath(path) {
+  return skills.find((item) => item.path === path);
+}
+
+function drawDependencyEdges() {
+  const canvasRect = graphCanvas.getBoundingClientRect();
+  dependencySvg.setAttribute("width", String(canvasRect.width));
+  dependencySvg.setAttribute("height", String(canvasRect.height));
+  dependencySvg.setAttribute("viewBox", `0 0 ${canvasRect.width} ${canvasRect.height}`);
+  svgEdgesLayer.replaceChildren();
+  const focusPath = hoveredPath || selectedPath;
+  const cardMap = {};
+  document.querySelectorAll("[data-skill-path]").forEach((el) => {
+    cardMap[el.getAttribute("data-skill-path")] = el;
+  });
+  const edges = dependencyEdges(skills);
+  for (const edge of edges) {
+    const sourceEl = cardMap[edge.from];
+    const targetEl = cardMap[edge.to];
+    if (!sourceEl || !targetEl) {
+      continue;
+    }
+    const isOutgoing = focusPath && edge.from === focusPath;
+    const isIncoming = focusPath && edge.to === focusPath;
+    const highlighted = isOutgoing || isIncoming;
+    if (!showAllLines && !highlighted) {
+      continue;
+    }
+    const sRect = sourceEl.getBoundingClientRect();
+    const tRect = targetEl.getBoundingClientRect();
+    const sx = sRect.left - canvasRect.left + sRect.width / 2;
+    const sy = sRect.top - canvasRect.top + sRect.height / 2;
+    const tx = tRect.left - canvasRect.left + tRect.width / 2;
+    const ty = tRect.top - canvasRect.top + tRect.height / 2;
+    const dx = tx - sx;
+    const dy = ty - sy;
+    let startX = sx;
+    let startY = sy;
+    let endX = tx;
+    let endY = ty;
+    if (Math.abs(dx) > Math.abs(dy)) {
+      startX = dx > 0 ? sRect.right - canvasRect.left : sRect.left - canvasRect.left;
+      endX = dx > 0 ? tRect.left - canvasRect.left : tRect.right - canvasRect.left;
+    } else {
+      startY = dy > 0 ? sRect.bottom - canvasRect.top : sRect.top - canvasRect.top;
+      endY = dy > 0 ? tRect.top - canvasRect.top : tRect.bottom - canvasRect.top;
+    }
+    const midX = (startX + endX) / 2;
+    const midY = (startY + endY) / 2;
+    const curveOffset = Math.min(48, Math.max(18, Math.hypot(endX - startX, endY - startY) * 0.18));
+    const horizontal = Math.abs(dx) > Math.abs(dy);
+    const c1x = horizontal ? midX : startX;
+    const c1y = horizontal ? startY : midY;
+    const c2x = horizontal ? midX : endX;
+    const c2y = horizontal ? endY : midY;
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute(
+      "d",
+      `M ${startX} ${startY} C ${c1x} ${c1y - curveOffset * 0.15}, ${c2x} ${c2y + curveOffset * 0.15}, ${endX} ${endY}`,
+    );
+    path.setAttribute("fill", "none");
+    path.setAttribute("class", "dep-path");
+    if (isOutgoing) {
+      path.setAttribute("stroke", "#AC3400");
+      path.setAttribute("stroke-width", "2.25");
+      path.setAttribute("marker-end", "url(#arrow-dep)");
+    } else if (isIncoming) {
+      path.setAttribute("stroke", "#005C55");
+      path.setAttribute("stroke-width", "2.25");
+      path.setAttribute("marker-end", "url(#arrow-used)");
+    } else if (focusPath) {
+      path.setAttribute("stroke", "#BDC9C6");
+      path.setAttribute("stroke-width", "1");
+      path.setAttribute("stroke-opacity", "0.18");
+    } else {
+      path.setAttribute("stroke", "#BDC9C6");
+      path.setAttribute("stroke-width", "1.4");
+      path.setAttribute("marker-end", "url(#arrow-idle)");
+    }
+    svgEdgesLayer.append(path);
+  }
+}
+
+function updateHighlightAndEdges() {
+  const focusPath = hoveredPath || selectedPath;
+  const focus = focusPath ? skillByPath(focusPath) : null;
+  const related = new Set();
+  if (focus) {
+    related.add(focus.path);
+    const byName = new Map(skills.map((item) => [item.name, item]));
+    for (const depName of focus.dependencies ?? []) {
+      const target = byName.get(depName);
+      if (target) {
+        related.add(target.path);
+      }
+    }
+    for (const item of skills) {
+      if ((item.dependencies ?? []).includes(focus.name)) {
+        related.add(item.path);
+      }
+    }
+  }
+  document.querySelectorAll("[data-skill-path]").forEach((card) => {
+    const path = card.getAttribute("data-skill-path");
+    card.classList.remove("opacity-30", "border-light-primary", "ring-2");
+    if (!focusPath) {
+      return;
+    }
+    if (path === focusPath) {
+      card.classList.add("border-light-primary", "ring-2");
+    } else if (related.has(path)) {
+      card.classList.add("border-light-primary");
+    } else {
+      card.classList.add("opacity-30");
+    }
+  });
+  drawDependencyEdges();
+}
+
+function openSheet(skill, anchorEl) {
+  const categoryLabel =
+    skill.phase === "stack" && skill.technology
+      ? `stack / ${skill.technology}`
+      : skill.phase;
+  ttCategory.textContent = categoryLabel;
+  ttName.textContent = skill.name;
+  ttDescription.textContent = skill.description ?? "";
+  if (skill.version) {
+    ttVersion.hidden = false;
+    ttVersion.textContent = skill.version;
+  } else {
+    ttVersion.hidden = true;
+    ttVersion.textContent = "";
+  }
+  if (skill.updated) {
+    ttUpdated.hidden = false;
+    ttUpdated.textContent = skill.updated;
+  } else {
+    ttUpdated.hidden = true;
+    ttUpdated.textContent = "";
+  }
+  ttRelations.replaceChildren();
+  const installedByName = new Map(skills.map((item) => [item.name, item]));
+  if ((skill.dependencies ?? []).length > 0) {
+    ttRelations.append(relationRow("Depends on", skill.dependencies, installedByName));
+  }
+  const usedBy = skills.filter((item) => (item.dependencies ?? []).includes(skill.name));
+  if (usedBy.length > 0) {
+    ttRelations.append(
+      relationRow(
+        "Used by",
+        usedBy.map((item) => item.name),
+        installedByName,
+      ),
+    );
+  }
+  renderSheetVote(skill);
+  tooltipEl.hidden = false;
+  const rect = anchorEl.getBoundingClientRect();
+  const ttRect = tooltipEl.getBoundingClientRect();
+  const pad = 12;
+  let left = rect.right + pad;
+  if (left + ttRect.width > window.innerWidth - pad) {
+    left = rect.left - ttRect.width - pad;
+  }
+  if (left < pad) {
+    left = pad;
+  }
+  let top = rect.top;
+  if (top + ttRect.height > window.innerHeight - pad) {
+    top = window.innerHeight - ttRect.height - pad;
+  }
+  if (top < pad) {
+    top = pad;
+  }
+  tooltipEl.style.left = `${left}px`;
+  tooltipEl.style.top = `${top}px`;
+}
+
+function relationRow(label, names, installedByName) {
+  const row = document.createElement("div");
+  row.className = "flex flex-wrap items-center gap-gutter-xs";
+  const caption = document.createElement("span");
+  caption.className = "font-label text-label-sm text-light-on-surface-variant";
+  caption.textContent = `${label}:`;
+  row.append(caption);
+  for (const name of names) {
+    const target = installedByName.get(name);
+    const chip = document.createElement(target ? "button" : "span");
+    chip.className =
+      "px-gutter-sm py-0.5 rounded-full bg-light-surface-container font-mono text-mono-sm";
+    chip.textContent = name;
+    if (target) {
+      chip.type = "button";
+      chip.addEventListener("click", (event) => {
+        event.stopPropagation();
+        selectedPath = target.path;
+        const targetCard = document.querySelector(`[data-skill-path="${CSS.escape(target.path)}"]`);
+        updateHighlightAndEdges();
+        if (targetCard) {
+          openSheet(target, targetCard);
+        }
+      });
+    }
+    row.append(chip);
+  }
+  return row;
+}
+
+function renderSheetVote(skill) {
+  const vote = localVote(skill.path);
+  ttAvgScore.textContent = vote === null ? DASH : String(vote);
+  ttVoteCount.textContent = vote === null ? "" : "(your vote)";
+  ttVoteFeedback.textContent = vote ? `Your vote: ${vote}` : "";
+  ttStarButtons.replaceChildren();
+  for (let rating = 1; rating <= 5; rating += 1) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.setAttribute("aria-label", `Rate ${rating} stars`);
+    const img = document.createElement("img");
+    img.src = rating <= (vote ?? 0) ? "/icons/star-filled.svg" : "/icons/star.svg";
+    img.alt = "";
+    img.width = 20;
+    img.height = 20;
+    img.className = "studio-icon";
+    btn.append(img);
+    btn.addEventListener("click", (event) => {
+      event.stopPropagation();
+      votes = { ...votes, [skill.path]: rating };
+      saveVotes();
+      renderAll();
+      const card = document.querySelector(`[data-skill-path="${CSS.escape(skill.path)}"]`);
+      if (card) {
+        openSheet(skill, card);
+      }
+    });
+    ttStarButtons.append(btn);
+  }
+}
+
+function closeTooltip() {
+  tooltipEl.hidden = true;
+  selectedPath = null;
+  updateHighlightAndEdges();
+}
+
+function renderAll() {
+  rebuildView();
+  renderSidebar();
+  renderStats();
+  renderGrids();
+}
+
+resetCategoryBtn.addEventListener("click", () => {
+  categoryFilter = null;
+  closeTooltip();
+  renderAll();
+});
+skillSearch.addEventListener("input", (event) => {
+  query = event.target.value;
+  closeTooltip();
+  renderAll();
+});
+sortRatingBtn.addEventListener("click", () => {
+  sortByRating = !sortByRating;
+  sortRatingBtn.setAttribute("aria-pressed", sortByRating ? "true" : "false");
+  renderAll();
+});
+toggleLinesBtn.addEventListener("click", () => {
+  showAllLines = !showAllLines;
+  toggleLinesBtn.setAttribute("aria-pressed", showAllLines ? "true" : "false");
+  toggleLinesLabel.textContent = showAllLines ? "Routes visible" : "Selection only";
+  drawDependencyEdges();
+});
+ttCloseBtn.addEventListener("click", (event) => {
+  event.stopPropagation();
+  closeTooltip();
+});
+document.addEventListener("click", (event) => {
+  if (!tooltipEl.hidden && !tooltipEl.contains(event.target) && !event.target.closest("[data-skill-path]")) {
+    closeTooltip();
+  }
+});
+window.addEventListener("resize", () => {
+  requestAnimationFrame(drawDependencyEdges);
+});
+
+fetch("/api/inventory")
+  .then((response) => {
+    if (!response.ok) {
+      throw new Error(String(response.status));
+    }
+    return response.json();
+  })
+  .then((inventory) => {
+    skills = inventory.skills ?? [];
+    renderAll();
+  })
+  .catch(() => {
+    skills = [];
+    renderAll();
+  });

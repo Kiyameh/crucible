@@ -13,6 +13,9 @@ const TEXT_HTML = "text/html; charset=utf-8";
 const TEXT_PLAIN = "text/plain; charset=utf-8";
 const TEXT_CSS = "text/css; charset=utf-8";
 const TEXT_JS = "text/javascript; charset=utf-8";
+const IMAGE_SVG = "image/svg+xml";
+const FONT_WOFF2 = "font/woff2";
+const FONT_WOFF = "font/woff";
 const APPLICATION_JSON = "application/json; charset=utf-8";
 
 export function parseServeArgs(argv, env = {}) {
@@ -159,7 +162,11 @@ function sendRootFile(response, root, requestedPath, allow, contentType) {
     sendText(response, 403, TEXT_PLAIN, "Forbidden");
     return;
   }
-  sendText(response, 200, contentType(real.posix), readFileSync(real.absolute, "utf8"));
+  const type = contentType(real.posix);
+  const body = type.startsWith("font/")
+    ? readFileSync(real.absolute)
+    : readFileSync(real.absolute, "utf8");
+  sendText(response, 200, type, body);
 }
 
 function resolveInsideRoot(root, requestedPath) {
@@ -211,8 +218,17 @@ function contentTypeFor(posixPath) {
   if (posixPath.endsWith(".css")) {
     return TEXT_CSS;
   }
-  if (posixPath.endsWith(".js")) {
+  if (posixPath.endsWith(".js") || posixPath.endsWith(".mjs")) {
     return TEXT_JS;
+  }
+  if (posixPath.endsWith(".svg")) {
+    return IMAGE_SVG;
+  }
+  if (posixPath.endsWith(".woff2")) {
+    return FONT_WOFF2;
+  }
+  if (posixPath.endsWith(".woff")) {
+    return FONT_WOFF;
   }
   return TEXT_PLAIN;
 }

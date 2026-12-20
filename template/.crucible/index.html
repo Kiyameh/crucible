@@ -4,25 +4,137 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Skills · Harness Studio</title>
+    <link rel="stylesheet" href="/fonts.css" />
     <link rel="stylesheet" href="/chrome.css" />
   </head>
-  <body>
-    <header class="studio-header">
-      <p class="studio-brand">Harness Studio</p>
-      <p id="studio-host" class="studio-host"></p>
-      <p id="studio-project" class="studio-project"></p>
-      <nav class="studio-nav" aria-label="Panels">
-          <a href="/" aria-current="page">Skills</a>
-          <a href="/rules.html">Rules</a>
-          <a href="/docs.html">Docs</a>
-      </nav>
-    </header>
-    <div class="studio-layout">
-      <aside class="studio-sidebar" aria-label="Skills filters"></aside>
-      <main class="studio-main">
-        <p>Skills map will appear here.</p>
-      </main>
+  <body class="bg-light-surface text-light-on-surface font-body antialiased">
+    <div class="min-h-screen flex bg-light-surface">
+      <aside class="w-64 shrink-0 min-h-screen bg-light-surface-container-low border-r border-light-outline-variant p-gutter-lg flex flex-col gap-gutter-xl">
+        <div class="flex items-center gap-gutter-md">
+          <div class="w-9 h-9 rounded-md bg-light-primary text-light-on-primary flex items-center justify-center shrink-0">
+            <img src="/icons/binary-tree.svg" alt="" width="20" height="20" class="studio-icon" />
+          </div>
+          <div class="min-w-0">
+            <h1 class="font-headline text-title-md text-light-on-surface">Harness Studio</h1>
+            <p id="studio-host" class="font-mono text-mono-sm text-light-on-surface-variant"></p>
+            <p id="studio-project" class="font-mono text-mono-sm text-light-on-surface-variant"></p>
+          </div>
+        </div>
+        <nav aria-label="Panels" class="flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-sm text-light-on-surface-variant uppercase tracking-wider mb-0.5">Panels</span>
+          <a href="/" aria-current="page" class="w-full flex items-center gap-gutter-sm px-gutter-md py-gutter-xs rounded-full bg-light-primary text-light-on-primary"><img src="/icons/affiliate.svg" alt="" width="16" height="16" class="studio-icon" /><span class="font-label text-label-md">Skills</span></a>
+          <a href="/rules.html" class="w-full flex items-center gap-gutter-sm px-gutter-md py-gutter-xs rounded-full text-light-on-surface-variant hover:bg-light-surface-container"><img src="/icons/gavel.svg" alt="" width="16" height="16" class="studio-icon" /><span class="font-label text-label-md">Rules</span></a>
+          <a href="/docs.html" class="w-full flex items-center gap-gutter-sm px-gutter-md py-gutter-xs rounded-full text-light-on-surface-variant hover:bg-light-surface-container"><img src="/icons/book-2.svg" alt="" width="16" height="16" class="studio-icon" /><span class="font-label text-label-md">Docs</span></a>
+        </nav>
+                <nav aria-label="Filter by category" class="flex flex-col gap-gutter-md">
+          <div class="flex items-center justify-between">
+            <span class="font-label text-label-sm text-light-on-surface-variant uppercase tracking-wider">Categories</span>
+            <button id="reset-category-btn" type="button" class="font-label text-label-sm text-light-primary hover:underline">View all</button>
+          </div>
+          <div class="flex flex-col gap-gutter-xs" id="sidebar-category-list"></div>
+        </nav>
+        <div class="mt-auto pt-gutter-lg border-t border-light-outline-variant flex flex-col gap-gutter-sm">
+          <span class="font-label text-label-sm text-light-on-surface-variant uppercase tracking-wider">Relation legend</span>
+          <div class="flex items-center gap-gutter-sm">
+            <span class="w-5 h-0.5 bg-light-secondary rounded-full shrink-0"></span>
+            <span class="font-body text-body-sm text-light-on-surface-variant">Depends on</span>
+          </div>
+          <div class="flex items-center gap-gutter-sm">
+            <span class="w-5 h-0.5 bg-light-primary rounded-full shrink-0"></span>
+            <span class="font-body text-body-sm text-light-on-surface-variant">Used by</span>
+          </div>
+          <div class="flex items-center gap-gutter-sm">
+            <span class="w-5 h-0.5 bg-light-outline-variant rounded-full shrink-0"></span>
+            <span class="font-body text-body-sm text-light-on-surface-variant">Idle relation</span>
+          </div>
+        </div>
+      </aside>
+      <div class="flex-1 min-w-0 flex flex-col">
+        
+        <header class="bg-light-surface border-b border-light-outline-variant px-gutter-xl py-gutter-lg flex flex-wrap items-center justify-between gap-gutter-lg">
+          <div>
+            <h2 class="font-headline text-headline-md text-light-on-surface">Harness skills map</h2>
+            <p class="font-body text-body-sm text-light-on-surface-variant">Click a skill to inspect its sheet and cast a local vote.</p>
+          </div>
+          <div class="flex items-center gap-gutter-md flex-wrap">
+            <div class="flex items-center gap-gutter-md px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-low border border-light-outline-variant">
+              <div class="flex items-center gap-gutter-xs">
+                <span class="font-mono text-mono-md text-light-on-surface tabular-nums font-bold" id="stat-total-skills">0</span>
+                <span class="font-label text-label-sm text-light-on-surface-variant">skills</span>
+              </div>
+              <span class="text-light-outline-variant">|</span>
+              <div class="flex items-center gap-gutter-xs">
+                <span class="font-mono text-mono-md text-light-primary tabular-nums font-bold" id="stat-total-links">0</span>
+                <span class="font-label text-label-sm text-light-on-surface-variant">dependencies</span>
+              </div>
+              <span class="text-light-outline-variant">|</span>
+              <div class="flex items-center gap-gutter-xs">
+                <img src="/icons/star.svg" alt="" width="15" height="15" class="studio-icon" />
+                <span class="font-mono text-mono-md text-light-on-surface tabular-nums font-bold" id="stat-avg-rating">—</span>
+              </div>
+            </div>
+            <label class="relative">
+              <span class="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"><img src="/icons/search.svg" alt="" width="18" height="18" class="studio-icon" /></span>
+              <input id="skill-search" type="search" placeholder="Search skills…" aria-label="Search skills" class="w-48 pl-9 pr-gutter-md py-gutter-xs rounded-full bg-light-surface-container-lowest border border-light-outline-variant font-body text-body-sm" />
+            </label>
+            <button id="sort-rating-btn" type="button" aria-pressed="false" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-lowest border border-light-outline-variant">
+              <img src="/icons/star.svg" alt="" width="16" height="16" class="studio-icon" />
+              <span class="font-label text-label-md">Top rated</span>
+            </button>
+            <button id="toggle-lines-btn" type="button" aria-pressed="true" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-xs rounded-full bg-light-primary text-light-on-primary">
+              <img src="/icons/affiliate.svg" alt="" width="18" height="18" class="studio-icon" />
+              <span id="toggle-lines-label" class="font-label text-label-md">Routes visible</span>
+            </button>
+          </div>
+        </header>
+        <main class="studio-main relative flex-1 p-gutter-xl" id="graph-canvas">
+          <svg id="dependency-svg" class="absolute inset-0 z-20 w-full h-full pointer-events-none" aria-hidden="true">
+            <defs>
+              <marker id="arrow-idle" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6" fill="#BDC9C6" /></marker>
+              <marker id="arrow-dep" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6" fill="#AC3400" /></marker>
+              <marker id="arrow-used" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6" fill="#005C55" /></marker>
+            </defs>
+            <g id="svg-edges-layer"></g>
+          </svg>
+          <section aria-labelledby="heading-phases" class="relative z-0 mb-gutter-xl">
+            <h3 id="heading-phases" class="font-title text-title-sm mb-gutter-md">Phases</h3>
+            <div id="phases-grid" class="grid grid-cols-2 xl:grid-cols-6 gap-gutter-md"></div>
+          </section>
+          <section aria-labelledby="heading-transversal" class="relative z-0 mb-gutter-xl">
+            <h3 id="heading-transversal" class="font-title text-title-sm mb-gutter-md">Transversal</h3>
+            <div id="transversal-grid" class="grid grid-cols-2 xl:grid-cols-4 gap-gutter-md"></div>
+          </section>
+          <section aria-labelledby="heading-stack" class="relative z-0">
+            <h3 id="heading-stack" class="font-title text-title-sm mb-gutter-md">Stack</h3>
+            <div id="stack-grid" class="grid grid-cols-2 xl:grid-cols-4 gap-gutter-md"></div>
+          </section>
+          <aside id="skill-tooltip" hidden class="fixed z-30 w-80 rounded-md bg-light-surface-container-lowest border border-light-outline-variant p-gutter-lg shadow-lg">
+            <header class="flex items-start justify-between gap-gutter-sm">
+              <div>
+                <p id="tt-category" class="font-label text-label-sm text-light-on-surface-variant"></p>
+                <p id="tt-version" class="font-mono text-mono-sm text-light-on-surface-variant"></p>
+                <h4 id="tt-name" class="font-title text-title-md"></h4>
+              </div>
+              <button id="tt-close-btn" type="button" aria-label="Close sheet" class="inline-flex items-center justify-center w-7 h-7 rounded-full hover:bg-light-surface-container"><img src="/icons/x.svg" alt="" width="16" height="16" class="studio-icon" /></button>
+            </header>
+            <p id="tt-description" class="font-body text-body-sm mt-gutter-sm"></p>
+            <p id="tt-updated" class="font-mono text-mono-sm text-light-on-surface-variant mt-gutter-xs"></p>
+            <div id="tt-relations" class="mt-gutter-md flex flex-col gap-gutter-sm"></div>
+            <div class="mt-gutter-md flex items-center gap-gutter-sm">
+              <img src="/icons/star.svg" alt="" width="15" height="15" class="studio-icon" />
+              <span id="tt-avg-score" class="font-mono text-mono-sm">—</span>
+              <span id="tt-vote-count" class="font-body text-body-sm text-light-on-surface-variant"></span>
+            </div>
+            <div id="tt-star-buttons" class="mt-gutter-sm flex gap-gutter-xs"></div>
+            <p id="tt-vote-feedback" class="font-label text-label-sm mt-gutter-xs"></p>
+          </aside>
+        </main>
+
+      </div>
     </div>
+    <script src="/vendor/tailwind.js"></script>
+    <script src="/tailwind.config.js"></script>
     <script src="/chrome.js"></script>
+    <script type="module" src="/skills-map.js"></script>
   </body>
 </html>

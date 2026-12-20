@@ -361,7 +361,7 @@ function currentNav(href: string): RegExp {
   return new RegExp(`href="${href}"[^>]*aria-current="page"`);
 }
 
-function assertChrome(body: string, currentHref: string, placeholder: string): void {
+function assertChrome(body: string, currentHref: string): void {
   assert.match(body, /Harness Studio/);
   assert.match(body, /href="\/"/);
   assert.match(body, /href="\/rules\.html"/);
@@ -369,17 +369,23 @@ function assertChrome(body: string, currentHref: string, placeholder: string): v
   assert.match(body, currentNav(currentHref));
   assert.match(body, /id="studio-host"/);
   assert.match(body, /id="studio-project"/);
-  assert.match(body, new RegExp(placeholder));
   assert.equal(body.includes("<select"), false);
-  assert.equal(/star|rating/i.test(body), false);
 }
 
-test("GET / is the Skills chrome", async () => {
+test("GET / is the Skills map chrome", async () => {
   const project = mkdtempSync(path.join(tmpdir(), "crucible-studio-"));
   try {
     const response = await studioRequest(project, shippedStudio, "/");
     assert.equal(response.status, 200);
-    assertChrome(response.body, "/", "Skills map");
+    assertChrome(response.body, "/");
+    assert.match(response.body, /id="skill-search"/);
+    assert.match(response.body, /id="phases-grid"/);
+    assert.match(response.body, /id="transversal-grid"/);
+    assert.match(response.body, /id="stack-grid"/);
+    assert.match(response.body, /id="dependency-svg"/);
+    assert.match(response.body, /Search skills/);
+    assert.match(response.body, /Depends on/);
+    assert.equal(response.body.includes("Skills map will appear here."), false);
   } finally {
     rmSync(project, { recursive: true, force: true });
   }
@@ -390,7 +396,8 @@ test("GET /rules.html is the Rules chrome", async () => {
   try {
     const response = await studioRequest(project, shippedStudio, "/rules.html");
     assert.equal(response.status, 200);
-    assertChrome(response.body, "/rules.html", "Rules viewer");
+    assertChrome(response.body, "/rules.html");
+    assert.match(response.body, /Rules viewer will appear here/);
   } finally {
     rmSync(project, { recursive: true, force: true });
   }
@@ -401,7 +408,24 @@ test("GET /docs.html is the Docs chrome", async () => {
   try {
     const response = await studioRequest(project, shippedStudio, "/docs.html");
     assert.equal(response.status, 200);
-    assertChrome(response.body, "/docs.html", "Docs viewer");
+    assertChrome(response.body, "/docs.html");
+    assert.match(response.body, /Docs viewer will appear here/);
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+test("GET serves vendored svg and font MIME types", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "crucible-studio-"));
+  try {
+    const svg = await studioRequest(project, shippedStudio, "/icons/star.svg");
+    assert.equal(svg.status, 200);
+    assert.match(svg.contentType ?? "", /svg/);
+    const font = await studioRequest(project, shippedStudio, "/fonts/geist-400.woff2");
+    assert.equal(font.status, 200);
+    assert.match(font.contentType ?? "", /woff2/);
+    const moduleFile = await studioRequest(project, shippedStudio, "/skills-map-model.mjs");
+    assert.equal(moduleFile.status, 200);
+    assert.match(moduleFile.contentType ?? "", /javascript/);
   } finally {
     rmSync(project, { recursive: true, force: true });
   }

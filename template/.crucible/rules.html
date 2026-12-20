@@ -4,25 +4,40 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Rules · Harness Studio</title>
+    <link rel="stylesheet" href="/fonts.css" />
     <link rel="stylesheet" href="/chrome.css" />
   </head>
-  <body>
-    <header class="studio-header">
-      <p class="studio-brand">Harness Studio</p>
-      <p id="studio-host" class="studio-host"></p>
-      <p id="studio-project" class="studio-project"></p>
-      <nav class="studio-nav" aria-label="Panels">
-          <a href="/">Skills</a>
-          <a href="/rules.html" aria-current="page">Rules</a>
-          <a href="/docs.html">Docs</a>
-      </nav>
-    </header>
-    <div class="studio-layout">
-      <aside class="studio-sidebar" aria-label="Rules filters"></aside>
-      <main class="studio-main">
-        <p>Rules viewer will appear here.</p>
-      </main>
+  <body class="bg-light-surface text-light-on-surface font-body antialiased">
+    <div class="min-h-screen flex bg-light-surface">
+      <aside class="w-64 shrink-0 min-h-screen bg-light-surface-container-low border-r border-light-outline-variant p-gutter-lg flex flex-col gap-gutter-xl">
+        <div class="flex items-center gap-gutter-md">
+          <div class="w-9 h-9 rounded-md bg-light-primary text-light-on-primary flex items-center justify-center shrink-0">
+            <img src="/icons/binary-tree.svg" alt="" width="20" height="20" class="studio-icon" />
+          </div>
+          <div class="min-w-0">
+            <h1 class="font-headline text-title-md text-light-on-surface">Harness Studio</h1>
+            <p id="studio-host" class="font-mono text-mono-sm text-light-on-surface-variant"></p>
+            <p id="studio-project" class="font-mono text-mono-sm text-light-on-surface-variant"></p>
+          </div>
+        </div>
+        <nav aria-label="Panels" class="flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-sm text-light-on-surface-variant uppercase tracking-wider mb-0.5">Panels</span>
+          <a href="/" class="w-full flex items-center gap-gutter-sm px-gutter-md py-gutter-xs rounded-full text-light-on-surface-variant hover:bg-light-surface-container"><img src="/icons/affiliate.svg" alt="" width="16" height="16" class="studio-icon" /><span class="font-label text-label-md">Skills</span></a>
+          <a href="/rules.html" aria-current="page" class="w-full flex items-center gap-gutter-sm px-gutter-md py-gutter-xs rounded-full bg-light-primary text-light-on-primary"><img src="/icons/gavel.svg" alt="" width="16" height="16" class="studio-icon" /><span class="font-label text-label-md">Rules</span></a>
+          <a href="/docs.html" class="w-full flex items-center gap-gutter-sm px-gutter-md py-gutter-xs rounded-full text-light-on-surface-variant hover:bg-light-surface-container"><img src="/icons/book-2.svg" alt="" width="16" height="16" class="studio-icon" /><span class="font-label text-label-md">Docs</span></a>
+        </nav>
+        
+      </aside>
+      <div class="flex-1 min-w-0 flex flex-col">
+        
+        <main class="studio-main flex-1 p-gutter-xl">
+          <p>Rules viewer will appear here.</p>
+        </main>
+
+      </div>
     </div>
+    <script src="/vendor/tailwind.js"></script>
+    <script src="/tailwind.config.js"></script>
     <script src="/chrome.js"></script>
   </body>
 </html>
