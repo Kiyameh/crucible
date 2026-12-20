@@ -416,7 +416,16 @@ test("GET /docs.html is the Docs chrome", async () => {
     const response = await studioRequest(project, shippedStudio, "/docs.html");
     assert.equal(response.status, 200);
     assertChrome(response.body, "/docs.html");
-    assert.match(response.body, /Docs viewer will appear here/);
+    assert.match(response.body, /id="doc-search"/);
+    assert.match(response.body, /id="sidebar-dir-list"/);
+    assert.match(response.body, /id="glossary-section"/);
+    assert.match(response.body, /id="preview-title"/);
+    assert.match(response.body, /id="expand-doc-btn"/);
+    assert.match(response.body, /id="doc-modal"/);
+    assert.match(response.body, /Search docs/);
+    assert.match(response.body, /Expand/);
+    assert.match(response.body, /View all/);
+    assert.equal(response.body.includes("Docs viewer will appear here."), false);
   } finally {
     rmSync(project, { recursive: true, force: true });
   }

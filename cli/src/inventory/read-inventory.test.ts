@@ -218,6 +218,12 @@ test("readInventory lists glossary, feature specs, context, and adr paths", asyn
       "docs/specs/harness-inventory/spec.md",
       "Status: draft\n\n# Inventory\n",
     );
+    writeFile(
+      project,
+      "docs/specs/harness-inventory/issues/01-read-installed-skills.md",
+      "# Read skills\n",
+    );
+    writeFile(project, "docs/specs/empty-feature/spec.md", "Status: draft\n\n# Empty\n");
     writeFile(project, "docs/specs/_inbox/note.md", "not a feature\n");
     writeFile(project, "docs/context/ecosystem/tech-stack.md", "Node 20\n");
     writeFile(project, "docs/context/ecosystem/logo.svg", "<svg></svg>\n");
@@ -225,10 +231,18 @@ test("readInventory lists glossary, feature specs, context, and adr paths", asyn
     writeFile(project, "docs/adrs/ignored.md", "wrong folder\n");
     const inventory = await readInventory(project);
     assert.equal(inventory.docs.glossary?.path, "docs/GLOSSARY.md");
-    assert.equal(inventory.docs.specs.length, 1);
-    assert.equal(inventory.docs.specs[0]?.slug, "harness-inventory");
-    assert.equal(inventory.docs.specs[0]?.path, "docs/specs/harness-inventory/spec.md");
-    assert.equal(inventory.docs.specs[0]?.status, "draft");
+    assert.equal(inventory.docs.specs.length, 2);
+    assert.equal(inventory.docs.specs[0]?.slug, "empty-feature");
+    assert.deepEqual(inventory.docs.specs[0]?.issues, []);
+    assert.equal(inventory.docs.specs[1]?.slug, "harness-inventory");
+    assert.equal(inventory.docs.specs[1]?.path, "docs/specs/harness-inventory/spec.md");
+    assert.equal(inventory.docs.specs[1]?.status, "draft");
+    assert.deepEqual(inventory.docs.specs[1]?.issues, [
+      {
+        filename: "01-read-installed-skills.md",
+        path: "docs/specs/harness-inventory/issues/01-read-installed-skills.md",
+      },
+    ]);
     assert.equal("owner" in (inventory.docs.specs[0] ?? {}), false);
     assert.deepEqual(
       inventory.docs.context.map((entry) => entry.path),

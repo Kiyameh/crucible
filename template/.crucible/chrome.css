@@ -11,6 +11,21 @@
 .rule-card {
   transition: border-color 120ms ease-out, background-color 120ms ease-out;
 }
+.doc-item {
+  transition: border-color 120ms ease-out, background-color 120ms ease-out;
+}
+.studio-md h1, .studio-md h2, .studio-md h3, .studio-md h4 {
+  font-family: var(--font-headline, inherit);
+  margin: 0.75em 0 0.35em;
+}
+.studio-md p, .studio-md li {
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.studio-md pre, .studio-md code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.8rem;
+}
 .dep-path {
   transition: opacity 120ms ease-out, stroke-width 120ms ease-out, stroke 120ms ease-out;
 }

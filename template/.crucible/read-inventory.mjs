@@ -121,7 +121,7 @@ function readSpecs(projectRoot) {
     if (!existsSync(specPath) || !statSync(specPath).isFile()) {
       continue;
     }
-    const spec = { slug: entry.name, path: specRelative };
+    const spec = { slug: entry.name, path: specRelative, issues: readSpecIssues(projectRoot, entry.name) };
     const status = readStatusLine(readFileSync(specPath, "utf8"));
     if (status) {
       spec.status = status;
@@ -132,6 +132,20 @@ function readSpecs(projectRoot) {
   }
   specs.sort((left, right) => left.slug.localeCompare(right.slug));
   return specs;
+}
+
+function readSpecIssues(projectRoot, featureSlug) {
+  const issuesRoot = path.join(projectRoot, SPECS_ROOT, featureSlug, "issues");
+  if (!existsSync(issuesRoot) || !statSync(issuesRoot).isDirectory()) {
+    return [];
+  }
+  return readdirSync(issuesRoot, { withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.endsWith(".md"))
+    .map((entry) => ({
+      filename: entry.name,
+      path: posixPath(path.join(SPECS_ROOT, featureSlug, "issues", entry.name)),
+    }))
+    .sort((left, right) => left.filename.localeCompare(right.filename));
 }
 
 function readContext(projectRoot) {
