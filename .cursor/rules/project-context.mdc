@@ -1,0 +1,44 @@
+---
+alwaysApply: true
+version: 1
+description: Base architecture and core conventions of the project. Acts as the technical source of truth for any code generation or refactoring.
+---
+
+> **MANDATORY ROUTER:** Before planning, answering architectural questions, or editing code in any domain listed below, you **MUST** read the target file or skill first. Do not assume project conventions or proceed until you have loaded the relevant context for your task.
+
+> **EMPTY OR MISSING FILES:** A target file may be empty or not exist. In that case, assume there are **no project-specific rules** for that topic. Do not invent conventions, halt, or ask the user. Proceed with the remaining loaded context.
+
+## 1. Foundations and Ecosystem (Core)
+
+**Repository and git** → Read:`docs/context/ecosystem/repository.md`
+**Package Manager & Commands** → Read:`docs/context/ecosystem/commands.md`
+**Tech stack** → Read:`docs/context/ecosystem/tech-stack.md`
+**Folder Structure** → Read:`docs/context/ecosystem/folder-structure.md`
+**Rendering mode** → Read:`docs/context/ecosystem/rendering-mode.md`
+**Deployment** → Read:`docs/context/ecosystem/deployment.md`
+**Environment and configuration** → Read:`docs/context/ecosystem/environment.md`
+
+## 2. Logic and Data
+
+**Data Modeling and domain** → Read:`docs/context/logic/data-modeling.md`
+**Fetching, caching, and state** → Read:`docs/context/logic/fetching.md`
+**Authentication and Security** → Read:`docs/context/logic/authentication.md`
+**Error Handling & Resilience** → Read:`docs/context/logic/error-handling.md`
+
+## 3. Interface and Experience
+
+**Design system** → Read:`docs/context/interface/design-system.md`
+**Assets, Media & Icons** → Read:`docs/context/interface/assets.md`
+**Routing & Navigation** → Read:`docs/context/interface/routing.md`
+**Internationalization (i18n)** → Read:`docs/context/interface/i18n.md`
+**Accessibility (A11y)** → Skill:`.cursor/skills/core/accessibility-guidelines/SKILL.md`
+**Responsiveness** → Read:`docs/context/interface/responsiveness.md`
+**Performance** → Read:`docs/context/interface/performance.md`
+
+## 4. Developer Experience (DX) and Quality
+
+**Naming & Conventions** → Skill:`.cursor/skills/core/naming-conventions/SKILL.md`
+**Code validation** → Read:`docs/context/dx/code-validation.md`
+**AI harness** → Read:`docs/context/dx/ai-harness.md`
+**Testing** → Read:`docs/context/dx/testing.md`
+**Observability** → Read:`docs/context/dx/observability.md`

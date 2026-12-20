@@ -1,0 +1,25 @@
+---
+alwaysApply: true
+version: 1
+description: Project-specific styling guidelines, design tokens, and UI patterns. Acts as the visual source of truth for interface work.
+---
+
+> **MANDATORY ROUTER:** Before planning, answering visual/UI questions, or generating or refactoring interface code in any domain listed below, you **MUST** read the target file first. Do not assume project styling or proceed until you have loaded the relevant context for your task.
+
+> **EMPTY OR MISSING FILES:** A target file may be empty or not exist. In that case, assume there are **no project-specific rules** for that topic. Do not invent conventions, halt, or ask the user. Proceed with the remaining loaded context.
+
+## Theme
+
+**Brand, color, typography, density, spacing, elevation, borders, radius, and color modes** → Read:`docs/context/styling/theme.md`
+
+## Layout
+
+**Grid, containers, breakpoints, and page composition** → Read:`docs/context/styling/layout.md`
+
+## Components
+
+**Buttons, links, forms, inputs, navigation, feedback, status, overlays, and dialogs** → Read:`docs/context/styling/components.md`
+
+## Content
+
+**Voice, microcopy, iconography, imagery, and assets** → Read:`docs/context/styling/content.md`
