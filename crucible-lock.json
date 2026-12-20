@@ -1,0 +1,266 @@
+{
+  "catalogVersion": "1",
+  "installed": [
+    {
+      "name": "grill-me",
+      "origin": "own",
+      "pin": null,
+      "dest": ".cursor/skills/tools/grill-me"
+    },
+    {
+      "name": "conceptualize",
+      "origin": "own",
+      "pin": null,
+      "dest": ".cursor/skills/concept/conceptualize"
+    },
+    {
+      "name": "context-store",
+      "origin": "own",
+      "pin": null,
+      "dest": ".cursor/skills/documentation/context-store"
+    },
+    {
+      "name": "knowledge-store",
+      "origin": "own",
+      "pin": null,
+      "dest": ".cursor/skills/documentation/knowledge-store"
+    },
+    {
+      "name": "specs-store",
+      "origin": "own",
+      "pin": null,
+      "dest": ".cursor/skills/documentation/specs-store"
+    },
+    {
+      "name": "technical-web-research",
+      "origin": "own",
+      "pin": null,
+      "dest": ".cursor/skills/tools/technical-web-research"
+    },
+    {
+      "name": "research",
+      "origin": "own",
+      "pin": null,
+      "dest": ".cursor/skills/concept/research"
+    },
+    {
+      "name": "to-context",
+      "origin": "own",
+      "pin": null,
+      "dest": ".cursor/skills/concept/to-context"
+    },
+    {
+      "name": "to-knowledge",
+      "origin": "own",
+      "pin": null,
+      "dest": ".cursor/skills/concept/to-knowledge"
+    },
+    {
+      "name": "to-spec",
+      "origin": "own",
+      "pin": null,
+      "dest": ".cursor/skills/concept/to-spec"
+    },
+    {
+      "name": "setup-harness",
+      "origin": "own",
+      "pin": null,
+      "dest": ".cursor/skills/config/setup-harness"
+    },
+    {
+      "name": "validate-harness",
+      "origin": "own",
+      "pin": null,
+      "dest": ".cursor/skills/config/validate-harness"
+    },
+    {
+      "name": "accessibility-guidelines",
+      "origin": "inspired_by",
+      "pin": null,
+      "dest": ".cursor/skills/core/accessibility-guidelines"
+    },
+    {
+      "name": "naming-conventions",
+      "origin": "own",
+      "pin": null,
+      "dest": ".cursor/skills/core/naming-conventions"
+    },
+    {
+      "name": "testing-best-practices",
+      "origin": "inspired_by",
+      "pin": null,
+      "dest": ".cursor/skills/core/testing-best-practices"
+    },
+    {
+      "name": "test-driven-development",
+      "origin": "inspired_by",
+      "pin": null,
+      "dest": ".cursor/skills/core/test-driven-development"
+    },
+    {
+      "name": "web-design-guidelines",
+      "origin": "third_party",
+      "pin": "18e8440f8e9eebe072fe1617bf19af957e942a97",
+      "dest": ".cursor/skills/core/web-design-guidelines"
+    },
+    {
+      "name": "domain-modeling",
+      "origin": "own",
+      "pin": null,
+      "dest": ".cursor/skills/design/domain-modeling"
+    },
+    {
+      "name": "code-review",
+      "origin": "own",
+      "pin": null,
+      "dest": ".cursor/skills/development/code-review"
+    },
+    {
+      "name": "diagnose",
+      "origin": "own",
+      "pin": null,
+      "dest": ".cursor/skills/development/diagnose"
+    },
+    {
+      "name": "implement",
+      "origin": "own",
+      "pin": null,
+      "dest": ".cursor/skills/development/implement"
+    },
+    {
+      "name": "write-for-agents",
+      "origin": "own",
+      "pin": null,
+      "dest": ".cursor/skills/tools/write-for-agents"
+    },
+    {
+      "name": "retro",
+      "origin": "own",
+      "pin": null,
+      "dest": ".cursor/skills/development/retro"
+    },
+    {
+      "name": "triage",
+      "origin": "inspired_by",
+      "pin": null,
+      "dest": ".cursor/skills/development/triage"
+    },
+    {
+      "name": "validate-code-quality",
+      "origin": "own",
+      "pin": null,
+      "dest": ".cursor/skills/validation/validate-code-quality"
+    },
+    {
+      "name": "git-commit",
+      "origin": "own",
+      "pin": null,
+      "dest": ".cursor/skills/distribution/git-commit"
+    },
+    {
+      "name": "deploy-minor",
+      "origin": "own",
+      "pin": null,
+      "dest": ".cursor/skills/distribution/deploy-minor"
+    },
+    {
+      "name": "deploy-patch",
+      "origin": "own",
+      "pin": null,
+      "dest": ".cursor/skills/distribution/deploy-patch"
+    },
+    {
+      "name": "git-create-branch",
+      "origin": "own",
+      "pin": null,
+      "dest": ".cursor/skills/distribution/git-create-branch"
+    },
+    {
+      "name": "git-merge-branch",
+      "origin": "own",
+      "pin": null,
+      "dest": ".cursor/skills/distribution/git-merge-branch"
+    },
+    {
+      "name": "git-split-in-commits",
+      "origin": "own",
+      "pin": null,
+      "dest": ".cursor/skills/distribution/git-split-in-commits"
+    },
+    {
+      "name": "handoff",
+      "origin": "own",
+      "pin": null,
+      "dest": ".cursor/skills/documentation/handoff"
+    },
+    {
+      "name": "composition-patterns",
+      "origin": "inspired_by",
+      "pin": null,
+      "dest": ".cursor/skills/stack/react/composition-patterns"
+    },
+    {
+      "name": "react-best-practices",
+      "origin": "inspired_by",
+      "pin": null,
+      "dest": ".cursor/skills/stack/react/react-best-practices"
+    },
+    {
+      "name": "react-conventions",
+      "origin": "own",
+      "pin": null,
+      "dest": ".cursor/skills/stack/react/react-conventions"
+    },
+    {
+      "name": "react-native-skills",
+      "origin": "inspired_by",
+      "pin": null,
+      "dest": ".cursor/skills/stack/react/react-native-skills"
+    },
+    {
+      "name": "react-view-transitions",
+      "origin": "inspired_by",
+      "pin": null,
+      "dest": ".cursor/skills/stack/react/react-view-transitions"
+    },
+    {
+      "name": "tailwind-design-system",
+      "origin": "third_party",
+      "pin": "ec7a90c03fcb6a453bf79e14de611b23d04c1c53",
+      "dest": ".cursor/skills/stack/tailwind/tailwind-design-system"
+    },
+    {
+      "name": "typescript-conventions",
+      "origin": "inspired_by",
+      "pin": null,
+      "dest": ".cursor/skills/stack/typescript/typescript-conventions"
+    },
+    {
+      "name": "wait-what",
+      "origin": "inspired_by",
+      "pin": null,
+      "dest": ".cursor/skills/tools/wait-what"
+    },
+    {
+      "name": "write-for-devs",
+      "origin": "own",
+      "pin": null,
+      "dest": ".cursor/skills/tools/write-for-devs"
+    },
+    {
+      "name": "write-for-humans",
+      "origin": "inspired_by",
+      "pin": null,
+      "dest": ".cursor/skills/tools/write-for-humans"
+    },
+    {
+      "name": "audit-testing",
+      "origin": "own",
+      "pin": null,
+      "dest": ".cursor/skills/validation/audit-testing"
+    }
+  ],
+  "failed": [],
+  "installerVersion": "0.1.0",
+  "sourceRevision": "6db8c9926a88bc3bfabc8c8e6af0b83db9319228"
+}
