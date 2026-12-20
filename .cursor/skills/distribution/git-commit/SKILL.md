@@ -9,7 +9,7 @@ metadata:
 
 # Semantic Commit
 
-Do not invent a commit: run only when the user asked, or when another skill (`git-split-in-commits`) invoked this one.
+Do not invent a commit: run only when the user asked, or when another skill invoked this one.
 
 ## Process
 

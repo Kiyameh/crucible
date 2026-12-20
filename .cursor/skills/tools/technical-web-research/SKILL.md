@@ -1,13 +1,9 @@
 ---
 name: technical-web-research
-description: >
-  Conduct disciplined web research to verify library APIs, debug unfamiliar errors,
-  check breaking changes, or compare technical solutions against local project versions.
-  Use when knowledge may be outdated or when exact error/API verification is needed.
-  Do not use for standard language syntax, local codebase searches, or pure logic tasks.
+description: Verify library APIs, unfamiliar errors, breaking changes, or technical options against project versions. Use when external technical facts may be outdated or need exact confirmation.
 metadata:
-  version: "1.0.0"
-  updated: "2026-12-13"
+  version: "1.0.1"
+  updated: "2026-12-20"
   dependencies: ""
 ---
 

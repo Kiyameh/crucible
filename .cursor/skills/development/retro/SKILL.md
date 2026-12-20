@@ -53,7 +53,7 @@ Evaluate the session across these seven lenses and extract concrete improvement 
 
 ### 5. Skills & References (`.cursor/skills/` & `references/`)
 
-- Did an existing skill (`to-spec`, `triage`, `implement`, `test-driven-development`, `audit-testing`) have an ambiguous instruction, missing edge case, or contradictory step?
+- Did an existing skill have an ambiguous instruction, missing edge case, or contradictory step?
 - Propose surgical edits to the relevant `SKILL.md` or `references/*.md`.
 
 ### 6. Tool & Token Economy

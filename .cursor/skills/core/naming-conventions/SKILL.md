@@ -1,9 +1,9 @@
 ---
 name: naming-conventions
-description: Naming conventions
+description: Apply naming conventions for files, variables, components, URLs, and tests. Use when creating or renaming anything that needs a name.
 metadata:
-  version: "1.0.0"
-  updated: "2026-12-09"
+  version: "1.0.1"
+  updated: "2026-12-20"
   dependencies: ""
 ---
 
