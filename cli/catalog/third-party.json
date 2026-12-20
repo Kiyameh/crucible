@@ -5,7 +5,7 @@
     "technology": null,
     "phase": "core",
     "remote": "https://github.com/vercel-labs/agent-skills.git",
-    "pin": "main",
+    "pin": "18e8440f8e9eebe072fe1617bf19af957e942a97",
     "dest": ".cursor/skills/core/web-design-guidelines",
     "remotePath": "skills/web-design-guidelines"
   },
@@ -15,7 +15,7 @@
     "technology": "firebase",
     "phase": "stack",
     "remote": "https://github.com/firebase/agent-skills.git",
-    "pin": "main",
+    "pin": "6bacac67107360520b53232f54c1cd44e373a813",
     "dest": ".cursor/skills/stack/firebase/extension-to-functions-codebase",
     "remotePath": "skills/extension-to-functions-codebase"
   },
@@ -25,7 +25,7 @@
     "technology": "firebase",
     "phase": "stack",
     "remote": "https://github.com/firebase/agent-skills.git",
-    "pin": "main",
+    "pin": "6bacac67107360520b53232f54c1cd44e373a813",
     "dest": ".cursor/skills/stack/firebase/firebase-ai-logic-basics",
     "remotePath": "skills/firebase-ai-logic-basics"
   },
@@ -35,7 +35,7 @@
     "technology": "firebase",
     "phase": "stack",
     "remote": "https://github.com/firebase/agent-skills.git",
-    "pin": "main",
+    "pin": "6bacac67107360520b53232f54c1cd44e373a813",
     "dest": ".cursor/skills/stack/firebase/firebase-analytics",
     "remotePath": "skills/firebase-analytics"
   },
@@ -45,7 +45,7 @@
     "technology": "firebase",
     "phase": "stack",
     "remote": "https://github.com/firebase/agent-skills.git",
-    "pin": "main",
+    "pin": "6bacac67107360520b53232f54c1cd44e373a813",
     "dest": ".cursor/skills/stack/firebase/firebase-app-hosting-basics",
     "remotePath": "skills/firebase-app-hosting-basics"
   },
@@ -55,7 +55,7 @@
     "technology": "firebase",
     "phase": "stack",
     "remote": "https://github.com/firebase/agent-skills.git",
-    "pin": "main",
+    "pin": "6bacac67107360520b53232f54c1cd44e373a813",
     "dest": ".cursor/skills/stack/firebase/firebase-auth-basics",
     "remotePath": "skills/firebase-auth-basics"
   },
@@ -65,7 +65,7 @@
     "technology": "firebase",
     "phase": "stack",
     "remote": "https://github.com/firebase/agent-skills.git",
-    "pin": "main",
+    "pin": "6bacac67107360520b53232f54c1cd44e373a813",
     "dest": ".cursor/skills/stack/firebase/firebase-basics",
     "remotePath": "skills/firebase-basics"
   },
@@ -75,7 +75,7 @@
     "technology": "firebase",
     "phase": "stack",
     "remote": "https://github.com/firebase/agent-skills.git",
-    "pin": "main",
+    "pin": "6bacac67107360520b53232f54c1cd44e373a813",
     "dest": ".cursor/skills/stack/firebase/firebase-crashlytics",
     "remotePath": "skills/firebase-crashlytics"
   },
@@ -85,7 +85,7 @@
     "technology": "firebase",
     "phase": "stack",
     "remote": "https://github.com/firebase/agent-skills.git",
-    "pin": "main",
+    "pin": "6bacac67107360520b53232f54c1cd44e373a813",
     "dest": ".cursor/skills/stack/firebase/firebase-data-connect-basics",
     "remotePath": "skills/firebase-data-connect-basics"
   },
@@ -95,7 +95,7 @@
     "technology": "firebase",
     "phase": "stack",
     "remote": "https://github.com/firebase/agent-skills.git",
-    "pin": "main",
+    "pin": "6bacac67107360520b53232f54c1cd44e373a813",
     "dest": ".cursor/skills/stack/firebase/firebase-firestore",
     "remotePath": "skills/firebase-firestore"
   },
@@ -105,7 +105,7 @@
     "technology": "firebase",
     "phase": "stack",
     "remote": "https://github.com/firebase/agent-skills.git",
-    "pin": "main",
+    "pin": "6bacac67107360520b53232f54c1cd44e373a813",
     "dest": ".cursor/skills/stack/firebase/firebase-hosting-basics",
     "remotePath": "skills/firebase-hosting-basics"
   },
@@ -115,7 +115,7 @@
     "technology": "firebase",
     "phase": "stack",
     "remote": "https://github.com/firebase/agent-skills.git",
-    "pin": "main",
+    "pin": "6bacac67107360520b53232f54c1cd44e373a813",
     "dest": ".cursor/skills/stack/firebase/firebase-remote-config-basics",
     "remotePath": "skills/firebase-remote-config-basics"
   },
@@ -125,7 +125,7 @@
     "technology": "firebase",
     "phase": "stack",
     "remote": "https://github.com/firebase/agent-skills.git",
-    "pin": "main",
+    "pin": "6bacac67107360520b53232f54c1cd44e373a813",
     "dest": ".cursor/skills/stack/firebase/firebase-security-rules-auditor",
     "remotePath": "skills/firebase-security-rules-auditor"
   },
@@ -135,7 +135,7 @@
     "technology": "firebase",
     "phase": "stack",
     "remote": "https://github.com/firebase/agent-skills.git",
-    "pin": "main",
+    "pin": "6bacac67107360520b53232f54c1cd44e373a813",
     "dest": ".cursor/skills/stack/firebase/firebase-ssr",
     "remotePath": "skills/firebase-ssr"
   },
@@ -145,7 +145,7 @@
     "technology": "firebase",
     "phase": "stack",
     "remote": "https://github.com/firebase/agent-skills.git",
-    "pin": "main",
+    "pin": "6bacac67107360520b53232f54c1cd44e373a813",
     "dest": ".cursor/skills/stack/firebase/firestore-rules-creation",
     "remotePath": "skills/firestore-rules-creation"
   },
@@ -155,7 +155,7 @@
     "technology": "firebase",
     "phase": "stack",
     "remote": "https://github.com/firebase/agent-skills.git",
-    "pin": "main",
+    "pin": "6bacac67107360520b53232f54c1cd44e373a813",
     "dest": ".cursor/skills/stack/firebase/xcode-project-setup",
     "remotePath": "skills/xcode-project-setup"
   },
@@ -165,7 +165,7 @@
     "technology": "mongodb",
     "phase": "stack",
     "remote": "https://github.com/mongodb/agent-skills.git",
-    "pin": "main",
+    "pin": "8ac2ad547e92e29c2c4e4ceb692088a214e14967",
     "dest": ".cursor/skills/stack/mongodb/mongodb",
     "remotePath": "skills/mongodb"
   },
@@ -175,7 +175,7 @@
     "technology": "mongodb",
     "phase": "stack",
     "remote": "https://github.com/mongodb/agent-skills.git",
-    "pin": "main",
+    "pin": "8ac2ad547e92e29c2c4e4ceb692088a214e14967",
     "dest": ".cursor/skills/stack/mongodb/mongodb-atlas-stream-processing",
     "remotePath": "skills/mongodb-atlas-stream-processing"
   },
@@ -185,7 +185,7 @@
     "technology": "mongodb",
     "phase": "stack",
     "remote": "https://github.com/mongodb/agent-skills.git",
-    "pin": "main",
+    "pin": "8ac2ad547e92e29c2c4e4ceb692088a214e14967",
     "dest": ".cursor/skills/stack/mongodb/mongodb-connection",
     "remotePath": "skills/mongodb-connection"
   },
@@ -195,7 +195,7 @@
     "technology": "mongodb",
     "phase": "stack",
     "remote": "https://github.com/mongodb/agent-skills.git",
-    "pin": "main",
+    "pin": "8ac2ad547e92e29c2c4e4ceb692088a214e14967",
     "dest": ".cursor/skills/stack/mongodb/mongodb-mcp-setup",
     "remotePath": "skills/mongodb-mcp-setup"
   },
@@ -205,7 +205,7 @@
     "technology": "mongodb",
     "phase": "stack",
     "remote": "https://github.com/mongodb/agent-skills.git",
-    "pin": "main",
+    "pin": "8ac2ad547e92e29c2c4e4ceb692088a214e14967",
     "dest": ".cursor/skills/stack/mongodb/mongodb-natural-language-querying",
     "remotePath": "skills/mongodb-natural-language-querying"
   },
@@ -215,7 +215,7 @@
     "technology": "mongodb",
     "phase": "stack",
     "remote": "https://github.com/mongodb/agent-skills.git",
-    "pin": "main",
+    "pin": "8ac2ad547e92e29c2c4e4ceb692088a214e14967",
     "dest": ".cursor/skills/stack/mongodb/mongodb-qe-size-estimation",
     "remotePath": "skills/mongodb-qe-size-estimation"
   },
@@ -225,7 +225,7 @@
     "technology": "mongodb",
     "phase": "stack",
     "remote": "https://github.com/mongodb/agent-skills.git",
-    "pin": "main",
+    "pin": "8ac2ad547e92e29c2c4e4ceb692088a214e14967",
     "dest": ".cursor/skills/stack/mongodb/mongodb-query-optimizer",
     "remotePath": "skills/mongodb-query-optimizer"
   },
@@ -235,7 +235,7 @@
     "technology": "mongodb",
     "phase": "stack",
     "remote": "https://github.com/mongodb/agent-skills.git",
-    "pin": "main",
+    "pin": "8ac2ad547e92e29c2c4e4ceb692088a214e14967",
     "dest": ".cursor/skills/stack/mongodb/mongodb-schema-design",
     "remotePath": "skills/mongodb-schema-design"
   },
@@ -245,7 +245,7 @@
     "technology": "mongodb",
     "phase": "stack",
     "remote": "https://github.com/mongodb/agent-skills.git",
-    "pin": "main",
+    "pin": "8ac2ad547e92e29c2c4e4ceb692088a214e14967",
     "dest": ".cursor/skills/stack/mongodb/mongodb-search-and-ai",
     "remotePath": "skills/mongodb-search-and-ai"
   },
@@ -255,7 +255,7 @@
     "technology": "next",
     "phase": "stack",
     "remote": "https://github.com/vercel/next.js.git",
-    "pin": "canary",
+    "pin": "b1679ee0ad739f501a3624fdbfa9fe0a5a7c7b9d",
     "dest": ".cursor/skills/stack/next/next-bundle-optimizer",
     "remotePath": "skills/next-bundle-optimizer"
   },
@@ -265,7 +265,7 @@
     "technology": "next",
     "phase": "stack",
     "remote": "https://github.com/vercel/next.js.git",
-    "pin": "canary",
+    "pin": "b1679ee0ad739f501a3624fdbfa9fe0a5a7c7b9d",
     "dest": ".cursor/skills/stack/next/next-cache-components-adoption",
     "remotePath": "skills/next-cache-components-adoption"
   },
@@ -275,7 +275,7 @@
     "technology": "next",
     "phase": "stack",
     "remote": "https://github.com/vercel/next.js.git",
-    "pin": "canary",
+    "pin": "b1679ee0ad739f501a3624fdbfa9fe0a5a7c7b9d",
     "dest": ".cursor/skills/stack/next/next-cache-components-optimizer",
     "remotePath": "skills/next-cache-components-optimizer"
   },
@@ -285,7 +285,7 @@
     "technology": "next",
     "phase": "stack",
     "remote": "https://github.com/vercel/next.js.git",
-    "pin": "canary",
+    "pin": "b1679ee0ad739f501a3624fdbfa9fe0a5a7c7b9d",
     "dest": ".cursor/skills/stack/next/next-dev-loop",
     "remotePath": "skills/next-dev-loop"
   },
@@ -295,7 +295,7 @@
     "technology": "next",
     "phase": "stack",
     "remote": "https://github.com/vercel/next.js.git",
-    "pin": "canary",
+    "pin": "b1679ee0ad739f501a3624fdbfa9fe0a5a7c7b9d",
     "dest": ".cursor/skills/stack/next/next-partial-prefetching-adoption",
     "remotePath": "skills/next-partial-prefetching-adoption"
   },
@@ -305,7 +305,7 @@
     "technology": "next",
     "phase": "stack",
     "remote": "https://github.com/vercel/next.js.git",
-    "pin": "canary",
+    "pin": "b1679ee0ad739f501a3624fdbfa9fe0a5a7c7b9d",
     "dest": ".cursor/skills/stack/next/next-partial-prefetching-optimizer",
     "remotePath": "skills/next-partial-prefetching-optimizer"
   },
@@ -315,7 +315,7 @@
     "technology": "next",
     "phase": "stack",
     "remote": "https://github.com/vercel/next.js.git",
-    "pin": "canary",
+    "pin": "b1679ee0ad739f501a3624fdbfa9fe0a5a7c7b9d",
     "dest": ".cursor/skills/stack/next/next-performance",
     "remotePath": "skills/next-performance"
   },
@@ -325,7 +325,7 @@
     "technology": "tailwind",
     "phase": "stack",
     "remote": "https://github.com/wshobson/agents.git",
-    "pin": "main",
+    "pin": "ec7a90c03fcb6a453bf79e14de611b23d04c1c53",
     "dest": ".cursor/skills/stack/tailwind/tailwind-design-system",
     "remotePath": "plugins/frontend-mobile-development/skills/tailwind-design-system"
   },
@@ -335,7 +335,7 @@
     "technology": "vercel",
     "phase": "stack",
     "remote": "https://github.com/vercel-labs/agent-skills.git",
-    "pin": "main",
+    "pin": "18e8440f8e9eebe072fe1617bf19af957e942a97",
     "dest": ".cursor/skills/stack/vercel/deploy-to-vercel",
     "remotePath": "skills/deploy-to-vercel"
   },
@@ -345,7 +345,7 @@
     "technology": "vercel",
     "phase": "stack",
     "remote": "https://github.com/vercel-labs/agent-skills.git",
-    "pin": "main",
+    "pin": "18e8440f8e9eebe072fe1617bf19af957e942a97",
     "dest": ".cursor/skills/stack/vercel/vercel-cli-with-tokens",
     "remotePath": "skills/vercel-cli-with-tokens"
   },
@@ -355,7 +355,7 @@
     "technology": "vercel",
     "phase": "stack",
     "remote": "https://github.com/vercel-labs/agent-skills.git",
-    "pin": "main",
+    "pin": "18e8440f8e9eebe072fe1617bf19af957e942a97",
     "dest": ".cursor/skills/stack/vercel/vercel-optimize",
     "remotePath": "skills/vercel-optimize"
   }

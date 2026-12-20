@@ -1,6 +1,7 @@
 {
   "name": "@kiyameh/crucible",
   "version": "0.1.0",
+  "private": true,
   "description": "Install the Crucible agent harness into a project.",
   "type": "module",
   "main": "./dist/index.js",

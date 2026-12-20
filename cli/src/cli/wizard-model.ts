@@ -1,10 +1,11 @@
+import { STACK_CATEGORY } from "../catalog/generate-catalog.ts";
 import type { CrucibleCatalog } from "../catalog/types.ts";
 
 export const WIZARD_PHASE_IDS = [
   "concept",
   "design",
   "development",
-  "stack",
+  STACK_CATEGORY,
   "content",
   "validation",
   "distribution",
@@ -37,7 +38,7 @@ export function buildWizardModel(catalog: CrucibleCatalog): WizardModel {
       const phaseSkills = catalog.skills.filter(
         (skill) => skill.phase === id && !alwaysOn.has(skill.phase),
       );
-      if (id === "stack") {
+      if (id === STACK_CATEGORY) {
         const byTech = new Map<string, string[]>();
         for (const skill of phaseSkills) {
           if (!skill.technology) {

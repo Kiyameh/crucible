@@ -1,7 +1,10 @@
+import { splitCsv } from "./split-csv.ts";
+
 export interface ParsedCliArgs {
   skills: string[];
   technologies: string[];
   interactive: boolean;
+  help: boolean;
   target: string;
   source?: string;
   catalog?: string;
@@ -16,6 +19,7 @@ export function parseArgs(argv: readonly string[]): ParsedCliArgs {
     skills,
     technologies,
     interactive: !hasSelectionFlags,
+    help: flags.help !== undefined || flags.h !== undefined,
     target: flags.target ?? process.cwd(),
   };
   if (flags.source) {
@@ -31,12 +35,16 @@ function readFlags(argv: readonly string[]): Record<string, string | undefined> 
   const flags: Record<string, string | undefined> = {};
   for (let index = 0; index < argv.length; index += 1) {
     const token = argv[index];
+    if (token === "-h") {
+      flags.h = "";
+      continue;
+    }
     if (!token?.startsWith("--")) {
       continue;
     }
     const key = token.slice(2);
     const next = argv[index + 1];
-    if (next && !next.startsWith("--")) {
+    if (next && !next.startsWith("--") && next !== "-h") {
       flags[key] = next;
       index += 1;
       continue;
@@ -44,14 +52,4 @@ function readFlags(argv: readonly string[]): Record<string, string | undefined> 
     flags[key] = "";
   }
   return flags;
-}
-
-function splitCsv(rawValue: string | undefined): string[] {
-  if (!rawValue) {
-    return [];
-  }
-  return rawValue
-    .split(",")
-    .map((part) => part.trim())
-    .filter(Boolean);
 }

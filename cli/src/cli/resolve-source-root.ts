@@ -1,7 +1,5 @@
-import { existsSync } from "node:fs";
 import path from "node:path";
-
-const SKILLS_RELATIVE_PATH = path.join(".cursor", "skills");
+import { isTemplateRoot } from "../template-layout.ts";
 
 export function resolveSourceRoot(
   sourceFlag: string | undefined,
@@ -14,6 +12,9 @@ export function resolveSourceRoot(
   if (env.CRUCIBLE_SOURCE) {
     return path.resolve(env.CRUCIBLE_SOURCE);
   }
-  const candidates = [packageRoot, path.dirname(packageRoot)];
-  return candidates.find((candidate) => existsSync(path.join(candidate, SKILLS_RELATIVE_PATH)));
+  const siblingTemplate = path.join(path.dirname(packageRoot), "template");
+  if (isTemplateRoot(siblingTemplate)) {
+    return siblingTemplate;
+  }
+  return undefined;
 }

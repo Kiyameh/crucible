@@ -2,7 +2,7 @@
 
 Crucible es el arnés de agente. Incluye rules, skills y la estructura de `docs/` que un proyecto necesita para trabajar con contexto estable.
 
-El remoto canónico es [github.com/Kiyameh/crucible](https://github.com/Kiyameh/crucible). El CLI no se publica en npm.
+El remoto canónico es [github.com/Kiyameh/crucible](https://github.com/Kiyameh/crucible). El paquete es privado: el CLI no se publica en npm.
 
 ## Instalar en otro proyecto
 
@@ -12,31 +12,38 @@ Desde la raíz del proyecto destino, con Node 20+ y git:
 npx --yes github:Kiyameh/crucible#path:cli
 ```
 
-Eso instala siempre `config`, `tools`, `documentation`, `core`, `.cursor/rules/` y `docs/`, y luego un asistente TTY por fases (Concept, Design, Development, Stack por tecnología, Content, Validation, Distribution). Skills de terceros se descargan del remoto oficial en el pin del catálogo. Si un rule o un archivo de `docs/` ya existe, no se pisa.
+La fuente es `template/` en este repositorio (`agents/skills`, `agents/rules`, `docs`). En un checkout local el CLI la lee al lado de `cli/`. Con npx, el CLI hace un sparse-checkout de `template/`. No clones el repo a mano ni instales desde npm.
 
-Sin asistente:
+Instala siempre las categorías `config`, `tools`, `documentation`, `core`, más `.cursor/rules/` y `docs/`. Luego un asistente TTY por fases (Concept, Design, Development, Stack por tecnología, Content, Validation, Distribution). Las fases vacías se omiten.
+
+Las skills existentes se sustituyen. Si un rule o un archivo de `docs/` ya existe, no se pisa.
+
+Las skills de terceros salen del remoto oficial en el pin del catálogo (SHA, no una rama). Si un fetch falla, queda en `crucible-lock.json` bajo `failed` y el CLI sigue.
+
+Sin TTY hay que pasar `--skills` y/o `--technologies`. Si no, el CLI sale con error:
 
 ```bash
 npx --yes github:Kiyameh/crucible#path:cli --skills conceptualize,implement --technologies react,css
 ```
 
-El destino por defecto es el directorio actual. Otro path: `--target /ruta/al/proyecto`.
+Flags: `--target` (por defecto el directorio actual), `--skills`, `--technologies`, `--help`. `--source` y `--catalog` son opcionales y solo para uso local/dev.
+
+Éxito: exit 0, `crucible-lock.json` en la raíz del destino, y ese JSON por stdout.
 
 En un checkout local de Crucible:
 
 ```bash
 cd cli
-npm install
-npx tsx src/cli.ts --target /ruta/al/proyecto --skills conceptualize --technologies css
+npx tsx src/cli.ts --target /ruta/al/proyecto
 ```
 
-Desde Cursor, `/setup-harness` lanza el mismo CLI.
+Desde Cursor, `/setup-harness` lanza el mismo CLI. El agente lee `crucible-lock.json` y resume skills instaladas, orígenes, pins y fetches fallidos.
 
 Valida el arnés con la skill `config`. Invócala por su nombre.
 
 ### setup-harness
 
-Usa `/setup-harness` al iniciar un proyecto. El agente debe ejecutar `npx --yes github:Kiyameh/crucible#path:cli`, no clonar este repositorio ni correr el script de Python.
+Usa `/setup-harness` al iniciar un proyecto. El agente ejecuta `npx --yes github:Kiyameh/crucible#path:cli`.
 
 ### validate-harness
 

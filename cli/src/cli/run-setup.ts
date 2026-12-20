@@ -1,6 +1,8 @@
 import type { CrucibleCatalog } from "../catalog/types.ts";
 import { installHarness } from "../install/install-harness.ts";
 import type { InstallHarnessResult, ThirdPartyFetcher } from "../install/types.ts";
+import { STACK_CATEGORY } from "../catalog/generate-catalog.ts";
+import { splitCsv } from "./split-csv.ts";
 import { buildWizardModel } from "./wizard-model.ts";
 
 export interface RunSetupInput {
@@ -8,14 +10,23 @@ export interface RunSetupInput {
   skills: readonly string[];
   technologies: readonly string[];
   interactive: boolean;
+  isTty?: boolean;
   loadCatalog: () => Promise<CrucibleCatalog>;
   sourceRoot: string;
   fetcher: ThirdPartyFetcher;
   prompt: (message: string) => Promise<string>;
   warn?: (message: string) => void;
+  installerVersion?: string;
+  sourceRevision?: string;
 }
 
 export async function runSetup(input: RunSetupInput): Promise<InstallHarnessResult> {
+  const isTty = input.isTty ?? true;
+  if (input.interactive && !isTty) {
+    throw new Error(
+      "Interactive setup needs a TTY. Pass --skills and/or --technologies, or run in a TTY.",
+    );
+  }
   const catalog = await input.loadCatalog();
   let skills = [...input.skills];
   let technologies = [...input.technologies];
@@ -32,6 +43,8 @@ export async function runSetup(input: RunSetupInput): Promise<InstallHarnessResu
     technologies,
     fetcher: input.fetcher,
     ...(input.warn ? { warn: input.warn } : {}),
+    ...(input.installerVersion !== undefined ? { installerVersion: input.installerVersion } : {}),
+    ...(input.sourceRevision !== undefined ? { sourceRevision: input.sourceRevision } : {}),
   });
 }
 
@@ -43,9 +56,8 @@ async function promptWizard(
   const skills: string[] = [];
   const technologies: string[] = [];
   for (const phase of model.phases) {
-    if (phase.id === "stack") {
+    if (phase.id === STACK_CATEGORY) {
       if (phase.technologies.length === 0) {
-        await prompt("Stack: no technologies. Press enter to continue.");
         continue;
       }
       const lines = phase.technologies
@@ -56,7 +68,6 @@ async function promptWizard(
       continue;
     }
     if (phase.skills.length === 0) {
-      await prompt(`${titleCase(phase.id)}: no skills. Press enter to continue.`);
       continue;
     }
     const lines = phase.skills.map((skill) => `- ${skill.name}: ${skill.description}`).join("\n");
@@ -66,13 +77,6 @@ async function promptWizard(
     skills.push(...splitCsv(answer));
   }
   return { skills, technologies };
-}
-
-function splitCsv(rawValue: string): string[] {
-  return rawValue
-    .split(",")
-    .map((part) => part.trim())
-    .filter(Boolean);
 }
 
 function titleCase(value: string): string {
