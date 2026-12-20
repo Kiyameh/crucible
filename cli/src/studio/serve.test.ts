@@ -310,4 +310,99 @@ test("shipped README documents start flags and API routes", () => {
   assert.match(readme, /--target/);
   assert.match(readme, /\/api\/inventory/);
   assert.match(readme, /\/api\/file/);
+  assert.match(readme, /\/api\/project/);
+  assert.match(readme, /\/rules\.html/);
+});
+
+const shippedStudio = path.join(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "../../../template/.crucible",
+);
+
+test("GET /api/project uses package.json name", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "crucible-studio-"));
+  try {
+    writeFile(project, "package.json", JSON.stringify({ name: "@acme/app" }));
+    const response = await studioRequest(project, project, "/api/project");
+    assert.equal(response.status, 200);
+    assert.deepEqual(JSON.parse(response.body), { name: "@acme/app" });
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("GET /api/project uses the directory basename without package.json", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "crucible-studio-"));
+  try {
+    const response = await studioRequest(project, project, "/api/project");
+    assert.equal(response.status, 200);
+    assert.deepEqual(JSON.parse(response.body), { name: path.basename(project) });
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("GET /api/project falls back to basename when package.json is invalid", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "crucible-studio-"));
+  try {
+    writeFile(project, "package.json", "{");
+    const response = await studioRequest(project, project, "/api/project");
+    assert.equal(response.status, 200);
+    assert.deepEqual(JSON.parse(response.body), { name: path.basename(project) });
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+function currentNav(href: string): RegExp {
+  if (href === "/") {
+    return /href="\/"(?:\s|>)[^>]*aria-current="page"/;
+  }
+  return new RegExp(`href="${href}"[^>]*aria-current="page"`);
+}
+
+function assertChrome(body: string, currentHref: string, placeholder: string): void {
+  assert.match(body, /Harness Studio/);
+  assert.match(body, /href="\/"/);
+  assert.match(body, /href="\/rules\.html"/);
+  assert.match(body, /href="\/docs\.html"/);
+  assert.match(body, currentNav(currentHref));
+  assert.match(body, /id="studio-host"/);
+  assert.match(body, /id="studio-project"/);
+  assert.match(body, new RegExp(placeholder));
+  assert.equal(body.includes("<select"), false);
+  assert.equal(/star|rating/i.test(body), false);
+}
+
+test("GET / is the Skills chrome", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "crucible-studio-"));
+  try {
+    const response = await studioRequest(project, shippedStudio, "/");
+    assert.equal(response.status, 200);
+    assertChrome(response.body, "/", "Skills map");
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("GET /rules.html is the Rules chrome", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "crucible-studio-"));
+  try {
+    const response = await studioRequest(project, shippedStudio, "/rules.html");
+    assert.equal(response.status, 200);
+    assertChrome(response.body, "/rules.html", "Rules viewer");
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("GET /docs.html is the Docs chrome", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "crucible-studio-"));
+  try {
+    const response = await studioRequest(project, shippedStudio, "/docs.html");
+    assert.equal(response.status, 200);
+    assertChrome(response.body, "/docs.html", "Docs viewer");
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
 });

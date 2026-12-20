@@ -23,6 +23,9 @@ node .crucible/serve.mjs --target /path/to/project
 
 ## HTTP
 
-- `GET /` — minimal page that loads inventory JSON
+- `GET /` — Skills chrome (placeholder main)
+- `GET /rules.html` — Rules chrome
+- `GET /docs.html` — Docs chrome
+- `GET /api/project` — `{ "name" }` from package.json or the project folder basename
 - `GET /api/inventory` — installed harness inventory
 - `GET /api/file?path=` — raw file under `.cursor/skills`, `.cursor/rules`, or `docs/` (other paths are forbidden)

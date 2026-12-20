@@ -11,6 +11,8 @@ const MAX_PORT = 65535;
 const ALLOWED_FILE_PREFIXES = [".cursor/skills", ".cursor/rules", "docs"];
 const TEXT_HTML = "text/html; charset=utf-8";
 const TEXT_PLAIN = "text/plain; charset=utf-8";
+const TEXT_CSS = "text/css; charset=utf-8";
+const TEXT_JS = "text/javascript; charset=utf-8";
 const APPLICATION_JSON = "application/json; charset=utf-8";
 
 export function parseServeArgs(argv, env = {}) {
@@ -83,6 +85,10 @@ async function handleRequest(request, response, context) {
       await sendInventory(response, context.projectRoot);
       return;
     }
+    if (url.pathname === "/api/project") {
+      sendProject(response, context.projectRoot);
+      return;
+    }
     if (url.pathname === "/api/file") {
       sendHarnessFile(response, context.projectRoot, url.searchParams.get("path"));
       return;
@@ -96,6 +102,27 @@ async function handleRequest(request, response, context) {
 async function sendInventory(response, projectRoot) {
   const inventory = await readInventory(projectRoot);
   sendText(response, 200, APPLICATION_JSON, `${JSON.stringify(inventory)}\n`);
+}
+
+function sendProject(response, projectRoot) {
+  sendText(response, 200, APPLICATION_JSON, `${JSON.stringify({ name: readProjectName(projectRoot) })}\n`);
+}
+
+function readProjectName(projectRoot) {
+  const fallback = path.basename(path.resolve(projectRoot));
+  const packagePath = path.join(projectRoot, "package.json");
+  if (!existsSync(packagePath) || !statSync(packagePath).isFile()) {
+    return fallback;
+  }
+  try {
+    const parsed = JSON.parse(readFileSync(packagePath, "utf8"));
+    if (parsed && typeof parsed.name === "string" && parsed.name.trim()) {
+      return parsed.name.trim();
+    }
+  } catch {
+    return fallback;
+  }
+  return fallback;
 }
 
 function sendHarnessFile(response, projectRoot, requestedPath) {
@@ -180,6 +207,12 @@ function isAllowedHarnessPath(posixPath) {
 function contentTypeFor(posixPath) {
   if (posixPath.endsWith(".html")) {
     return TEXT_HTML;
+  }
+  if (posixPath.endsWith(".css")) {
+    return TEXT_CSS;
+  }
+  if (posixPath.endsWith(".js")) {
+    return TEXT_JS;
   }
   return TEXT_PLAIN;
 }
