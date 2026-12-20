@@ -16,12 +16,14 @@ Install the Crucible agent harness into a project.
 With a TTY and no selection flags, an interactive menu (arrows, space, enter)
 asks for optional skills by phase. Always-on categories install without asking.
 
-Without a TTY, pass --skills and/or --technologies.
+Without a TTY, pass --skills and/or --technologies. Pass --studio to copy
+Harness Studio; --yes does not install Studio.
 
 Options:
   --skills <csv>          Comma-separated skill names
   --technologies <csv>    Comma-separated technology ids
-  --yes                   Skip the install confirmation
+  --yes                   Skip the skill recap confirmation
+  --studio                Install Harness Studio into .crucible/
   --target <dir>          Destination project directory
   --source <dir>          Local template root (template/)
   --catalog <path-or-url> Catalog JSON path or URL
@@ -73,6 +75,7 @@ export async function runCli(input: RunCliInput): Promise<void> {
       interactive: args.interactive,
       isTty: input.isTty,
       ...(args.yes ? { skipConfirm: true } : {}),
+      ...(args.studio ? { installStudio: true } : {}),
       loadCatalog: () => input.loadCatalog(catalogSource),
       sourceRoot,
       fetcher: wrapFetcher(input.createFetcher(), progress),
@@ -88,19 +91,26 @@ export async function runCli(input: RunCliInput): Promise<void> {
     throw error;
   }
   if (args.interactive) {
-    input.wizard.finish?.(formatInteractiveSummary(result.lockfile, args.target));
+    input.wizard.finish?.(
+      formatInteractiveSummary(result.lockfile, args.target, result.studioInstalled),
+    );
     return;
   }
   input.stdout.write(`${JSON.stringify(result.lockfile, null, 2)}\n`);
 }
 
-export function formatInteractiveSummary(lockfile: CrucibleLockfile, target: string): string {
+export function formatInteractiveSummary(
+  lockfile: CrucibleLockfile,
+  target: string,
+  studioInstalled: boolean,
+): string {
   const lockfilePath = path.join(target, "crucible-lock.json");
   const installed = lockfile.installed.length;
   const failed = lockfile.failed.length;
   const installedPart = `${installed} skill${installed === 1 ? "" : "s"}`;
   const failedPart = failed === 0 ? "no failed fetches" : `${failed} failed fetch${failed === 1 ? "" : "es"}`;
-  return `Installed ${installedPart}, ${failedPart}. Lockfile: ${lockfilePath}`;
+  const studioPart = studioInstalled ? "Studio installed" : "Studio omitted";
+  return `Installed ${installedPart}, ${failedPart}. ${studioPart}. Lockfile: ${lockfilePath}`;
 }
 
 function cloneWithProgress(cloneSource: () => string, progress: InstallProgress | undefined): string {

@@ -7,6 +7,8 @@ import {
   CURSOR_RULES,
   CURSOR_SKILLS,
   PROJECT_DOCS,
+  PROJECT_CRUCIBLE,
+  TEMPLATE_CRUCIBLE,
   TEMPLATE_DOCS,
   TEMPLATE_RULES,
   TEMPLATE_SKILLS,
@@ -73,6 +75,16 @@ export async function installHarness(input: InstallHarnessInput): Promise<Instal
   copyMissingTree(path.join(input.sourceRoot, TEMPLATE_RULES), path.join(input.cwd, CURSOR_RULES));
   copyMissingTree(path.join(input.sourceRoot, TEMPLATE_DOCS), path.join(input.cwd, PROJECT_DOCS));
 
+  let studioInstalled = false;
+  if (input.installStudio === true) {
+    const studioSource = path.join(input.sourceRoot, TEMPLATE_CRUCIBLE);
+    if (!existsSync(studioSource) || !statSync(studioSource).isDirectory()) {
+      throw new Error(`Studio source is not a directory: ${studioSource}`);
+    }
+    copySkillDirectory(studioSource, resolveInsideRoot(input.cwd, PROJECT_CRUCIBLE));
+    studioInstalled = true;
+  }
+
   const lockfile: CrucibleLockfile = {
     catalogVersion: input.catalog.version,
     installed,
@@ -81,7 +93,7 @@ export async function installHarness(input: InstallHarnessInput): Promise<Instal
     ...(input.sourceRevision !== undefined ? { sourceRevision: input.sourceRevision } : {}),
   };
   writeFileSync(path.join(input.cwd, LOCKFILE_NAME), `${JSON.stringify(lockfile, null, 2)}\n`);
-  return { lockfile };
+  return { lockfile, studioInstalled };
 }
 
 function warnUnknownSelections(input: InstallHarnessInput): void {

@@ -23,6 +23,7 @@ export interface InstallHarnessInput {
   warn?: (message: string) => void;
   installerVersion?: string;
   sourceRevision?: string;
+  installStudio?: boolean;
 }
 
 export interface InstalledSkillRecord {
@@ -50,4 +51,5 @@ export interface CrucibleLockfile {
 
 export interface InstallHarnessResult {
   lockfile: CrucibleLockfile;
+  studioInstalled: boolean;
 }

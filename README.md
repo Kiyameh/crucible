@@ -2,14 +2,9 @@
 
 Crucible es el arnés de agente. Incluye rules, skills y la estructura de `docs/` que un proyecto necesita para trabajar con contexto estable.
 
-El remoto canónico es [github.com/Kiyameh/crucible](https://github.com/Kiyameh/crucible). Los paquetes son privados: ni el CLI ni el dashboard se publican en npm.
+El remoto canónico es [github.com/Kiyameh/crucible](https://github.com/Kiyameh/crucible). El paquete del CLI es privado: no se publica en npm.
 
-Hay dos productos, con comandos distintos:
-
-- `cli/` instala el arnés en un proyecto.
-- `app/` instala el dashboard en ese mismo proyecto, si lo quieres. El CLI no lo pregunta y `crucible-lock.json` no lleva campo de dashboard.
-
-Los briefs de conceptualize del dashboard están en `docs/conceptualize/dashboard/`. Las specs, en `docs/specs/`.
+`cli/` instala el arnés en un proyecto. Specs: `docs/specs/`. Convenciones de este repo: `docs/context/`.
 
 ## Instalar el arnés en otro proyecto
 
@@ -19,9 +14,9 @@ Desde la raíz del proyecto destino, con Node 20+ y git:
 npx --yes github:Kiyameh/crucible#path:cli
 ```
 
-npx instala el `package.json` de la raíz del repo. npm no lee un subdirectorio git (`#path:cli` no cambia el paquete); el bin es el CLI. La fuente es `template/` (`agents/skills`, `agents/rules`, `docs`). En un checkout local el CLI la lee al lado de `cli/`. Si el paquete no trae `template/`, hace un sparse-checkout. No clones el repo a mano ni instales desde npm.
+npx instala el `package.json` de la raíz del repo. npm no lee un subdirectorio git (`#path:cli` no cambia el paquete); el bin es el CLI. El paquete incluye `template/` (`agents/skills`, `agents/rules`, `docs`, `.crucible/`). En un checkout local el CLI lee ese `template/` al lado de `cli/`. Si no está, hace un sparse-checkout. No clones el repo a mano ni instales desde npm.
 
-Instala siempre las categorías `config`, `tools`, `documentation`, `core`, más `.cursor/rules/` y `docs/`. En un terminal real, sin `--skills` ni `--technologies`, abre un menú por fases (flechas, espacio, enter; Stack se puede filtrar). Concept, Design, Development, Stack, Content, Validation, Distribution. Las fases vacías se omiten. Recap y confirmación antes de escribir; `--yes` se salta el confirm.
+Instala siempre las categorías `config`, `tools`, `documentation`, `core`, más `.cursor/rules/` y `docs/`. En un terminal real, sin `--skills` ni `--technologies`, abre un menú por fases (flechas, espacio, enter; Stack se puede filtrar). Concept, Design, Development, Stack, Content, Validation, Distribution. Las fases vacías se omiten. Recap y confirmación antes de escribir; `--yes` se salta el confirm de skills, no instala Studio. Después del recap pregunta si copiar Harness Studio a `.crucible/` (por defecto no). Si dices que sí, pisa esa carpeta entera.
 
 Las skills existentes se sustituyen. Si un rule o un archivo de `docs/` ya existe, no se pisa.
 
@@ -33,9 +28,11 @@ Sin TTY (agente, CI, pipe) hay que pasar `--skills` y/o `--technologies`. No int
 npx --yes github:Kiyameh/crucible#path:cli --skills conceptualize,implement --technologies react,css
 ```
 
-Flags: `--target` (por defecto el directorio actual), `--skills`, `--technologies`, `--yes`, `--help`. `--source` y `--catalog` son opcionales y solo para uso local/dev.
+Con Studio, añade `--studio`. Sin ese flag, un run sin TTY no toca `.crucible/`.
 
-Éxito: exit 0 y `crucible-lock.json` en la raíz del destino. En modo no interactivo, ese JSON va por stdout. En el menú TTY, un resumen corto (conteos y ruta del lockfile).
+Flags: `--target` (por defecto el directorio actual), `--skills`, `--technologies`, `--yes`, `--studio`, `--help`. `--source` y `--catalog` son opcionales y solo para uso local/dev.
+
+Éxito: exit 0 y `crucible-lock.json` en la raíz del destino. En modo no interactivo, ese JSON va por stdout (sin campo de Studio). En el menú TTY, un resumen corto (conteos, si Studio se instaló u omitió, y ruta del lockfile).
 
 En un checkout local de Crucible:
 
@@ -71,31 +68,3 @@ python3 .cursor/skills/config/validate-harness/scripts/validate_harness.py --tar
 ```
 
 El script cubre el formato. La revisión de dependencias reales la hace el agente al seguir `/validate-harness`.
-
-## Instalar el dashboard
-
-Hace falta el arnés ya instalado. El dashboard se copia a `.crucible/dashboard/`. No escribe nada en el lockfile.
-
-En un checkout local, genera el catálogo y compila una vez:
-
-```bash
-cd app
-npm install
-```
-
-Luego, en un proyecto que ya tenga arnés:
-
-```bash
-node /ruta/a/crucible/app/dist/cli.js --target .
-node .crucible/dashboard/cli.js serve --target .
-```
-
-Abre `http://127.0.0.1:3847`. El mapa muestra las skills del lockfile. Clic o Enter abre la ficha. Escape la cierra.
-
-Cuando este código esté en el remoto, el instalador será:
-
-```bash
-npx --yes github:Kiyameh/crucible#path:app
-```
-
-Sin `crucible-lock.json`, install y serve salen con error.

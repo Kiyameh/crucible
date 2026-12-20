@@ -17,6 +17,7 @@ const emptyCatalog: CrucibleCatalog = {
 
 const emptyResult: InstallHarnessResult = {
   lockfile: { catalogVersion: "1", installed: [], failed: [] },
+  studioInstalled: false,
 };
 
 const unusedFetcher: ThirdPartyFetcher = {
@@ -34,6 +35,9 @@ function unusedWizard(): WizardUi {
       throw new Error("wizard should not run");
     },
     async confirm() {
+      throw new Error("wizard should not run");
+    },
+    async confirmStudio() {
       throw new Error("wizard should not run");
     },
   };
@@ -73,6 +77,8 @@ test("runCli --help prints usage and does not install", async () => {
   assert.match(stdout, /--skills/);
   assert.match(stdout, /--technologies/);
   assert.match(stdout, /--yes/);
+  assert.match(stdout, /--studio/);
+  assert.match(stdout, /does not install Studio/);
   assert.match(stdout, /TTY/);
   assert.match(stdout, /--target/);
   assert.match(stdout, /--source/);
@@ -102,6 +108,30 @@ test("runCli --yes passes skipConfirm to setup", async () => {
   });
   assert.equal(received?.skipConfirm, true);
   assert.equal(received?.interactive, true);
+  assert.equal(received?.installStudio, undefined);
+});
+
+test("runCli --studio passes installStudio to setup", async () => {
+  let received: RunSetupInput | undefined;
+  await runCli({
+    argv: ["--studio", "--skills", "conceptualize"],
+    packageRoot: "/tmp/crucible-cli",
+    isTty: false,
+    stdout: { write() {} },
+    defaultCatalogUrl: "https://example.test/catalog.json",
+    loadCatalog: async () => emptyCatalog,
+    runSetup: async (input) => {
+      received = input;
+      return emptyResult;
+    },
+    createFetcher: () => unusedFetcher,
+    wizard: unusedWizard(),
+    warn: () => undefined,
+    ensureGit: () => undefined,
+    cloneSource: () => "/tmp/template",
+  });
+  assert.equal(received?.installStudio, true);
+  assert.equal(received?.interactive, false);
 });
 
 test("runCli uses the sibling template and passes package version to setup", async () => {
@@ -166,6 +196,9 @@ test("runCli prints lockfile JSON only when non-interactive", async () => {
     cloneSource: () => "/tmp/template",
   });
   assert.match(stdout, /catalogVersion/);
+  const printed = JSON.parse(stdout) as Record<string, unknown>;
+  assert.equal("studio" in printed, false);
+  assert.equal("studioInstalled" in printed, false);
   assert.equal(finished, undefined);
 });
 
@@ -196,6 +229,7 @@ test("runCli interactive success uses the wizard summary instead of stdout JSON"
         ],
         failed: [],
       },
+      studioInstalled: false,
     }),
     createFetcher: () => unusedFetcher,
     wizard: {
@@ -211,6 +245,7 @@ test("runCli interactive success uses the wizard summary instead of stdout JSON"
   assert.equal(stdout, "");
   assert.match(finished ?? "", /Installed 1 skill/);
   assert.match(finished ?? "", /crucible-lock.json/);
+  assert.match(finished ?? "", /Studio omitted/);
 });
 
 test("runCli swallows a cancelled setup", async () => {
@@ -252,8 +287,19 @@ test("formatInteractiveSummary mentions failed fetches", () => {
       ],
     },
     "/tmp/project",
+    false,
   );
   assert.match(summary, /Installed 0 skills/);
   assert.match(summary, /1 failed fetch/);
   assert.match(summary, /\/tmp\/project\/crucible-lock.json/);
+  assert.match(summary, /Studio omitted/);
+});
+
+test("formatInteractiveSummary mentions installed Studio", () => {
+  const summary = formatInteractiveSummary(
+    { catalogVersion: "1", installed: [], failed: [] },
+    "/tmp/project",
+    true,
+  );
+  assert.match(summary, /Studio installed/);
 });

@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "stitch": {
+      "command": "npx",
+      "args": ["-y", "@google/stitch", "mcp", "start"],
+      "envFile": "${workspaceFolder}/.env"
+    }
+  }
+}

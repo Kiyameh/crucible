@@ -49,7 +49,6 @@ Interactive setup becomes a keyboard menu: arrows to move, space to mark, enter 
 - Interactive success: human summary on the UI stream. Lockfile still written to the target root. Full lockfile JSON is not printed on stdout in interactive mode.
 - Non-interactive success: lockfile JSON on stdout, same as today.
 - `--help` and README describe both paths. The documented `npx` command stays the git entry; this spec does not change how npm resolves the package.
-- The dashboard installer is a separate product and keeps its own CLI.
 
 ## Testing Decisions
 
@@ -59,7 +58,6 @@ Interactive setup becomes a keyboard menu: arrows to move, space to mark, enter 
 
 ## Out of Scope
 
-- Dashboard installer UI.
 - Changing catalog generation, phase ids, always-on categories, or copy/overwrite policy.
 - Agent-driven Clack (a machine answering the menus).
 - Publishing the CLI to the npm registry.

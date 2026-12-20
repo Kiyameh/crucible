@@ -42,6 +42,17 @@ export function createClackWizard(): WizardUi {
       }
       return { cancelled: false, value };
     },
+    async confirmStudio() {
+      const value = await p.confirm({
+        message: "Install Harness Studio into `.crucible/`?",
+        initialValue: false,
+      });
+      if (p.isCancel(value)) {
+        p.cancel("Setup cancelled");
+        return { cancelled: true };
+      }
+      return { cancelled: false, value };
+    },
   };
 }
 

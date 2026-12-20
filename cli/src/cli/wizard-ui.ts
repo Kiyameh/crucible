@@ -14,6 +14,7 @@ export interface WizardUi {
   ): Promise<WizardChoice<string[]>>;
   selectTechnologies(options: readonly WizardTechnology[]): Promise<WizardChoice<string[]>>;
   confirm(recap: WizardRecap): Promise<WizardChoice<boolean>>;
+  confirmStudio(): Promise<WizardChoice<boolean>>;
   start?: () => void;
   finish?: (message: string) => void;
 }

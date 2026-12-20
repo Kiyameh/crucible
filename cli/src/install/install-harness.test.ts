@@ -456,6 +456,123 @@ test("installHarness rejects fetched relative paths that escape dest", async () 
   }
 });
 
+test("installHarness copies Studio when installStudio is true", async () => {
+  const { sourceRoot, catalog } = fixtureSource();
+  writeFile(sourceRoot, ".crucible/README.md", "Harness Studio");
+  const dest = mkdtempSync(path.join(tmpdir(), "crucible-dest-"));
+  try {
+    const result = await installHarness({
+      cwd: dest,
+      catalog,
+      sourceRoot,
+      skills: [],
+      technologies: [],
+      fetcher: neverFetch,
+      installStudio: true,
+    });
+    assert.equal(readFileSync(path.join(dest, ".crucible/README.md"), "utf8"), "Harness Studio");
+    assert.equal(result.studioInstalled, true);
+    const lockfile = JSON.parse(readFileSync(path.join(dest, "crucible-lock.json"), "utf8")) as Record<
+      string,
+      unknown
+    >;
+    assert.equal("studio" in lockfile, false);
+    assert.equal("studioInstalled" in lockfile, false);
+  } finally {
+    rmSync(sourceRoot, { recursive: true, force: true });
+    rmSync(dest, { recursive: true, force: true });
+  }
+});
+
+test("installHarness replaces an existing Studio tree when installStudio is true", async () => {
+  const { sourceRoot, catalog } = fixtureSource();
+  writeFile(sourceRoot, ".crucible/README.md", "new-studio");
+  const dest = mkdtempSync(path.join(tmpdir(), "crucible-dest-"));
+  writeFile(dest, ".crucible/README.md", "old-studio");
+  writeFile(dest, ".crucible/stale.txt", "leftover");
+  try {
+    await installHarness({
+      cwd: dest,
+      catalog,
+      sourceRoot,
+      skills: [],
+      technologies: [],
+      fetcher: neverFetch,
+      installStudio: true,
+    });
+    assert.equal(readFileSync(path.join(dest, ".crucible/README.md"), "utf8"), "new-studio");
+    assert.equal(fileExists(dest, ".crucible/stale.txt"), false);
+  } finally {
+    rmSync(sourceRoot, { recursive: true, force: true });
+    rmSync(dest, { recursive: true, force: true });
+  }
+});
+
+test("installHarness does not create or delete Studio when installStudio is omitted", async () => {
+  const { sourceRoot, catalog } = fixtureSource();
+  writeFile(sourceRoot, ".crucible/README.md", "Harness Studio");
+  const dest = mkdtempSync(path.join(tmpdir(), "crucible-dest-"));
+  writeFile(dest, ".crucible/keep.md", "existing");
+  try {
+    const withoutFolder = mkdtempSync(path.join(tmpdir(), "crucible-dest-empty-"));
+    try {
+      const result = await installHarness({
+        cwd: withoutFolder,
+        catalog,
+        sourceRoot,
+        skills: [],
+        technologies: [],
+        fetcher: neverFetch,
+      });
+      assert.equal(fileExists(withoutFolder, ".crucible/README.md"), false);
+      assert.equal(result.studioInstalled, false);
+    } finally {
+      rmSync(withoutFolder, { recursive: true, force: true });
+    }
+    await installHarness({
+      cwd: dest,
+      catalog,
+      sourceRoot,
+      skills: [],
+      technologies: [],
+      fetcher: neverFetch,
+    });
+    assert.equal(readFileSync(path.join(dest, ".crucible/keep.md"), "utf8"), "existing");
+  } finally {
+    rmSync(sourceRoot, { recursive: true, force: true });
+    rmSync(dest, { recursive: true, force: true });
+  }
+});
+
+test("installHarness throws and skips the lockfile when Studio source is missing", async () => {
+  const { sourceRoot, catalog } = fixtureSource();
+  const dest = mkdtempSync(path.join(tmpdir(), "crucible-dest-"));
+  try {
+    await assert.rejects(
+      () =>
+        installHarness({
+          cwd: dest,
+          catalog,
+          sourceRoot,
+          skills: [],
+          technologies: [],
+          fetcher: neverFetch,
+          installStudio: true,
+        }),
+      (error: unknown) => {
+        assert.equal(error instanceof Error, true);
+        const message = error instanceof Error ? error.message : "";
+        assert.match(message, /\.crucible/);
+        return true;
+      },
+    );
+    assert.equal(fileExists(dest, "crucible-lock.json"), false);
+  } finally {
+    rmSync(sourceRoot, { recursive: true, force: true });
+    rmSync(dest, { recursive: true, force: true });
+  }
+});
+
 function fileExists(root: string, relativePath: string): boolean {
   try {
     readFileSync(path.join(root, relativePath));

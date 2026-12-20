@@ -12,6 +12,7 @@ export interface RunSetupInput {
   interactive: boolean;
   isTty?: boolean;
   skipConfirm?: boolean;
+  installStudio?: boolean;
   loadCatalog: () => Promise<CrucibleCatalog>;
   sourceRoot: string;
   fetcher: ThirdPartyFetcher;
@@ -31,6 +32,7 @@ export async function runSetup(input: RunSetupInput): Promise<InstallHarnessResu
   const catalog = await input.loadCatalog();
   let skills = [...input.skills];
   let technologies = [...input.technologies];
+  let installStudio = input.installStudio === true;
   if (input.interactive) {
     input.wizard.start?.();
     const selection = await promptWizard(catalog, input.wizard);
@@ -45,6 +47,9 @@ export async function runSetup(input: RunSetupInput): Promise<InstallHarnessResu
         throw new SetupCancelled("declined");
       }
     }
+    if (!installStudio) {
+      installStudio = unwrap(await input.wizard.confirmStudio(), "cancel");
+    }
   }
   return installHarness({
     cwd: input.cwd,
@@ -56,6 +61,7 @@ export async function runSetup(input: RunSetupInput): Promise<InstallHarnessResu
     ...(input.warn ? { warn: input.warn } : {}),
     ...(input.installerVersion !== undefined ? { installerVersion: input.installerVersion } : {}),
     ...(input.sourceRevision !== undefined ? { sourceRevision: input.sourceRevision } : {}),
+    ...(installStudio ? { installStudio: true } : {}),
   });
 }
 

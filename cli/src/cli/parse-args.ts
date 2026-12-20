@@ -5,6 +5,7 @@ export interface ParsedCliArgs {
   technologies: string[];
   interactive: boolean;
   yes: boolean;
+  studio: boolean;
   help: boolean;
   target: string;
   source?: string;
@@ -21,6 +22,7 @@ export function parseArgs(argv: readonly string[]): ParsedCliArgs {
     technologies,
     interactive: !hasSelectionFlags,
     yes: flags.yes !== undefined,
+    studio: flags.studio !== undefined,
     help: flags.help !== undefined || flags.h !== undefined,
     target: flags.target ?? process.cwd(),
   };

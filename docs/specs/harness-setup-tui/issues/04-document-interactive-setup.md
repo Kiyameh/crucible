@@ -16,7 +16,6 @@ Document the TTY menu and the flag path so humans and the setup-harness skill do
 - `README.md` installer section.
 - `template/agents/skills/config/setup-harness/SKILL.md` (the shipped skill, not a consumer `.cursor` copy).
 - USAGE string if ticket 02 did not already cover the help text.
-- Do not change dashboard install docs except a one-line pointer if they still describe the harness wizard as csv.
 
 ## Acceptance Criteria
 

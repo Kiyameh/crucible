@@ -25,6 +25,9 @@ function unusedWizard(): WizardUi {
     async confirm() {
       throw new Error("wizard should not run");
     },
+    async confirmStudio() {
+      throw new Error("wizard should not run");
+    },
   };
 }
 
@@ -56,6 +59,10 @@ test("runSetup throws when interactive setup has no TTY", async () => {
     async confirm() {
       called += 1;
       return { cancelled: false, value: true };
+    },
+    async confirmStudio() {
+      called += 1;
+      return { cancelled: false, value: false };
     },
   };
   try {
@@ -182,6 +189,9 @@ test("runSetup wizard uses phase menus then installs the answers", async () => {
         async confirm() {
           return { cancelled: false, value: true };
         },
+        async confirmStudio() {
+          return { cancelled: false, value: false };
+        },
       },
     });
     assert.equal(skillPhases.includes("concept"), true);
@@ -238,6 +248,9 @@ test("runSetup declined confirm writes nothing", async () => {
             async confirm() {
               return { cancelled: false, value: false };
             },
+            async confirmStudio() {
+              throw new Error("studio should not run after declined recap");
+            },
           },
         }),
       (error: unknown) => error instanceof SetupCancelled && error.reason === "declined",
@@ -279,6 +292,9 @@ test("runSetup cancelled menu writes nothing", async () => {
             async confirm() {
               throw new Error("confirm should not run after cancel");
             },
+            async confirmStudio() {
+              throw new Error("studio should not run after cancel");
+            },
           },
         }),
       (error: unknown) => error instanceof SetupCancelled && error.reason === "cancel",
@@ -302,6 +318,7 @@ test("runSetup skipConfirm does not ask to confirm", async () => {
     thirdPartyStubs: [],
   });
   let confirmed = 0;
+  let studioAsked = 0;
   try {
     await runSetup({
       cwd: dest,
@@ -323,10 +340,207 @@ test("runSetup skipConfirm does not ask to confirm", async () => {
           confirmed += 1;
           return { cancelled: false, value: true };
         },
+        async confirmStudio() {
+          studioAsked += 1;
+          return { cancelled: false, value: false };
+        },
       },
     });
     assert.equal(confirmed, 0);
+    assert.equal(studioAsked, 1);
     assert.equal(existsSync(path.join(dest, "crucible-lock.json")), true);
+  } finally {
+    rmSync(sourceRoot, { recursive: true, force: true });
+    rmSync(dest, { recursive: true, force: true });
+  }
+});
+
+function writeStudio(root: string): void {
+  const dir = path.join(root, ".crucible");
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(path.join(dir, "README.md"), "Harness Studio");
+}
+
+test("runSetup copies Studio when the wizard accepts it", async () => {
+  const sourceRoot = mkdtempSync(path.join(tmpdir(), "crucible-source-"));
+  const dest = mkdtempSync(path.join(tmpdir(), "crucible-dest-"));
+  writeSkill(sourceRoot, "config/setup-harness", "setup-harness", "always-on config");
+  writeStudio(sourceRoot);
+  mkdirSync(path.join(sourceRoot, "agents", "rules"), { recursive: true });
+  mkdirSync(path.join(sourceRoot, "docs"), { recursive: true });
+  const catalog = generateCatalog({
+    skillsRoot: path.join(sourceRoot, "agents", "skills"),
+    inspiredPaths: [],
+    thirdPartyStubs: [],
+  });
+  try {
+    const result = await runSetup({
+      cwd: dest,
+      skills: [],
+      technologies: [],
+      interactive: true,
+      loadCatalog: async () => catalog,
+      sourceRoot,
+      fetcher: unusedFetcher,
+      wizard: {
+        async selectSkills() {
+          return { cancelled: false, value: [] };
+        },
+        async selectTechnologies() {
+          return { cancelled: false, value: [] };
+        },
+        async confirm() {
+          return { cancelled: false, value: true };
+        },
+        async confirmStudio() {
+          return { cancelled: false, value: true };
+        },
+      },
+    });
+    assert.equal(readFileSync(path.join(dest, ".crucible/README.md"), "utf8"), "Harness Studio");
+    assert.equal(result.studioInstalled, true);
+  } finally {
+    rmSync(sourceRoot, { recursive: true, force: true });
+    rmSync(dest, { recursive: true, force: true });
+  }
+});
+
+test("runSetup cancelled Studio prompt writes nothing", async () => {
+  const sourceRoot = mkdtempSync(path.join(tmpdir(), "crucible-source-"));
+  const dest = mkdtempSync(path.join(tmpdir(), "crucible-dest-"));
+  writeSkill(sourceRoot, "config/setup-harness", "setup-harness", "always-on config");
+  const catalog = generateCatalog({
+    skillsRoot: path.join(sourceRoot, "agents", "skills"),
+    inspiredPaths: [],
+    thirdPartyStubs: [],
+  });
+  try {
+    await assert.rejects(
+      () =>
+        runSetup({
+          cwd: dest,
+          skills: [],
+          technologies: [],
+          interactive: true,
+          loadCatalog: async () => catalog,
+          sourceRoot,
+          fetcher: unusedFetcher,
+          wizard: {
+            async selectSkills() {
+              return { cancelled: false, value: [] };
+            },
+            async selectTechnologies() {
+              return { cancelled: false, value: [] };
+            },
+            async confirm() {
+              return { cancelled: false, value: true };
+            },
+            async confirmStudio() {
+              return { cancelled: true };
+            },
+          },
+        }),
+      (error: unknown) => error instanceof SetupCancelled && error.reason === "cancel",
+    );
+    assert.equal(existsSync(path.join(dest, "crucible-lock.json")), false);
+    assert.equal(existsSync(path.join(dest, ".crucible")), false);
+  } finally {
+    rmSync(sourceRoot, { recursive: true, force: true });
+    rmSync(dest, { recursive: true, force: true });
+  }
+});
+
+test("runSetup installStudio skips the Studio prompt and copies", async () => {
+  const sourceRoot = mkdtempSync(path.join(tmpdir(), "crucible-source-"));
+  const dest = mkdtempSync(path.join(tmpdir(), "crucible-dest-"));
+  writeSkill(sourceRoot, "config/setup-harness", "setup-harness", "always-on config");
+  writeStudio(sourceRoot);
+  mkdirSync(path.join(sourceRoot, "agents", "rules"), { recursive: true });
+  mkdirSync(path.join(sourceRoot, "docs"), { recursive: true });
+  const catalog = generateCatalog({
+    skillsRoot: path.join(sourceRoot, "agents", "skills"),
+    inspiredPaths: [],
+    thirdPartyStubs: [],
+  });
+  let studioAsked = 0;
+  try {
+    await runSetup({
+      cwd: dest,
+      skills: [],
+      technologies: [],
+      interactive: true,
+      skipConfirm: true,
+      installStudio: true,
+      loadCatalog: async () => catalog,
+      sourceRoot,
+      fetcher: unusedFetcher,
+      wizard: {
+        async selectSkills() {
+          return { cancelled: false, value: [] };
+        },
+        async selectTechnologies() {
+          return { cancelled: false, value: [] };
+        },
+        async confirm() {
+          throw new Error("confirm should not run");
+        },
+        async confirmStudio() {
+          studioAsked += 1;
+          return { cancelled: false, value: false };
+        },
+      },
+    });
+    assert.equal(studioAsked, 0);
+    assert.equal(existsSync(path.join(dest, ".crucible/README.md")), true);
+  } finally {
+    rmSync(sourceRoot, { recursive: true, force: true });
+    rmSync(dest, { recursive: true, force: true });
+  }
+});
+
+test("runSetup non-interactive copies Studio only when installStudio is true", async () => {
+  const sourceRoot = mkdtempSync(path.join(tmpdir(), "crucible-source-"));
+  const dest = mkdtempSync(path.join(tmpdir(), "crucible-dest-"));
+  writeSkill(sourceRoot, "config/setup-harness", "setup-harness", "always-on config");
+  writeStudio(sourceRoot);
+  mkdirSync(path.join(sourceRoot, "agents", "rules"), { recursive: true });
+  mkdirSync(path.join(sourceRoot, "docs"), { recursive: true });
+  const catalog = generateCatalog({
+    skillsRoot: path.join(sourceRoot, "agents", "skills"),
+    inspiredPaths: [],
+    thirdPartyStubs: [],
+  });
+  try {
+    await runSetup({
+      cwd: dest,
+      skills: [],
+      technologies: [],
+      interactive: false,
+      isTty: false,
+      loadCatalog: async () => catalog,
+      sourceRoot,
+      fetcher: unusedFetcher,
+      wizard: unusedWizard(),
+    });
+    assert.equal(existsSync(path.join(dest, ".crucible")), false);
+    const withStudio = mkdtempSync(path.join(tmpdir(), "crucible-dest-studio-"));
+    try {
+      await runSetup({
+        cwd: withStudio,
+        skills: [],
+        technologies: [],
+        interactive: false,
+        isTty: false,
+        installStudio: true,
+        loadCatalog: async () => catalog,
+        sourceRoot,
+        fetcher: unusedFetcher,
+        wizard: unusedWizard(),
+      });
+      assert.equal(existsSync(path.join(withStudio, ".crucible/README.md")), true);
+    } finally {
+      rmSync(withStudio, { recursive: true, force: true });
+    }
   } finally {
     rmSync(sourceRoot, { recursive: true, force: true });
     rmSync(dest, { recursive: true, force: true });
