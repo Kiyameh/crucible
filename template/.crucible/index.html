@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Harness Studio</title>
+  </head>
+  <body>
+    <h1>Harness Studio</h1>
+    <pre id="inventory">Loading inventory…</pre>
+    <script>
+      fetch("/api/inventory")
+        .then((response) => {
+          if (!response.ok) {
+            throw new Error(String(response.status));
+          }
+          return response.json();
+        })
+        .then((inventory) => {
+          document.getElementById("inventory").textContent = JSON.stringify(inventory, null, 2);
+        })
+        .catch((error) => {
+          document.getElementById("inventory").textContent = String(error);
+        });
+    </script>
+  </body>
+</html>

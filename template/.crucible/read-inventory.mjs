@@ -1,16 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
-import type {
-  HarnessInventory,
-  InventoryAdrRef,
-  InventoryDocRef,
-  InventoryDocs,
-  InventoryFailedFetch,
-  InventoryRule,
-  InventorySkill,
-  InventorySpecRef,
-} from "./types.ts";
 
 const SKILLS_ROOT = path.join(".cursor", "skills");
 const SKILL_FILENAME = "SKILL.md";
@@ -24,7 +14,7 @@ const SPECS_ROOT = path.join(DOCS_ROOT, "specs");
 const CONTEXT_ROOT = path.join(DOCS_ROOT, "context");
 const ADR_ROOT = path.join(DOCS_ROOT, "adr");
 
-export async function readInventory(projectRoot: string): Promise<HarnessInventory> {
+export async function readInventory(projectRoot) {
   const lockfile = readLockfile(projectRoot);
   return {
     skills: joinLockfile(readSkills(projectRoot), lockfile),
@@ -34,12 +24,12 @@ export async function readInventory(projectRoot: string): Promise<HarnessInvento
   };
 }
 
-function readRules(projectRoot: string): InventoryRule[] {
+function readRules(projectRoot) {
   const rulesRoot = path.join(projectRoot, RULES_ROOT);
   if (!existsSync(rulesRoot) || !statSync(rulesRoot).isDirectory()) {
     return [];
   }
-  const rules: InventoryRule[] = [];
+  const rules = [];
   for (const entry of readdirSync(rulesRoot, { withFileTypes: true })) {
     if (!entry.isFile()) {
       continue;
@@ -51,7 +41,7 @@ function readRules(projectRoot: string): InventoryRule[] {
     const fields = parseFields(frontmatterBlock(body));
     const alwaysApply = parseBoolean(fields.alwaysApply) === true;
     const globs = parseCsv(fields.globs);
-    let scope: InventoryRule["scope"] = "unscoped";
+    let scope = "unscoped";
     if (alwaysApply) {
       scope = "always";
     } else if (globs.length > 0) {
@@ -70,7 +60,7 @@ function readRules(projectRoot: string): InventoryRule[] {
   return rules;
 }
 
-function parseBoolean(value: string | undefined): boolean | undefined {
+function parseBoolean(value) {
   if (value === undefined) {
     return undefined;
   }
@@ -84,8 +74,8 @@ function parseBoolean(value: string | undefined): boolean | undefined {
   return undefined;
 }
 
-function extractHeadings(text: string): string[] {
-  const headings: string[] = [];
+function extractHeadings(text) {
+  const headings = [];
   for (const line of text.split("\n")) {
     const match = /^(#{1,6})\s+(.+)$/.exec(line.trimEnd());
     if (match?.[2]) {
@@ -95,7 +85,7 @@ function extractHeadings(text: string): string[] {
   return headings;
 }
 
-function readDocs(projectRoot: string): InventoryDocs {
+function readDocs(projectRoot) {
   return {
     glossary: readGlossary(projectRoot),
     specs: readSpecs(projectRoot),
@@ -104,7 +94,7 @@ function readDocs(projectRoot: string): InventoryDocs {
   };
 }
 
-function readGlossary(projectRoot: string): InventoryDocRef | null {
+function readGlossary(projectRoot) {
   const relativePath = posixPath(GLOSSARY_FILE);
   if (!existsSync(path.join(projectRoot, GLOSSARY_FILE))) {
     return null;
@@ -116,12 +106,12 @@ function readGlossary(projectRoot: string): InventoryDocRef | null {
   );
 }
 
-function readSpecs(projectRoot: string): InventorySpecRef[] {
+function readSpecs(projectRoot) {
   const specsRoot = path.join(projectRoot, SPECS_ROOT);
   if (!existsSync(specsRoot) || !statSync(specsRoot).isDirectory()) {
     return [];
   }
-  const specs: InventorySpecRef[] = [];
+  const specs = [];
   for (const entry of readdirSync(specsRoot, { withFileTypes: true })) {
     if (!entry.isDirectory()) {
       continue;
@@ -131,7 +121,7 @@ function readSpecs(projectRoot: string): InventorySpecRef[] {
     if (!existsSync(specPath) || !statSync(specPath).isFile()) {
       continue;
     }
-    const spec: InventorySpecRef = { slug: entry.name, path: specRelative };
+    const spec = { slug: entry.name, path: specRelative };
     const status = readStatusLine(readFileSync(specPath, "utf8"));
     if (status) {
       spec.status = status;
@@ -144,7 +134,7 @@ function readSpecs(projectRoot: string): InventorySpecRef[] {
   return specs;
 }
 
-function readContext(projectRoot: string): InventoryDocRef[] {
+function readContext(projectRoot) {
   const contextRoot = path.join(projectRoot, CONTEXT_ROOT);
   if (!existsSync(contextRoot) || !statSync(contextRoot).isDirectory()) {
     return [];
@@ -161,19 +151,19 @@ function readContext(projectRoot: string): InventoryDocRef[] {
     .sort((left, right) => left.path.localeCompare(right.path));
 }
 
-function readAdr(projectRoot: string): InventoryAdrRef[] {
+function readAdr(projectRoot) {
   const adrRoot = path.join(projectRoot, ADR_ROOT);
   if (!existsSync(adrRoot) || !statSync(adrRoot).isDirectory()) {
     return [];
   }
-  const adr: InventoryAdrRef[] = [];
+  const adr = [];
   for (const entry of readdirSync(adrRoot, { withFileTypes: true })) {
     if (!entry.isFile() || !entry.name.endsWith(".md")) {
       continue;
     }
     const relativePath = posixPath(path.join(ADR_ROOT, entry.name));
     const body = readFileSync(path.join(projectRoot, relativePath), "utf8");
-    const ref: InventoryAdrRef = { path: relativePath };
+    const ref = { path: relativePath };
     const title = extractHeadings(markdownAfterFrontmatter(body))[0];
     if (title) {
       ref.title = title;
@@ -184,7 +174,7 @@ function readAdr(projectRoot: string): InventoryAdrRef[] {
   return adr;
 }
 
-function readStatusLine(text: string): string | undefined {
+function readStatusLine(text) {
   for (const line of text.split("\n")) {
     const match = /^Status:\s*(.+)\s*$/.exec(line);
     if (match?.[1]) {
@@ -194,12 +184,7 @@ function readStatusLine(text: string): string | undefined {
   return undefined;
 }
 
-function withUpdated<T extends { path: string; updated?: string }>(
-  projectRoot: string,
-  ref: T,
-  fallback?: string,
-  gitRelativePath = ref.path,
-): T {
+function withUpdated(projectRoot, ref, fallback, gitRelativePath = ref.path) {
   const updated = gitUpdated(projectRoot, gitRelativePath) ?? fallback;
   if (!updated) {
     return ref;
@@ -207,11 +192,11 @@ function withUpdated<T extends { path: string; updated?: string }>(
   return { ...ref, updated };
 }
 
-function frontmatterUpdated(text: string): string | undefined {
+function frontmatterUpdated(text) {
   return parseFields(frontmatterBlock(text)).updated;
 }
 
-function markdownAfterFrontmatter(text: string): string {
+function markdownAfterFrontmatter(text) {
   if (!text.startsWith("---")) {
     return text;
   }
@@ -222,7 +207,7 @@ function markdownAfterFrontmatter(text: string): string {
   return text.slice(endIndex + "\n---".length).replace(/^\n/, "");
 }
 
-function gitUpdated(projectRoot: string, relativePath: string): string | undefined {
+function gitUpdated(projectRoot, relativePath) {
   const git = spawnSync("git", ["-C", projectRoot, "log", "-1", "--format=%cI", "--", relativePath], {
     encoding: "utf8",
   });
@@ -233,9 +218,9 @@ function gitUpdated(projectRoot: string, relativePath: string): string | undefin
   return value || undefined;
 }
 
-function listFiles(root: string): string[] {
-  const files: string[] = [];
-  function walk(dir: string): void {
+function listFiles(root) {
+  const files = [];
+  function walk(dir) {
     let entries;
     try {
       entries = readdirSync(dir, { withFileTypes: true });
@@ -257,12 +242,12 @@ function listFiles(root: string): string[] {
   return files;
 }
 
-function readLockfile(projectRoot: string): ParsedLockfile | undefined {
+function readLockfile(projectRoot) {
   const lockfilePath = path.join(projectRoot, LOCKFILE_NAME);
   if (!existsSync(lockfilePath) || !statSync(lockfilePath).isFile()) {
     return undefined;
   }
-  let parsed: unknown;
+  let parsed;
   try {
     parsed = JSON.parse(readFileSync(lockfilePath, "utf8"));
   } catch {
@@ -274,19 +259,19 @@ function readLockfile(projectRoot: string): ParsedLockfile | undefined {
   return parsed;
 }
 
-function isLockfileShape(value: unknown): value is ParsedLockfile {
+function isLockfileShape(value) {
   if (value === null || typeof value !== "object") {
     return false;
   }
-  const record = value as { installed?: unknown; failed?: unknown };
+  const record = value;
   return Array.isArray(record.installed) && Array.isArray(record.failed);
 }
 
-function joinLockfile(skills: InventorySkill[], lockfile: ParsedLockfile | undefined): InventorySkill[] {
+function joinLockfile(skills, lockfile) {
   if (!lockfile) {
     return skills;
   }
-  const installedByName = new Map<string, unknown>();
+  const installedByName = new Map();
   for (const entry of lockfile.installed) {
     if (entry && typeof entry === "object" && "name" in entry && typeof entry.name === "string") {
       installedByName.set(entry.name, entry);
@@ -297,8 +282,8 @@ function joinLockfile(skills: InventorySkill[], lockfile: ParsedLockfile | undef
     if (!raw || typeof raw !== "object") {
       return skill;
     }
-    const entry = raw as { origin?: unknown; pin?: unknown; dest?: unknown };
-    const next: InventorySkill = { ...skill };
+    const entry = raw;
+    const next = { ...skill };
     if (isOriginKind(entry.origin)) {
       next.origin = entry.origin;
     }
@@ -312,21 +297,16 @@ function joinLockfile(skills: InventorySkill[], lockfile: ParsedLockfile | undef
   });
 }
 
-function isOriginKind(value: unknown): value is "own" | "inspired_by" | "third_party" {
+function isOriginKind(value) {
   return value === "own" || value === "inspired_by" || value === "third_party";
 }
 
-interface ParsedLockfile {
-  installed: unknown[];
-  failed: InventoryFailedFetch[];
-}
-
-function readSkills(projectRoot: string): InventorySkill[] {
+function readSkills(projectRoot) {
   const skillsRoot = path.join(projectRoot, SKILLS_ROOT);
   if (!existsSync(skillsRoot) || !statSync(skillsRoot).isDirectory()) {
     return [];
   }
-  const skills: InventorySkill[] = [];
+  const skills = [];
   for (const file of listFilesNamed(skillsRoot, SKILL_FILENAME)) {
     const relativeDir = posixPath(path.relative(skillsRoot, path.dirname(file)));
     if (!relativeDir || relativeDir === ".") {
@@ -336,7 +316,7 @@ function readSkills(projectRoot: string): InventorySkill[] {
     const phase = parts[0] ?? UNKNOWN_PHASE;
     const technology = phase === STACK_PHASE && parts[1] ? parts[1] : null;
     const frontmatter = parseFrontmatter(readFileSync(file, "utf8"));
-    const skill: InventorySkill = {
+    const skill = {
       name: frontmatter.name ?? path.basename(path.dirname(file)),
       description: frontmatter.description ?? "",
       phase,
@@ -360,9 +340,9 @@ function readSkills(projectRoot: string): InventorySkill[] {
   return skills;
 }
 
-function listFilesNamed(root: string, filename: string): string[] {
-  const files: string[] = [];
-  function walk(dir: string): void {
+function listFilesNamed(root, filename) {
+  const files = [];
+  function walk(dir) {
     let entries;
     try {
       entries = readdirSync(dir, { withFileTypes: true });
@@ -384,22 +364,10 @@ function listFilesNamed(root: string, filename: string): string[] {
   return files.sort((left, right) => left.localeCompare(right));
 }
 
-function parseFrontmatter(text: string): {
-  name?: string;
-  description?: string;
-  version?: string;
-  updated?: string;
-  dependencies: string[];
-} {
+function parseFrontmatter(text) {
   const block = frontmatterBlock(text);
   const fields = parseFields(block);
-  const parsed: {
-    name?: string;
-    description?: string;
-    version?: string;
-    updated?: string;
-    dependencies: string[];
-  } = {
+  const parsed = {
     dependencies: parseCsv(fields.dependencies),
   };
   if (fields.name) {
@@ -417,7 +385,7 @@ function parseFrontmatter(text: string): {
   return parsed;
 }
 
-function frontmatterBlock(text: string): string {
+function frontmatterBlock(text) {
   if (!text.startsWith("---")) {
     return "";
   }
@@ -428,12 +396,12 @@ function frontmatterBlock(text: string): string {
   return text.slice(3, endIndex);
 }
 
-function parseFields(block: string): Record<string, string> {
-  const fields: Record<string, string> = {};
-  let pendingKey: string | null = null;
-  const pendingLines: string[] = [];
+function parseFields(block) {
+  const fields = {};
+  let pendingKey = null;
+  const pendingLines = [];
 
-  const flush = (): void => {
+  const flush = () => {
     if (pendingKey === null) {
       return;
     }
@@ -465,7 +433,7 @@ function parseFields(block: string): Record<string, string> {
   return fields;
 }
 
-function parseCsv(rawValue: string | undefined): string[] {
+function parseCsv(rawValue) {
   if (!rawValue?.trim()) {
     return [];
   }
@@ -475,13 +443,13 @@ function parseCsv(rawValue: string | undefined): string[] {
     .filter(Boolean);
 }
 
-function unquote(value: string): string {
+function unquote(value) {
   if (value.length >= 2 && value[0] === value.at(-1) && (value[0] === '"' || value[0] === "'")) {
     return value.slice(1, -1);
   }
   return value;
 }
 
-function posixPath(value: string): string {
+function posixPath(value) {
   return value.split(path.sep).join("/");
 }

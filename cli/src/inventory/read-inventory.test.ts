@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { readInventory } from "./read-inventory.ts";
+import { readInventory } from "../../../template/.crucible/read-inventory.mjs";
 
 function writeFile(root: string, relativePath: string, contents: string): void {
   const fullPath = path.join(root, relativePath);

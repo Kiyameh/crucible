@@ -1,0 +1,236 @@
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
+import http from "node:http";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { readInventory } from "./read-inventory.mjs";
+
+const LOOPBACK = "127.0.0.1";
+const DEFAULT_PORT = 4320;
+const MIN_PORT = 1;
+const MAX_PORT = 65535;
+const ALLOWED_FILE_PREFIXES = [".cursor/skills", ".cursor/rules", "docs"];
+const TEXT_HTML = "text/html; charset=utf-8";
+const TEXT_PLAIN = "text/plain; charset=utf-8";
+const APPLICATION_JSON = "application/json; charset=utf-8";
+
+export function parseServeArgs(argv, env = {}) {
+  let port;
+  let target;
+  for (let index = 0; index < argv.length; index += 1) {
+    const arg = argv[index];
+    if (arg === "--port") {
+      port = parsePort(argv[index + 1], "--port");
+      index += 1;
+      continue;
+    }
+    if (arg === "--target") {
+      const value = argv[index + 1];
+      if (!value) {
+        throw new Error("Missing --target value");
+      }
+      target = value;
+      index += 1;
+    }
+  }
+  if (port === undefined) {
+    const fromEnv = env.CRUCIBLE_STUDIO_PORT;
+    port =
+      fromEnv !== undefined && fromEnv !== ""
+        ? parsePort(fromEnv, "CRUCIBLE_STUDIO_PORT")
+        : DEFAULT_PORT;
+  }
+  const parsed = { port };
+  if (target) {
+    parsed.target = target;
+  }
+  return parsed;
+}
+
+function parsePort(raw, label) {
+  const port = Number(raw);
+  if (!Number.isInteger(port) || port < MIN_PORT || port > MAX_PORT) {
+    throw new Error(`Invalid ${label} port: ${raw}`);
+  }
+  return port;
+}
+
+export async function startStudioServer(options) {
+  const host = LOOPBACK;
+  const port = options.port;
+  const projectRoot = options.projectRoot;
+  const studioRoot = options.studioRoot;
+  const server = http.createServer((request, response) => {
+    void handleRequest(request, response, { projectRoot, studioRoot });
+  });
+  await listenLoopback(server, host, port);
+  const address = server.address();
+  return {
+    host: address.address,
+    port: address.port,
+    close: () => closeServer(server),
+  };
+}
+
+async function handleRequest(request, response, context) {
+  try {
+    if (request.method !== "GET") {
+      response.setHeader("Allow", "GET");
+      sendText(response, 405, TEXT_PLAIN, "Method not allowed");
+      return;
+    }
+    const url = new URL(request.url ?? "/", `http://${LOOPBACK}`);
+    if (url.pathname === "/api/inventory") {
+      await sendInventory(response, context.projectRoot);
+      return;
+    }
+    if (url.pathname === "/api/file") {
+      sendHarnessFile(response, context.projectRoot, url.searchParams.get("path"));
+      return;
+    }
+    sendStudioStatic(response, context.studioRoot, url.pathname);
+  } catch (error) {
+    sendText(response, 500, TEXT_PLAIN, error instanceof Error ? error.message : "Internal error");
+  }
+}
+
+async function sendInventory(response, projectRoot) {
+  const inventory = await readInventory(projectRoot);
+  sendText(response, 200, APPLICATION_JSON, `${JSON.stringify(inventory)}\n`);
+}
+
+function sendHarnessFile(response, projectRoot, requestedPath) {
+  sendRootFile(response, projectRoot, requestedPath, isAllowedHarnessPath, () => TEXT_PLAIN);
+}
+
+function sendStudioStatic(response, studioRoot, pathname) {
+  let relative;
+  try {
+    relative = pathname === "/" ? "index.html" : decodeURIComponent(pathname.slice(1));
+  } catch {
+    sendText(response, 403, TEXT_PLAIN, "Forbidden");
+    return;
+  }
+  sendRootFile(response, studioRoot, relative, null, contentTypeFor);
+}
+
+function sendRootFile(response, root, requestedPath, allow, contentType) {
+  const resolved = resolveInsideRoot(root, requestedPath);
+  if (resolved.kind !== "inside" || (allow && !allow(resolved.posix))) {
+    sendText(response, 403, TEXT_PLAIN, "Forbidden");
+    return;
+  }
+  if (!existsSync(resolved.absolute) || !statSync(resolved.absolute).isFile()) {
+    sendText(response, 404, TEXT_PLAIN, "Not found");
+    return;
+  }
+  const real = realpathInsideRoot(root, resolved.absolute);
+  if (real.kind === "missing") {
+    sendText(response, 404, TEXT_PLAIN, "Not found");
+    return;
+  }
+  if (real.kind !== "inside" || (allow && !allow(real.posix))) {
+    sendText(response, 403, TEXT_PLAIN, "Forbidden");
+    return;
+  }
+  sendText(response, 200, contentType(real.posix), readFileSync(real.absolute, "utf8"));
+}
+
+function resolveInsideRoot(root, requestedPath) {
+  if (!requestedPath || requestedPath.includes("\0") || path.isAbsolute(requestedPath)) {
+    return { kind: "forbidden" };
+  }
+  const absolute = path.resolve(root, requestedPath);
+  const relative = path.relative(root, absolute);
+  if (leavesRoot(relative)) {
+    return { kind: "forbidden" };
+  }
+  return { kind: "inside", absolute, posix: toPosix(relative) };
+}
+
+function realpathInsideRoot(root, absolute) {
+  let realRoot;
+  let realFile;
+  try {
+    realRoot = realpathSync(root);
+    realFile = realpathSync(absolute);
+  } catch {
+    return { kind: "missing" };
+  }
+  const relative = path.relative(realRoot, realFile);
+  if (leavesRoot(relative)) {
+    return { kind: "forbidden" };
+  }
+  return { kind: "inside", absolute: realFile, posix: toPosix(relative) };
+}
+
+function leavesRoot(relative) {
+  return relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative);
+}
+
+function toPosix(relative) {
+  return relative.split(path.sep).join("/");
+}
+
+function isAllowedHarnessPath(posixPath) {
+  return ALLOWED_FILE_PREFIXES.some(
+    (prefix) => posixPath === prefix || posixPath.startsWith(`${prefix}/`),
+  );
+}
+
+function contentTypeFor(posixPath) {
+  if (posixPath.endsWith(".html")) {
+    return TEXT_HTML;
+  }
+  return TEXT_PLAIN;
+}
+
+function sendText(response, status, contentType, body) {
+  response.statusCode = status;
+  response.setHeader("Content-Type", contentType);
+  response.end(body);
+}
+
+function listenLoopback(server, host, port) {
+  return new Promise((resolve, reject) => {
+    const onError = (error) => {
+      if (error.code === "EADDRINUSE") {
+        reject(new Error(`Port ${port} is already in use`));
+        return;
+      }
+      reject(error);
+    };
+    server.once("error", onError);
+    server.listen({ host, port }, () => {
+      server.off("error", onError);
+      resolve();
+    });
+  });
+}
+
+function closeServer(server) {
+  return new Promise((resolve, reject) => {
+    server.close((error) => (error ? reject(error) : resolve()));
+  });
+}
+
+function isMainModule() {
+  const entry = process.argv[1];
+  if (!entry) {
+    return false;
+  }
+  return fileURLToPath(import.meta.url) === path.resolve(entry);
+}
+
+if (isMainModule()) {
+  const args = parseServeArgs(process.argv.slice(2), process.env);
+  const studioRoot = path.dirname(fileURLToPath(import.meta.url));
+  const projectRoot = args.target ? path.resolve(args.target) : path.dirname(studioRoot);
+  startStudioServer({ port: args.port, projectRoot, studioRoot })
+    .then((started) => {
+      console.log(`Harness Studio http://${started.host}:${started.port}`);
+    })
+    .catch((error) => {
+      console.error(error instanceof Error ? error.message : error);
+      process.exitCode = 1;
+    });
+}
