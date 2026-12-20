@@ -8,6 +8,9 @@
 .skill-card {
   transition: opacity 120ms ease-out, border-color 120ms ease-out, box-shadow 120ms ease-out;
 }
+.rule-card {
+  transition: border-color 120ms ease-out, background-color 120ms ease-out;
+}
 .dep-path {
   transition: opacity 120ms ease-out, stroke-width 120ms ease-out, stroke 120ms ease-out;
 }

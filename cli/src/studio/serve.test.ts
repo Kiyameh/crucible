@@ -397,7 +397,14 @@ test("GET /rules.html is the Rules chrome", async () => {
     const response = await studioRequest(project, shippedStudio, "/rules.html");
     assert.equal(response.status, 200);
     assertChrome(response.body, "/rules.html");
-    assert.match(response.body, /Rules viewer will appear here/);
+    assert.match(response.body, /id="rule-search"/);
+    assert.match(response.body, /id="filter-auto-btn"/);
+    assert.match(response.body, /id="rules-cards-container"/);
+    assert.match(response.body, /id="inspector-title"/);
+    assert.match(response.body, /id="sidebar-rule-files"/);
+    assert.match(response.body, /Search rules or globs/);
+    assert.match(response.body, /Auto-invoked only/);
+    assert.equal(response.body.includes("Rules viewer will appear here."), false);
   } finally {
     rmSync(project, { recursive: true, force: true });
   }
