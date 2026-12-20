@@ -1,0 +1,33 @@
+{
+  "name": "@kiyameh/crucible-dashboard",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Install the Crucible dashboard into a project and serve it on localhost.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "bin": {
+    "crucible-dashboard": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "catalog",
+    "ui"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node dist/copy-assets.js",
+    "test": "tsx --test 'src/**/*.test.ts'",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "generate-catalog": "tsx src/generate-catalog-cli.ts",
+    "prepare": "npm run generate-catalog && npm run build",
+    "start": "tsx src/cli.ts"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^24.10.1",
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.3"
+  }
+}

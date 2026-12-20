@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Mapa del arnés</title>
+    <link rel="stylesheet" href="/map.css" />
+  </head>
+  <body>
+    <a class="skip" href="#contenido">Saltar al contenido</a>
+    <header>
+      <h1>Mapa del arnés</h1>
+      <p id="estado" class="status" role="status">Cargando el grafo…</p>
+    </header>
+    <main id="contenido">
+      <section id="always-on" aria-labelledby="always-on-title">
+        <h2 id="always-on-title">Siempre activas</h2>
+        <div id="always-on-rail" class="rail"></div>
+      </section>
+      <section id="phases" aria-labelledby="phases-title">
+        <h2 id="phases-title">Fases</h2>
+        <div id="phase-columns" class="columns"></div>
+      </section>
+    </main>
+    <div id="sheet-root"></div>
+    <script src="/map.js" type="module"></script>
+  </body>
+</html>

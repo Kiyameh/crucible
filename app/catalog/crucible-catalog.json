@@ -1,0 +1,1133 @@
+{
+  "version": "1",
+  "alwaysOnCategories": [
+    "config",
+    "tools",
+    "documentation",
+    "core"
+  ],
+  "skills": [
+    {
+      "name": "conceptualize",
+      "description": "Turn a vague idea into shared clarity, descending from macro decisions to spec-level detail in conversation.",
+      "phase": "concept",
+      "technology": null,
+      "dependencies": [
+        "grill-me"
+      ],
+      "origin": {
+        "kind": "own",
+        "path": "concept/conceptualize"
+      }
+    },
+    {
+      "name": "research",
+      "description": "Investigate a topic in depth across all relevant sources—project docs, codebase, web, and user-provided inputs—and synthesize cited findings. Use when a topic needs thorough cross-source research, evidence-backed option comparison, or deep context before deciding.",
+      "phase": "concept",
+      "technology": null,
+      "dependencies": [
+        "context-store",
+        "knowledge-store",
+        "specs-store",
+        "technical-web-research"
+      ],
+      "origin": {
+        "kind": "own",
+        "path": "concept/research"
+      }
+    },
+    {
+      "name": "to-context",
+      "description": "Store settled project or styling conventions from the conversation into docs/context/ via context-store.",
+      "phase": "concept",
+      "technology": null,
+      "dependencies": [
+        "context-store"
+      ],
+      "origin": {
+        "kind": "own",
+        "path": "concept/to-context"
+      }
+    },
+    {
+      "name": "to-knowledge",
+      "description": "Store domain vocabulary or architectural decisions from the conversation into docs/ via knowledge-store.",
+      "phase": "concept",
+      "technology": null,
+      "dependencies": [
+        "knowledge-store"
+      ],
+      "origin": {
+        "kind": "own",
+        "path": "concept/to-knowledge"
+      }
+    },
+    {
+      "name": "to-spec",
+      "description": "Turn the current conversation into a spec and publish it to the project spec docs: no interview, just synthesis of what you've already discussed.",
+      "phase": "concept",
+      "technology": null,
+      "dependencies": [
+        "specs-store"
+      ],
+      "origin": {
+        "kind": "own",
+        "path": "concept/to-spec"
+      }
+    },
+    {
+      "name": "setup-harness",
+      "description": "Bootstrap a project harness from the public Crucible CLI. Use when starting a project, installing crucible skills, or running the harness setup wizard.",
+      "phase": "config",
+      "technology": null,
+      "dependencies": [],
+      "origin": {
+        "kind": "own",
+        "path": "config/setup-harness"
+      }
+    },
+    {
+      "name": "validate-harness",
+      "description": "Validate harness format for skills, docs, and rules. Use when checking a project harness, auditing skill metadata, or verifying docs and rules structure.",
+      "phase": "config",
+      "technology": null,
+      "dependencies": [],
+      "origin": {
+        "kind": "own",
+        "path": "config/validate-harness"
+      }
+    },
+    {
+      "name": "accessibility-guidelines",
+      "description": "Lightweight guide for reviewing web accessibility (WCAG AA) during interface development. Use when designing or modifying components/pages, forms, navigation, modals, and any UI interaction",
+      "phase": "core",
+      "technology": null,
+      "dependencies": [],
+      "origin": {
+        "kind": "inspired_by",
+        "path": "core/accessibility-guidelines"
+      }
+    },
+    {
+      "name": "naming-conventions",
+      "description": "Apply naming conventions for files, variables, components, URLs, and tests. Use when creating or renaming anything that needs a name.",
+      "phase": "core",
+      "technology": null,
+      "dependencies": [],
+      "origin": {
+        "kind": "own",
+        "path": "core/naming-conventions"
+      }
+    },
+    {
+      "name": "test-driven-development",
+      "description": "Execute strict vertical-slice Red -> Green TDD loops at public seams, consulting testing-best-practices and optional project stores when available.",
+      "phase": "core",
+      "technology": null,
+      "dependencies": [
+        "testing-best-practices",
+        "knowledge-store",
+        "context-store",
+        "specs-store"
+      ],
+      "origin": {
+        "kind": "inspired_by",
+        "path": "core/test-driven-development"
+      }
+    },
+    {
+      "name": "testing-best-practices",
+      "description": "Write durable, high-signal tests at public seams. Use when writing, diagnosing, or reviewing tests, mocking dependencies, or choosing what a test should assert.",
+      "phase": "core",
+      "technology": null,
+      "dependencies": [],
+      "origin": {
+        "kind": "inspired_by",
+        "path": "core/testing-best-practices"
+      }
+    },
+    {
+      "name": "web-design-guidelines",
+      "description": "Review UI code for Web Interface Guidelines compliance. Use when asked to \"review my UI\", \"check accessibility\", \"audit design\", \"review UX\", or \"check my site against best practices\".",
+      "phase": "core",
+      "technology": null,
+      "dependencies": [],
+      "origin": {
+        "kind": "third_party",
+        "remote": "https://github.com/vercel-labs/agent-skills.git",
+        "pin": "18e8440f8e9eebe072fe1617bf19af957e942a97",
+        "dest": ".cursor/skills/core/web-design-guidelines",
+        "remotePath": "skills/web-design-guidelines"
+      }
+    },
+    {
+      "name": "design-interface",
+      "description": "Design or refine a user interface, applying web-design-guidelines for interaction quality and accessibility-guidelines for WCAG AA. Use when shaping screens, components, flows, or visual structure before implementation.",
+      "phase": "design",
+      "technology": null,
+      "dependencies": [
+        "web-design-guidelines",
+        "accessibility-guidelines",
+        "context-store"
+      ],
+      "origin": {
+        "kind": "own",
+        "path": "design/design-interface"
+      }
+    },
+    {
+      "name": "domain-modeling",
+      "description": "Build and sharpen a project's domain model. Use when discussing codebase terminology, writing or editing a GLOSSARY.md, or recording or editing an ADR.",
+      "phase": "design",
+      "technology": null,
+      "dependencies": [
+        "knowledge-store"
+      ],
+      "origin": {
+        "kind": "own",
+        "path": "design/domain-modeling"
+      }
+    },
+    {
+      "name": "code-review",
+      "description": "Review a diff from a fixed point on Standards and Spec. Use when reviewing a branch, PR, work in progress, or changes since a commit, branch, or tag.",
+      "phase": "development",
+      "technology": null,
+      "dependencies": [
+        "specs-store",
+        "context-store"
+      ],
+      "origin": {
+        "kind": "own",
+        "path": "development/code-review"
+      }
+    },
+    {
+      "name": "diagnose",
+      "description": "Diagnosis loop for hard bugs and performance regressions. Use when the user says \"diagnose\"/\"debug this\", or reports something broken/throwing/failing/slow.",
+      "phase": "development",
+      "technology": null,
+      "dependencies": [
+        "knowledge-store",
+        "specs-store",
+        "context-store",
+        "testing-best-practices",
+        "test-driven-development"
+      ],
+      "origin": {
+        "kind": "own",
+        "path": "development/diagnose"
+      }
+    },
+    {
+      "name": "implement",
+      "description": "Implement a piece of work based on a spec or set of issues",
+      "phase": "development",
+      "technology": null,
+      "dependencies": [
+        "specs-store",
+        "test-driven-development",
+        "code-review"
+      ],
+      "origin": {
+        "kind": "own",
+        "path": "development/implement"
+      }
+    },
+    {
+      "name": "retro",
+      "description": "Conduct a coding session retrospective to uncover friction, missing guardrails, and documentation gaps across rules, context-store, knowledge-store, and skills. Use when closing a feature or the user asks for a retrospective.",
+      "phase": "development",
+      "technology": null,
+      "dependencies": [
+        "write-for-agents",
+        "context-store",
+        "knowledge-store"
+      ],
+      "origin": {
+        "kind": "own",
+        "path": "development/retro"
+      }
+    },
+    {
+      "name": "triage",
+      "description": "Evaluate raw issues, bugs, or ideas; verify against the codebase; escalate large features to /to-spec; or produce agent-ready issue briefs via specs-store.",
+      "phase": "development",
+      "technology": null,
+      "dependencies": [
+        "specs-store",
+        "to-spec"
+      ],
+      "origin": {
+        "kind": "inspired_by",
+        "path": "development/triage"
+      }
+    },
+    {
+      "name": "deploy-minor",
+      "description": "Release a minor version after quality checks and a clean tree, then commit and push. Use when asked to deploy, ship, or release a minor.",
+      "phase": "distribution",
+      "technology": null,
+      "dependencies": [
+        "validate-code-quality",
+        "git-commit"
+      ],
+      "origin": {
+        "kind": "own",
+        "path": "distribution/deploy-minor"
+      }
+    },
+    {
+      "name": "deploy-patch",
+      "description": "Release a patch version after quality checks and a clean tree, then commit and push. Use when asked to deploy, ship, or release a patch.",
+      "phase": "distribution",
+      "technology": null,
+      "dependencies": [
+        "validate-code-quality",
+        "git-commit"
+      ],
+      "origin": {
+        "kind": "own",
+        "path": "distribution/deploy-patch"
+      }
+    },
+    {
+      "name": "git-commit",
+      "description": "Create a semantic commit. Use when splitting commits or the user asks to commit.",
+      "phase": "distribution",
+      "technology": null,
+      "dependencies": [],
+      "origin": {
+        "kind": "own",
+        "path": "distribution/git-commit"
+      }
+    },
+    {
+      "name": "git-create-branch",
+      "description": "Create a new branch",
+      "phase": "distribution",
+      "technology": null,
+      "dependencies": [],
+      "origin": {
+        "kind": "own",
+        "path": "distribution/git-create-branch"
+      }
+    },
+    {
+      "name": "git-merge-branch",
+      "description": "Merge one branch into another",
+      "phase": "distribution",
+      "technology": null,
+      "dependencies": [],
+      "origin": {
+        "kind": "own",
+        "path": "distribution/git-merge-branch"
+      }
+    },
+    {
+      "name": "git-split-in-commits",
+      "description": "Split uncommitted work into atomic commits. Use when closing a feature, organizing git history, or the user asks to split commits.",
+      "phase": "distribution",
+      "technology": null,
+      "dependencies": [
+        "git-commit"
+      ],
+      "origin": {
+        "kind": "own",
+        "path": "distribution/git-split-in-commits"
+      }
+    },
+    {
+      "name": "context-store",
+      "description": "Repository storage adapter and format conventions for reading, creating, and updating project characteristics under docs/context/.",
+      "phase": "documentation",
+      "technology": null,
+      "dependencies": [],
+      "origin": {
+        "kind": "own",
+        "path": "documentation/context-store"
+      }
+    },
+    {
+      "name": "handoff",
+      "description": "Compact the current conversation into a handoff document for another agent to pick up.",
+      "phase": "documentation",
+      "technology": null,
+      "dependencies": [
+        "specs-store",
+        "knowledge-store",
+        "context-store"
+      ],
+      "origin": {
+        "kind": "own",
+        "path": "documentation/handoff"
+      }
+    },
+    {
+      "name": "knowledge-store",
+      "description": "Repository storage adapter and format conventions for reading, creating, and updating docs/GLOSSARY.md and docs/adr/.",
+      "phase": "documentation",
+      "technology": null,
+      "dependencies": [],
+      "origin": {
+        "kind": "own",
+        "path": "documentation/knowledge-store"
+      }
+    },
+    {
+      "name": "specs-store",
+      "description": "Repository storage adapter and conventions for reading, creating, and updating specs and issues under docs/specs/.",
+      "phase": "documentation",
+      "technology": null,
+      "dependencies": [],
+      "origin": {
+        "kind": "own",
+        "path": "documentation/specs-store"
+      }
+    },
+    {
+      "name": "astro-component",
+      "description": "Explica cómo crear y estructurar un componente Astro en el monorepo. Usar cuando se añadan o refactoricen componentes `.astro`.",
+      "phase": "stack",
+      "technology": "astro",
+      "dependencies": [],
+      "origin": {
+        "kind": "own",
+        "path": "stack/astro/astro-component"
+      }
+    },
+    {
+      "name": "astro-conventions",
+      "description": "Convenciones de código astro",
+      "phase": "stack",
+      "technology": "astro",
+      "dependencies": [],
+      "origin": {
+        "kind": "own",
+        "path": "stack/astro/astro-conventions"
+      }
+    },
+    {
+      "name": "astro-page",
+      "description": "Explica cómo crear una página Astro en el monorepo usando layouts, meta y rutas. Usar cuando se añadan o modifiquen rutas `.astro` en `src/pages/**` de apps o paquetes.",
+      "phase": "stack",
+      "technology": "astro",
+      "dependencies": [],
+      "origin": {
+        "kind": "own",
+        "path": "stack/astro/astro-page"
+      }
+    },
+    {
+      "name": "testing-astro-components",
+      "description": "Guía para testear componentes Astro aislados usando Vitest, renderAstro y Testing Library con enfoque user-first y accesible. Usar al escribir o revisar tests de componentes `.astro` que no son páginas completas.",
+      "phase": "stack",
+      "technology": "astro",
+      "dependencies": [],
+      "origin": {
+        "kind": "own",
+        "path": "stack/astro/testing-astro-components"
+      }
+    },
+    {
+      "name": "testing-astro-pages",
+      "description": "Guía para testear páginas Astro completas (rutas en src/pages/**) usando renderAstro, Testing Library y mocks de infraestructura. Usar al escribir o revisar tests de páginas que representan vistas completas para el usuario.",
+      "phase": "stack",
+      "technology": "astro",
+      "dependencies": [],
+      "origin": {
+        "kind": "own",
+        "path": "stack/astro/testing-astro-pages"
+      }
+    },
+    {
+      "name": "css-conventions",
+      "description": "Convenciones de código Css",
+      "phase": "stack",
+      "technology": "css",
+      "dependencies": [],
+      "origin": {
+        "kind": "own",
+        "path": "stack/css/css-conventions"
+      }
+    },
+    {
+      "name": "css-modules",
+      "description": "Convenciones de CSS Modules. Usar al crear o editar archivos `.module.css` y al cablear clases en componentes.",
+      "phase": "stack",
+      "technology": "css",
+      "dependencies": [],
+      "origin": {
+        "kind": "own",
+        "path": "stack/css/css-modules"
+      }
+    },
+    {
+      "name": "extension-to-functions-codebase",
+      "description": "Skill for converting an installed Firebase Extension (or extension source) into a standalone Cloud Functions for Firebase codebase or publishable npm package, including V1 to V2 trigger upgrades, lifecycle hooks, and declarative security",
+      "phase": "stack",
+      "technology": "firebase",
+      "dependencies": [],
+      "origin": {
+        "kind": "third_party",
+        "remote": "https://github.com/firebase/agent-skills.git",
+        "pin": "6bacac67107360520b53232f54c1cd44e373a813",
+        "dest": ".cursor/skills/stack/firebase/extension-to-functions-codebase",
+        "remotePath": "skills/extension-to-functions-codebase"
+      }
+    },
+    {
+      "name": "firebase-ai-logic-basics",
+      "description": "Integrates Firebase AI Logic (formerly Vertex AI for Firebase) into mobile and web apps (Android, iOS, Web, and Flutter) to call Gemini models from client code. Use when provisioning or initializing Firebase AI Logic, or adding Gemini features to an app: text generation, multimodal input, chat, streaming, structured output, hybrid on-device inference, App Check protection, or switching models with Remote Config.",
+      "phase": "stack",
+      "technology": "firebase",
+      "dependencies": [],
+      "origin": {
+        "kind": "third_party",
+        "remote": "https://github.com/firebase/agent-skills.git",
+        "pin": "6bacac67107360520b53232f54c1cd44e373a813",
+        "dest": ".cursor/skills/stack/firebase/firebase-ai-logic-basics",
+        "remotePath": "skills/firebase-ai-logic-basics"
+      }
+    },
+    {
+      "name": "firebase-analytics",
+      "description": "Comprehensive guide for Google Analytics for Firebase (GA4F), including base setup, SDK initialization, screen tracking, and event logging on Android and iOS. Use this skill when setting up Google Analytics, adding the SDK, or logging analytics events. Don't use for standalone CLI login or project/config file downloads without Analytics (use firebase-basics), or for Crashlytics, Remote Config, Auth, Firestore, Hosting, App Hosting, or Data Connect.",
+      "phase": "stack",
+      "technology": "firebase",
+      "dependencies": [],
+      "origin": {
+        "kind": "third_party",
+        "remote": "https://github.com/firebase/agent-skills.git",
+        "pin": "6bacac67107360520b53232f54c1cd44e373a813",
+        "dest": ".cursor/skills/stack/firebase/firebase-analytics",
+        "remotePath": "skills/firebase-analytics"
+      }
+    },
+    {
+      "name": "firebase-app-hosting-basics",
+      "description": "Deploys and manages full-stack web applications (Next.js, Angular) with Server-Side Rendering (SSR) using Firebase App Hosting. Use when deploying Next.js/Angular apps, configuring apphosting.yaml or firebase.json apphosting blocks, managing secrets, setting up GitHub CI/CD, or configuring Blaze billing requirements. Don't use for classic static web hosting, Auth, Firestore, Crashlytics, or Xcode.",
+      "phase": "stack",
+      "technology": "firebase",
+      "dependencies": [],
+      "origin": {
+        "kind": "third_party",
+        "remote": "https://github.com/firebase/agent-skills.git",
+        "pin": "6bacac67107360520b53232f54c1cd44e373a813",
+        "dest": ".cursor/skills/stack/firebase/firebase-app-hosting-basics",
+        "remotePath": "skills/firebase-app-hosting-basics"
+      }
+    },
+    {
+      "name": "firebase-auth-basics",
+      "description": "Guide for setting up and using Firebase Authentication. Use this skill when the user's app requires user sign-in, user management, or secure data access using auth rules.",
+      "phase": "stack",
+      "technology": "firebase",
+      "dependencies": [],
+      "origin": {
+        "kind": "third_party",
+        "remote": "https://github.com/firebase/agent-skills.git",
+        "pin": "6bacac67107360520b53232f54c1cd44e373a813",
+        "dest": ".cursor/skills/stack/firebase/firebase-auth-basics",
+        "remotePath": "skills/firebase-auth-basics"
+      }
+    },
+    {
+      "name": "firebase-basics",
+      "description": "Provides foundational Firebase CLI setup, CLI installation, version checks (`firebase-tools@latest --version`), CLI login (including --no-localhost), project creation, project selection (`firebase use`), and app config file downloads (`google-services.json`, `GoogleService-Info.plist`). Use ONLY for CLI login, project creation/switching, or downloading app config files. Don't use for Firebase Hosting deploy, Firestore, Auth, App Hosting, Data Connect, Crashlytics, or Remote Config.",
+      "phase": "stack",
+      "technology": "firebase",
+      "dependencies": [],
+      "origin": {
+        "kind": "third_party",
+        "remote": "https://github.com/firebase/agent-skills.git",
+        "pin": "6bacac67107360520b53232f54c1cd44e373a813",
+        "dest": ".cursor/skills/stack/firebase/firebase-basics",
+        "remotePath": "skills/firebase-basics"
+      }
+    },
+    {
+      "name": "firebase-crashlytics",
+      "description": "Comprehensive guide for Firebase Crashlytics, including provisioning and SDK usage. Use this skill when the user needs help setting up Crashlytics, adding crash reporting, or using the Crashlytics SDK in their application.",
+      "phase": "stack",
+      "technology": "firebase",
+      "dependencies": [],
+      "origin": {
+        "kind": "third_party",
+        "remote": "https://github.com/firebase/agent-skills.git",
+        "pin": "6bacac67107360520b53232f54c1cd44e373a813",
+        "dest": ".cursor/skills/stack/firebase/firebase-crashlytics",
+        "remotePath": "skills/firebase-crashlytics"
+      }
+    },
+    {
+      "name": "firebase-data-connect",
+      "description": "Builds and deploys Firebase SQL Connect (aka Firebase Data Connect) backends with PostgreSQL securely. Use when designing schemas with tables and relations, writing authorized queries and mutations, configuring real-time data updates, or generating type-safe SDKs. Use when you need a relational database with Firebase, or when the user mentions SQL Connect or Data Connect.",
+      "phase": "stack",
+      "technology": "firebase",
+      "dependencies": [],
+      "origin": {
+        "kind": "third_party",
+        "remote": "https://github.com/firebase/agent-skills.git",
+        "pin": "6bacac67107360520b53232f54c1cd44e373a813",
+        "dest": ".cursor/skills/stack/firebase/firebase-data-connect-basics",
+        "remotePath": "skills/firebase-data-connect-basics"
+      }
+    },
+    {
+      "name": "firebase-firestore",
+      "description": "Sets up, manages, queries, and configures Cloud Firestore databases (Standard/Enterprise edition), including data modeling, security rules, indexes, and SDK integrations (Web, Admin, Python, iOS, Android, Flutter). Use when adding or migrating app databases, creating/listing Firestore databases, defining data models/indexes, writing SDK queries, or integrating Firestore SDKs. For authoring or modifying Firestore Security Rules (firestore.rules), delegate to the firestore-rules-author subagent if subagent delegation is available, or use firestore-rules-creation otherwise. Don't use for Data Connect, BigQuery, or standalone Hosting, Auth, Storage/GCS, Crashlytics, or Functions tasks.",
+      "phase": "stack",
+      "technology": "firebase",
+      "dependencies": [],
+      "origin": {
+        "kind": "third_party",
+        "remote": "https://github.com/firebase/agent-skills.git",
+        "pin": "6bacac67107360520b53232f54c1cd44e373a813",
+        "dest": ".cursor/skills/stack/firebase/firebase-firestore",
+        "remotePath": "skills/firebase-firestore"
+      }
+    },
+    {
+      "name": "firebase-hosting-basics",
+      "description": "Deploys and configures classic Firebase Hosting for static websites, single-page apps (SPAs), and microservices. Use when deploying static sites/SPAs, setting up custom domains, configuring firebase.json hosting settings (redirects, rewrites, headers, multi-site), or managing preview channels. Don't use for Firebase App Hosting (Next.js/SSR), Auth, Firestore queries/rules, Data Connect, or Crashlytics.",
+      "phase": "stack",
+      "technology": "firebase",
+      "dependencies": [],
+      "origin": {
+        "kind": "third_party",
+        "remote": "https://github.com/firebase/agent-skills.git",
+        "pin": "6bacac67107360520b53232f54c1cd44e373a813",
+        "dest": ".cursor/skills/stack/firebase/firebase-hosting-basics",
+        "remotePath": "skills/firebase-hosting-basics"
+      }
+    },
+    {
+      "name": "firebase-remote-config-basics",
+      "description": "Manages Firebase Remote Config templates, feature flags, loading strategies, and SDKs (Android, iOS). Use when downloading/deploying remoteconfig JSON templates, managing version history/feature flags, setting in-app defaults, fetchAndActivate(), real-time listeners, or SDK setup. Don't use for Firebase Hosting, Auth, Firestore, Data Connect, Crashlytics, or App Hosting.",
+      "phase": "stack",
+      "technology": "firebase",
+      "dependencies": [],
+      "origin": {
+        "kind": "third_party",
+        "remote": "https://github.com/firebase/agent-skills.git",
+        "pin": "6bacac67107360520b53232f54c1cd44e373a813",
+        "dest": ".cursor/skills/stack/firebase/firebase-remote-config-basics",
+        "remotePath": "skills/firebase-remote-config-basics"
+      }
+    },
+    {
+      "name": "firebase-security-rules-auditor",
+      "description": "Audits Firebase (Firestore, Cloud Storage) security rules for vulnerabilities, privilege escalation, role bypasses, create vs update inconsistencies, resource exhaustion, type safety, size limits, and hasOnly ownership checks. Use when auditing/reviewing rules, running red-team rule assessments, or scoring against auditor checklists. Don't use for Firebase CLI (login, deploy), Auth, Crashlytics, Remote Config, or database queries.",
+      "phase": "stack",
+      "technology": "firebase",
+      "dependencies": [],
+      "origin": {
+        "kind": "third_party",
+        "remote": "https://github.com/firebase/agent-skills.git",
+        "pin": "6bacac67107360520b53232f54c1cd44e373a813",
+        "dest": ".cursor/skills/stack/firebase/firebase-security-rules-auditor",
+        "remotePath": "skills/firebase-security-rules-auditor"
+      }
+    },
+    {
+      "name": "firebase-ssr",
+      "description": "Guides using the Firebase JS SDK in Server-Side Rendering (SSR) environments with per-request isolation, server-to-client serialization, and client state resumption. Use when building SSR routes, loaders, actions, or server components in Next.js, Remix, Angular SSR, Nuxt, SvelteKit, or other JS server frameworks using initializeServerApp, authIdToken, appCheckToken, onSnapshotResume, or Firebase SQL Connect (aka Firebase Data Connect) subscribe. Don't use for deploying SSR apps, configuring apphosting.yaml, or managing secrets and rollouts (use firebase-app-hosting-basics), privileged backend tasks using firebase-admin, or standalone Analytics and Crashlytics setup.",
+      "phase": "stack",
+      "technology": "firebase",
+      "dependencies": [],
+      "origin": {
+        "kind": "third_party",
+        "remote": "https://github.com/firebase/agent-skills.git",
+        "pin": "6bacac67107360520b53232f54c1cd44e373a813",
+        "dest": ".cursor/skills/stack/firebase/firebase-ssr",
+        "remotePath": "skills/firebase-ssr"
+      }
+    },
+    {
+      "name": "firestore-rules-creation",
+      "description": "Designs, authors, refactors, and hardens production-grade Cloud Firestore Security Rules (firestore.rules). IMPORTANT: If subagent delegation AND the firestore-rules-author subagent are available in your environment, delegate authoring firestore.rules to the firestore-rules-author subagent. If subagent delegation is unavailable (e.g. not enabled in the IDE), firestore-rules-author is not installed, or you are running inside firestore-rules-author, follow this skill directly.",
+      "phase": "stack",
+      "technology": "firebase",
+      "dependencies": [],
+      "origin": {
+        "kind": "third_party",
+        "remote": "https://github.com/firebase/agent-skills.git",
+        "pin": "6bacac67107360520b53232f54c1cd44e373a813",
+        "dest": ".cursor/skills/stack/firebase/firestore-rules-creation",
+        "remotePath": "skills/firestore-rules-creation"
+      }
+    },
+    {
+      "name": "xcode-project-setup",
+      "description": "Safely modifies Xcode projects (.pbxproj) to add Swift Packages and link files. Use this skill whenever an iOS project needs dependencies installed (e.g. Firebase, Alamofire).",
+      "phase": "stack",
+      "technology": "firebase",
+      "dependencies": [],
+      "origin": {
+        "kind": "third_party",
+        "remote": "https://github.com/firebase/agent-skills.git",
+        "pin": "6bacac67107360520b53232f54c1cd44e373a813",
+        "dest": ".cursor/skills/stack/firebase/xcode-project-setup",
+        "remotePath": "skills/xcode-project-setup"
+      }
+    },
+    {
+      "name": "mongodb",
+      "description": "Front door for MongoDB and MongoDB Atlas. Use it before answering which database, MongoDB deployment, Atlas tier, or database hosting to use, even for advice-only questions. MongoDB updates frequently, so check this skill first. Also use it before setting up, provisioning, or connecting to MongoDB or Atlas, or creating a throwaway or prototype database. Also use when the user mentions \"MongoDB\", \"Atlas\", \"MongoDB quickstart\", \"document database\", \"NoSQL\", \"BSON\", \"Mongoose\", \"PyMongo\", \"RAG\", \"Vector Search\", \"aggregation pipeline\", \"change streams\", or \"backend\", and for general MongoDB development questions (CRUD, transactions, drivers and ODMs, server versions) from current docs. If a more specific MongoDB skill is installed and matches the task (schema design, query writing or optimization, search and vector search, stream processing, connection tuning, MCP server setup, queryable encryption sizing), load that instead; if it isn't installed, use this skill, which routes to it.",
+      "phase": "stack",
+      "technology": "mongodb",
+      "dependencies": [],
+      "origin": {
+        "kind": "third_party",
+        "remote": "https://github.com/mongodb/agent-skills.git",
+        "pin": "8ac2ad547e92e29c2c4e4ceb692088a214e14967",
+        "dest": ".cursor/skills/stack/mongodb/mongodb",
+        "remotePath": "skills/mongodb"
+      }
+    },
+    {
+      "name": "mongodb-atlas-stream-processing",
+      "description": "Manages MongoDB Atlas Stream Processing (ASP) workflows. Handles workspace provisioning, data source/sink connections, processor lifecycle operations, debugging diagnostics, and tier sizing. Supports Kafka, Atlas clusters, S3, Apache Iceberg (with Unity and Horizon catalogs), HTTPS, and Lambda integrations for streaming data workloads and event processing. NOT for general MongoDB queries or Atlas cluster management. Requires MongoDB MCP Server with Atlas API credentials.",
+      "phase": "stack",
+      "technology": "mongodb",
+      "dependencies": [],
+      "origin": {
+        "kind": "third_party",
+        "remote": "https://github.com/mongodb/agent-skills.git",
+        "pin": "8ac2ad547e92e29c2c4e4ceb692088a214e14967",
+        "dest": ".cursor/skills/stack/mongodb/mongodb-atlas-stream-processing",
+        "remotePath": "skills/mongodb-atlas-stream-processing"
+      }
+    },
+    {
+      "name": "mongodb-connection",
+      "description": "Optimize MongoDB client connection configuration (pools, timeouts, patterns) for any supported driver language. Use this skill when working/updating/reviewing on functions that instantiate or configure a MongoDB client (eg, when calling `connect()`), configuring connection pools, troubleshooting connection errors (ECONNREFUSED, timeouts, pool exhaustion), optimizing performance issues related to connections. This includes scenarios like building serverless functions with MongoDB, creating API endpoints that use MongoDB, optimizing high-traffic MongoDB applications, creating long-running tasks and concurrency, or debugging connection-related failures.",
+      "phase": "stack",
+      "technology": "mongodb",
+      "dependencies": [],
+      "origin": {
+        "kind": "third_party",
+        "remote": "https://github.com/mongodb/agent-skills.git",
+        "pin": "8ac2ad547e92e29c2c4e4ceb692088a214e14967",
+        "dest": ".cursor/skills/stack/mongodb/mongodb-connection",
+        "remotePath": "skills/mongodb-connection"
+      }
+    },
+    {
+      "name": "mongodb-mcp-setup",
+      "description": "Guide users through installing and configuring the MongoDB MCP server. Use this skill when a user wants to connect their agent to MongoDB/Atlas through MCP, when the MongoDB MCP server is installed but its environment variables aren't configured, or when they don't have the server or credentials set up yet.",
+      "phase": "stack",
+      "technology": "mongodb",
+      "dependencies": [],
+      "origin": {
+        "kind": "third_party",
+        "remote": "https://github.com/mongodb/agent-skills.git",
+        "pin": "8ac2ad547e92e29c2c4e4ceb692088a214e14967",
+        "dest": ".cursor/skills/stack/mongodb/mongodb-mcp-setup",
+        "remotePath": "skills/mongodb-mcp-setup"
+      }
+    },
+    {
+      "name": "mongodb-natural-language-querying",
+      "description": "Generate read-only MongoDB queries (find) or aggregation pipelines using natural language, with collection schema context and sample documents. Use this skill whenever the user asks to write, create, or generate MongoDB queries, wants to filter/query/aggregate data in MongoDB, asks \"how do I query...\", needs help with query syntax, or discusses finding/filtering/grouping MongoDB documents. Also use for translating SQL-like requests to MongoDB syntax. Does NOT handle Atlas Search ($search operator), vector/semantic search ($vectorSearch operator), fuzzy matching, autocomplete indexes, or relevance scoring - use search-and-ai for those. Does NOT analyze or optimize existing queries - use mongodb-query-optimizer for that. Does NOT handle aggregation pipelines that involve write operations. Requires MongoDB MCP server.",
+      "phase": "stack",
+      "technology": "mongodb",
+      "dependencies": [],
+      "origin": {
+        "kind": "third_party",
+        "remote": "https://github.com/mongodb/agent-skills.git",
+        "pin": "8ac2ad547e92e29c2c4e4ceb692088a214e14967",
+        "dest": ".cursor/skills/stack/mongodb/mongodb-natural-language-querying",
+        "remotePath": "skills/mongodb-natural-language-querying"
+      }
+    },
+    {
+      "name": "mongodb-qe-size-estimation",
+      "description": "Estimates the storage and memory impact of encrypting fields in collections with Queryable Encryption (QE) enabled. Do NOT use for collections that use Client-Side Field Level Encryption (CSFLE) instead of QE.",
+      "phase": "stack",
+      "technology": "mongodb",
+      "dependencies": [],
+      "origin": {
+        "kind": "third_party",
+        "remote": "https://github.com/mongodb/agent-skills.git",
+        "pin": "8ac2ad547e92e29c2c4e4ceb692088a214e14967",
+        "dest": ".cursor/skills/stack/mongodb/mongodb-qe-size-estimation",
+        "remotePath": "skills/mongodb-qe-size-estimation"
+      }
+    },
+    {
+      "name": "mongodb-query-optimizer",
+      "description": "Help with MongoDB query optimization and indexing. Use only when the user asks for optimization or performance: \"How do I optimize this query?\", \"How do I index this?\", \"Why is this query slow?\", \"Can you fix my slow queries?\", \"What are the slow queries on my cluster?\", etc. Do not invoke for general MongoDB query writing unless user asks for performance or index help. Prefer indexing as optimization strategy. Use MongoDB MCP when available.",
+      "phase": "stack",
+      "technology": "mongodb",
+      "dependencies": [],
+      "origin": {
+        "kind": "third_party",
+        "remote": "https://github.com/mongodb/agent-skills.git",
+        "pin": "8ac2ad547e92e29c2c4e4ceb692088a214e14967",
+        "dest": ".cursor/skills/stack/mongodb/mongodb-query-optimizer",
+        "remotePath": "skills/mongodb-query-optimizer"
+      }
+    },
+    {
+      "name": "mongodb-schema-design",
+      "description": "MongoDB schema design patterns and anti-patterns. Use when designing data models, reviewing schemas, migrating from SQL, or troubleshooting performance issues caused by schema problems. Triggers on \"design schema\", \"embed vs reference\", \"MongoDB data model\", \"schema review\", \"unbounded arrays\", \"one-to-many\", \"tree structure\", \"16MB limit\", \"schema validation\", \"JSON Schema\", \"time series\", \"schema migration\", \"polymorphic\", \"TTL\", \"data lifecycle\", \"archive\", \"index explosion\", \"unnecessary indexes\", \"approximation pattern\", \"document versioning\".",
+      "phase": "stack",
+      "technology": "mongodb",
+      "dependencies": [],
+      "origin": {
+        "kind": "third_party",
+        "remote": "https://github.com/mongodb/agent-skills.git",
+        "pin": "8ac2ad547e92e29c2c4e4ceb692088a214e14967",
+        "dest": ".cursor/skills/stack/mongodb/mongodb-schema-design",
+        "remotePath": "skills/mongodb-schema-design"
+      }
+    },
+    {
+      "name": "mongodb-search-and-ai",
+      "description": "Covers everything about search in MongoDB: Atlas Search (full-text), Vector Search (semantic), and Hybrid Search. Use this skill for ANY question about MongoDB search, including open-ended and explanatory ones asked before the user has any data or use case — 'how does search work in MongoDB?', 'I'm new to MongoDB search, where do I start?', 'what's the difference between Atlas Search and Vector Search?', 'which search type should I use?', 'what is vector search?', 'how does automated embedding work?', 'can you explain hybrid search?'. Do not answer these from general knowledge; use this skill. Also use to build search features: full-text queries, autocomplete, fuzzy matching, faceted search, semantic similarity, embeddings, RAG, text containment or substring matching ('contains', 'includes'), case-insensitive or multi-field text search, and filtering across many fields. Provides workflows for choosing a search type, creating indexes, writing queries, and optimizing performance via the MongoDB MCP server.",
+      "phase": "stack",
+      "technology": "mongodb",
+      "dependencies": [],
+      "origin": {
+        "kind": "third_party",
+        "remote": "https://github.com/mongodb/agent-skills.git",
+        "pin": "8ac2ad547e92e29c2c4e4ceb692088a214e14967",
+        "dest": ".cursor/skills/stack/mongodb/mongodb-search-and-ai",
+        "remotePath": "skills/mongodb-search-and-ai"
+      }
+    },
+    {
+      "name": "next-bundle-optimizer",
+      "description": "Audit and reduce Next.js browser initial-load work. Use for slow route startup, oversized client bundles, duplicate browser dependencies, or features that can wait for interaction.",
+      "phase": "stack",
+      "technology": "next",
+      "dependencies": [],
+      "origin": {
+        "kind": "third_party",
+        "remote": "https://github.com/vercel/next.js.git",
+        "pin": "b1679ee0ad739f501a3624fdbfa9fe0a5a7c7b9d",
+        "dest": ".cursor/skills/stack/next/next-bundle-optimizer",
+        "remotePath": "skills/next-bundle-optimizer"
+      }
+    },
+    {
+      "name": "next-cache-components-adoption",
+      "description": "Turn on Cache Components in a Next.js app and resolve the blocking routes it surfaces. Use when the user wants to enable, adopt, or migrate to Cache Components, flip the `cacheComponents` flag, work through a flood of blocking-prerender / instant validation errors, run the `cache-components-instant-false` codemod, or decide between opting routes out with `export const instant = false` and fixing them in place.",
+      "phase": "stack",
+      "technology": "next",
+      "dependencies": [],
+      "origin": {
+        "kind": "third_party",
+        "remote": "https://github.com/vercel/next.js.git",
+        "pin": "b1679ee0ad739f501a3624fdbfa9fe0a5a7c7b9d",
+        "dest": ".cursor/skills/stack/next/next-cache-components-adoption",
+        "remotePath": "skills/next-cache-components-adoption"
+      }
+    },
+    {
+      "name": "next-cache-components-optimizer",
+      "description": "Optimize the meaningful UI available immediately from a Next.js route on an initial load (hard navigation) or named client-side navigation (soft navigation). Encode the goal as a failing @next/playwright instant() e2e and work it to green, one verified route and entry point at a time; the shipped test then guards against regression. Use when asked to grow a static shell, fix a slow first paint or non-instant navigation, diagnose which Suspense boundary blocks useful UI, or add instant() regression coverage. Requires Next.js 16.3+ with Cache Components already adopted.",
+      "phase": "stack",
+      "technology": "next",
+      "dependencies": [],
+      "origin": {
+        "kind": "third_party",
+        "remote": "https://github.com/vercel/next.js.git",
+        "pin": "b1679ee0ad739f501a3624fdbfa9fe0a5a7c7b9d",
+        "dest": ".cursor/skills/stack/next/next-cache-components-optimizer",
+        "remotePath": "skills/next-cache-components-optimizer"
+      }
+    },
+    {
+      "name": "next-dev-loop",
+      "description": "Verify Next.js runtime behavior after editing app code. Use this skill to confirm a change actually works in a running app — not just that it compiles or type-checks. Combines /_next/mcp (Next.js's view) with agent-browser (the browser's view). Requires a running `next dev`.",
+      "phase": "stack",
+      "technology": "next",
+      "dependencies": [],
+      "origin": {
+        "kind": "third_party",
+        "remote": "https://github.com/vercel/next.js.git",
+        "pin": "b1679ee0ad739f501a3624fdbfa9fe0a5a7c7b9d",
+        "dest": ".cursor/skills/stack/next/next-dev-loop",
+        "remotePath": "skills/next-dev-loop"
+      }
+    },
+    {
+      "name": "next-partial-prefetching-adoption",
+      "description": "Turn on Partial Prefetching in a Next.js app and work through the insights it surfaces. Use when the user wants to enable or adopt Partial Prefetching, flip the `partialPrefetching` flag, opt routes in with `export const prefetch = 'partial'`, audit `Link prefetch={true}` behavior, preserve existing prefetched UI with `instant()` tests, or resolve the instant-link-prefetch-partial and instant-shell-url-data insights.",
+      "phase": "stack",
+      "technology": "next",
+      "dependencies": [],
+      "origin": {
+        "kind": "third_party",
+        "remote": "https://github.com/vercel/next.js.git",
+        "pin": "b1679ee0ad739f501a3624fdbfa9fe0a5a7c7b9d",
+        "dest": ".cursor/skills/stack/next/next-partial-prefetching-adoption",
+        "remotePath": "skills/next-partial-prefetching-adoption"
+      }
+    },
+    {
+      "name": "next-partial-prefetching-optimizer",
+      "description": "Optimize what selected Next.js client navigations include before the click under Partial Prefetching. Use after Cache Components and Partial Prefetching are adopted when the user wants selected URL-specific UI to be instant, wants reusable content to wait for navigation, or needs to choose between default, viewport, and intent prefetching. Requires Next.js 16.3+.",
+      "phase": "stack",
+      "technology": "next",
+      "dependencies": [],
+      "origin": {
+        "kind": "third_party",
+        "remote": "https://github.com/vercel/next.js.git",
+        "pin": "b1679ee0ad739f501a3624fdbfa9fe0a5a7c7b9d",
+        "dest": ".cursor/skills/stack/next/next-partial-prefetching-optimizer",
+        "remotePath": "skills/next-partial-prefetching-optimizer"
+      }
+    },
+    {
+      "name": "next-performance",
+      "description": "Slow Next.js app: load as the first step, before measuring anything yourself. Use when a route or request is slow or intermittent (including monorepo apps the user names without saying Next.js), browser startup or navigation is slow, client JavaScript is heavy, or the slow side is unknown.",
+      "phase": "stack",
+      "technology": "next",
+      "dependencies": [],
+      "origin": {
+        "kind": "third_party",
+        "remote": "https://github.com/vercel/next.js.git",
+        "pin": "b1679ee0ad739f501a3624fdbfa9fe0a5a7c7b9d",
+        "dest": ".cursor/skills/stack/next/next-performance",
+        "remotePath": "skills/next-performance"
+      }
+    },
+    {
+      "name": "composition-patterns",
+      "description": "",
+      "phase": "stack",
+      "technology": "react",
+      "dependencies": [],
+      "origin": {
+        "kind": "inspired_by",
+        "path": "stack/react/composition-patterns"
+      }
+    },
+    {
+      "name": "react-best-practices",
+      "description": "React and Next.js performance optimization guidelines from Vercel Engineering. This skill should be used when writing, reviewing, or refactoring React/Next.js code to ensure optimal performance patterns. Triggers on tasks involving React components, Next.js pages, data fetching, bundle optimization, or performance improvements.",
+      "phase": "stack",
+      "technology": "react",
+      "dependencies": [],
+      "origin": {
+        "kind": "inspired_by",
+        "path": "stack/react/react-best-practices"
+      }
+    },
+    {
+      "name": "react-conventions",
+      "description": "Convenciones y buenas practicas para React",
+      "phase": "stack",
+      "technology": "react",
+      "dependencies": [],
+      "origin": {
+        "kind": "own",
+        "path": "stack/react/react-conventions"
+      }
+    },
+    {
+      "name": "react-native-skills",
+      "description": "",
+      "phase": "stack",
+      "technology": "react",
+      "dependencies": [],
+      "origin": {
+        "kind": "inspired_by",
+        "path": "stack/react/react-native-skills"
+      }
+    },
+    {
+      "name": "react-view-transitions",
+      "description": "Guide for implementing smooth, native-feeling animations using React's View Transition API (`<ViewTransition>` component, `addTransitionType`, and CSS view transition pseudo-elements). Use this skill whenever the user wants to add page transitions, animate route changes, create shared element animations, animate enter/exit of components, animate list reorder, implement directional (forward/back) navigation animations, or integrate view transitions in Next.js. Also use when the user mentions view transitions, `startViewTransition`, `ViewTransition`, transition types, or asks about animating between UI states in React without third-party animation libraries.",
+      "phase": "stack",
+      "technology": "react",
+      "dependencies": [],
+      "origin": {
+        "kind": "inspired_by",
+        "path": "stack/react/react-view-transitions"
+      }
+    },
+    {
+      "name": "tailwind-design-system",
+      "description": "Build scalable design systems with Tailwind CSS v4, design tokens, component libraries, and responsive patterns. Use when creating component libraries, implementing design systems, or standardizing UI patterns.",
+      "phase": "stack",
+      "technology": "tailwind",
+      "dependencies": [],
+      "origin": {
+        "kind": "third_party",
+        "remote": "https://github.com/wshobson/agents.git",
+        "pin": "ec7a90c03fcb6a453bf79e14de611b23d04c1c53",
+        "dest": ".cursor/skills/stack/tailwind/tailwind-design-system",
+        "remotePath": "plugins/frontend-mobile-development/skills/tailwind-design-system"
+      }
+    },
+    {
+      "name": "typescript-conventions",
+      "description": "Convenciones de código y documentación de TypeScript",
+      "phase": "stack",
+      "technology": "typescript",
+      "dependencies": [],
+      "origin": {
+        "kind": "inspired_by",
+        "path": "stack/typescript/typescript-conventions"
+      }
+    },
+    {
+      "name": "deploy-to-vercel",
+      "description": "Deploy applications and websites to Vercel. Use when the user requests deployment actions like \"deploy my app\", \"deploy and give me the link\", \"push this live\", or \"create a preview deployment\".",
+      "phase": "stack",
+      "technology": "vercel",
+      "dependencies": [],
+      "origin": {
+        "kind": "third_party",
+        "remote": "https://github.com/vercel-labs/agent-skills.git",
+        "pin": "18e8440f8e9eebe072fe1617bf19af957e942a97",
+        "dest": ".cursor/skills/stack/vercel/deploy-to-vercel",
+        "remotePath": "skills/deploy-to-vercel"
+      }
+    },
+    {
+      "name": "vercel-cli-with-tokens",
+      "description": "Deploy and manage projects on Vercel using token-based authentication. Use when working with Vercel CLI using access tokens rather than interactive login — e.g. \"deploy to vercel\", \"set up vercel\", \"add environment variables to vercel\".",
+      "phase": "stack",
+      "technology": "vercel",
+      "dependencies": [],
+      "origin": {
+        "kind": "third_party",
+        "remote": "https://github.com/vercel-labs/agent-skills.git",
+        "pin": "18e8440f8e9eebe072fe1617bf19af957e942a97",
+        "dest": ".cursor/skills/stack/vercel/vercel-cli-with-tokens",
+        "remotePath": "skills/vercel-cli-with-tokens"
+      }
+    },
+    {
+      "name": "vercel-optimize",
+      "description": "Use for Vercel cost and performance optimization on deployed projects, especially Next.js, SvelteKit, Nuxt, and limited Astro apps. Collect Vercel metrics, usage, project config, and code scan results first; investigate only metric-backed candidates; produce ranked recommendations grounded in verified files and version-aware Vercel/framework docs. Trigger for Vercel bill reduction, slow or expensive routes, caching opportunities, Function Invocations, Build Minutes, Fast Data Transfer, Core Web Vitals, Bot Management, Fluid compute, or cost breakdown requests.",
+      "phase": "stack",
+      "technology": "vercel",
+      "dependencies": [],
+      "origin": {
+        "kind": "third_party",
+        "remote": "https://github.com/vercel-labs/agent-skills.git",
+        "pin": "18e8440f8e9eebe072fe1617bf19af957e942a97",
+        "dest": ".cursor/skills/stack/vercel/vercel-optimize",
+        "remotePath": "skills/vercel-optimize"
+      }
+    },
+    {
+      "name": "grill-me",
+      "description": "Grill the user relentlessly about a plan, decision, or idea. Use when the user wants to stress-test their thinking, or uses any 'grill' trigger phrases.",
+      "phase": "tools",
+      "technology": null,
+      "dependencies": [],
+      "origin": {
+        "kind": "own",
+        "path": "tools/grill-me"
+      }
+    },
+    {
+      "name": "technical-web-research",
+      "description": "Verify library APIs, unfamiliar errors, breaking changes, or technical options against project versions. Use when external technical facts may be outdated or need exact confirmation.",
+      "phase": "tools",
+      "technology": null,
+      "dependencies": [],
+      "origin": {
+        "kind": "own",
+        "path": "tools/technical-web-research"
+      }
+    },
+    {
+      "name": "wait-what",
+      "description": "\"Stop. That last message did not land: re-pitch it.\"",
+      "phase": "tools",
+      "technology": null,
+      "dependencies": [
+        "knowledge-store"
+      ],
+      "origin": {
+        "kind": "inspired_by",
+        "path": "tools/wait-what"
+      }
+    },
+    {
+      "name": "write-for-agents",
+      "description": "Writing documents for agents. Use when creating any text that would be read by AI agents.",
+      "phase": "tools",
+      "technology": null,
+      "dependencies": [],
+      "origin": {
+        "kind": "own",
+        "path": "tools/write-for-agents"
+      }
+    },
+    {
+      "name": "write-for-devs",
+      "description": "\"Write brief, pragmatic prose for developers: concepts and tradeoffs, not code tours. Use when summarizing research, explaining a design, or drafting notes a senior engineer will read.\"",
+      "phase": "tools",
+      "technology": null,
+      "dependencies": [],
+      "origin": {
+        "kind": "own",
+        "path": "tools/write-for-devs"
+      }
+    },
+    {
+      "name": "write-for-humans",
+      "description": "Rewrite or draft prose so it reads human, not like a chatbot. Use when humanizing, editing, or writing human-facing text in Spanish or English.",
+      "phase": "tools",
+      "technology": null,
+      "dependencies": [],
+      "origin": {
+        "kind": "inspired_by",
+        "path": "tools/write-for-humans"
+      }
+    },
+    {
+      "name": "audit-accessibility",
+      "description": "Audit a whole project or named views for WCAG 2.1 AA against accessibility-guidelines. Use when asked to review accessibility of a site, pages, screens, routes, or UI components.",
+      "phase": "validation",
+      "technology": null,
+      "dependencies": [
+        "accessibility-guidelines",
+        "context-store"
+      ],
+      "origin": {
+        "kind": "own",
+        "path": "validation/audit-accessibility"
+      }
+    },
+    {
+      "name": "audit-testing",
+      "description": "Audit existing or newly written tests for fragility, anti-patterns, and missing seam coverage against testing-best-practices.",
+      "phase": "validation",
+      "technology": null,
+      "dependencies": [
+        "testing-best-practices",
+        "context-store",
+        "specs-store",
+        "knowledge-store"
+      ],
+      "origin": {
+        "kind": "own",
+        "path": "validation/audit-testing"
+      }
+    },
+    {
+      "name": "validate-code-quality",
+      "description": "Discover and run the project's lint, format, test, typecheck, and related quality scripts, then summarize their findings. Use when asked to validate code quality, run project checks, or verify lint, format, tests, or types.",
+      "phase": "validation",
+      "technology": null,
+      "dependencies": [
+        "context-store"
+      ],
+      "origin": {
+        "kind": "own",
+        "path": "validation/validate-code-quality"
+      }
+    }
+  ]
+}

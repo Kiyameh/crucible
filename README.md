@@ -2,9 +2,16 @@
 
 Crucible es el arnés de agente. Incluye rules, skills y la estructura de `docs/` que un proyecto necesita para trabajar con contexto estable.
 
-El remoto canónico es [github.com/Kiyameh/crucible](https://github.com/Kiyameh/crucible). El paquete es privado: el CLI no se publica en npm.
+El remoto canónico es [github.com/Kiyameh/crucible](https://github.com/Kiyameh/crucible). Los paquetes son privados: ni el CLI ni el dashboard se publican en npm.
 
-## Instalar en otro proyecto
+Hay dos productos, con comandos distintos:
+
+- `cli/` instala el arnés en un proyecto.
+- `app/` instala el dashboard en ese mismo proyecto, si lo quieres. El CLI no lo pregunta y `crucible-lock.json` no lleva campo de dashboard.
+
+Los briefs de conceptualize del dashboard están en `docs/conceptualize/dashboard/`. Las specs, en `docs/specs/`.
+
+## Instalar el arnés en otro proyecto
 
 Desde la raíz del proyecto destino, con Node 20+ y git:
 
@@ -64,3 +71,31 @@ python3 .cursor/skills/config/validate-harness/scripts/validate_harness.py --tar
 ```
 
 El script cubre el formato. La revisión de dependencias reales la hace el agente al seguir `/validate-harness`.
+
+## Instalar el dashboard
+
+Hace falta el arnés ya instalado. El dashboard se copia a `.crucible/dashboard/`. No escribe nada en el lockfile.
+
+En un checkout local, genera el catálogo y compila una vez:
+
+```bash
+cd app
+npm install
+```
+
+Luego, en un proyecto que ya tenga arnés:
+
+```bash
+node /ruta/a/crucible/app/dist/cli.js --target .
+node .crucible/dashboard/cli.js serve --target .
+```
+
+Abre `http://127.0.0.1:3847`. El mapa muestra las skills del lockfile. Clic o Enter abre la ficha. Escape la cierra.
+
+Cuando este código esté en el remoto, el instalador será:
+
+```bash
+npx --yes github:Kiyameh/crucible#path:app
+```
+
+Sin `crucible-lock.json`, install y serve salen con error.
