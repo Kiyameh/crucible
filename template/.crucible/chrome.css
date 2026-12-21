@@ -1,9 +1,98 @@
+:root {
+  --color-rating: #fc0867;
+  --color-rating-container: #ffe0eb;
+  --color-on-rating-container: #8b0438;
+  --color-primary: #fc0867;
+  --color-on-primary: #ffffff;
+  --color-primary-container: #c00652;
+  --color-on-primary-container: #ffd6e5;
+  --color-secondary: #ac3400;
+  --color-on-secondary: #ffffff;
+  --color-secondary-container: #fd6b36;
+  --color-on-secondary-container: #5d1900;
+  --color-tertiary: #7f4025;
+  --color-on-tertiary: #ffffff;
+  --color-tertiary-container: #9c573a;
+  --color-on-tertiary-container: #ffe5db;
+  --color-error: #ba1a1a;
+  --color-on-error: #ffffff;
+  --color-error-container: #ffdad6;
+  --color-on-error-container: #93000a;
+  --color-background: #fbf9f6;
+  --color-on-background: #1b1c1a;
+  --color-surface: #fbf9f6;
+  --color-surface-dim: #dbdad7;
+  --color-surface-bright: #fbf9f6;
+  --color-surface-container-lowest: #ffffff;
+  --color-surface-container-low: #f5f3f0;
+  --color-surface-container: #efeeeb;
+  --color-surface-container-high: #eae8e5;
+  --color-surface-container-highest: #e4e2df;
+  --color-on-surface: #1b1c1a;
+  --color-surface-variant: #e8dde1;
+  --color-on-surface-variant: #4a3e42;
+  --color-outline: #796e72;
+  --color-outline-variant: #c9bdc1;
+  --color-inverse-surface: #30312f;
+  --color-inverse-on-surface: #f2f0ed;
+  --color-inverse-primary: #ff8ab4;
+  --edge-depends: #ac3400;
+  --edge-used: #fc0867;
+  --edge-idle: #bdc9c6;
+}
+html.dark {
+  --color-primary: #ff8ab4;
+  --color-on-primary: #6b0030;
+  --color-primary-container: #c00652;
+  --color-on-primary-container: #ffd6e5;
+  --color-secondary: #ffb59d;
+  --color-on-secondary: #5d1800;
+  --color-secondary-container: #b43700;
+  --color-on-secondary-container: #ffd8cc;
+  --color-tertiary: #ffb598;
+  --color-on-tertiary: #552007;
+  --color-tertiary-container: #9c573a;
+  --color-on-tertiary-container: #ffe5db;
+  --color-error: #ffb4ab;
+  --color-on-error: #690005;
+  --color-error-container: #93000a;
+  --color-on-error-container: #ffdad6;
+  --color-background: #131412;
+  --color-on-background: #e4e2df;
+  --color-surface: #131412;
+  --color-surface-dim: #131412;
+  --color-surface-bright: #393938;
+  --color-surface-container-lowest: #0e0e0d;
+  --color-surface-container-low: #1b1c1a;
+  --color-surface-container: #1f201e;
+  --color-surface-container-high: #2a2a28;
+  --color-surface-container-highest: #343533;
+  --color-on-surface: #e4e2df;
+  --color-surface-variant: #4a3e42;
+  --color-on-surface-variant: #c9bdc1;
+  --color-outline: #93888b;
+  --color-outline-variant: #4a3e42;
+  --color-inverse-surface: #e4e2df;
+  --color-inverse-on-surface: #30312f;
+  --color-inverse-primary: #c00652;
+  --edge-depends: #ffb59d;
+  --edge-used: #ff8ab4;
+  --edge-idle: #4a3e42;
+}
 [hidden] { display: none !important; }
 .studio-icon {
   display: inline-block;
   width: 1em;
   height: 1em;
+  flex-shrink: 0;
   vertical-align: middle;
+  background-color: currentColor;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
 }
 .skill-card {
   transition: opacity 120ms ease-out, border-color 120ms ease-out, box-shadow 120ms ease-out;

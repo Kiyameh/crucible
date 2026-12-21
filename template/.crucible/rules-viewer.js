@@ -39,22 +39,22 @@ function selectedRule() {
 
 function invokeDotClass(item) {
   if (item.scope === "always") {
-    return "bg-light-primary";
+    return "bg-primary";
   }
   if (item.scope === "glob") {
-    return "bg-light-secondary";
+    return "bg-secondary";
   }
-  return "bg-light-outline";
+  return "bg-outline";
 }
 
 function invokeBadgeClass(item) {
   if (item.scope === "always") {
-    return "bg-light-surface-variant text-light-primary";
+    return "bg-surface-variant text-primary";
   }
   if (item.scope === "glob") {
-    return "bg-light-surface-container text-light-secondary";
+    return "bg-surface-container text-secondary";
   }
-  return "bg-light-surface-container text-light-on-surface-variant";
+  return "bg-surface-container text-on-surface-variant";
 }
 
 function setText(el, value) {
@@ -79,8 +79,8 @@ function renderSidebar() {
     btn.type = "button";
     btn.setAttribute("aria-pressed", isActive ? "true" : "false");
     btn.className = isActive
-      ? "w-full flex items-center justify-between px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-lowest border border-light-primary"
-      : "w-full flex items-center justify-between px-gutter-md py-gutter-xs rounded-full text-light-on-surface-variant hover:bg-light-surface-container";
+      ? "w-full flex items-center justify-between px-gutter-md py-gutter-xs rounded-full bg-surface-container-lowest border border-primary"
+      : "w-full flex items-center justify-between px-gutter-md py-gutter-xs rounded-full text-on-surface-variant hover:bg-surface-container";
     const left = document.createElement("span");
     left.className = "flex items-center gap-gutter-sm min-w-0";
     const dot = document.createElement("span");
@@ -90,7 +90,7 @@ function renderSidebar() {
     name.textContent = item.filename.replace(/\.mdc?$/, "");
     left.append(dot, name);
     const count = document.createElement("span");
-    count.className = "font-mono text-mono-sm text-light-on-surface-variant tabular-nums";
+    count.className = "font-mono text-mono-sm text-on-surface-variant tabular-nums";
     count.textContent = String(item.headings.length);
     btn.append(left, count);
     btn.addEventListener("click", () => {
@@ -108,9 +108,9 @@ function renderCards() {
     if (view.all.length > 0) {
       const empty = document.createElement("div");
       empty.className =
-        "rounded-md bg-light-surface-container-low border border-light-outline-variant p-gutter-xl text-center";
+        "rounded-md bg-surface-container-low border border-outline-variant p-gutter-xl text-center";
       const p = document.createElement("p");
-      p.className = "font-body text-body-md text-light-on-surface-variant";
+      p.className = "font-body text-body-md text-on-surface-variant";
       p.textContent = "No rule files match the current filters.";
       empty.append(p);
       rulesCardsContainer.append(empty);
@@ -123,8 +123,8 @@ function renderCards() {
     card.setAttribute("role", "button");
     card.tabIndex = 0;
     card.className = isSelected
-      ? "rule-card rounded-md bg-light-surface-container-lowest border-2 border-light-primary p-gutter-lg cursor-pointer flex flex-col gap-gutter-md"
-      : "rule-card rounded-md bg-light-surface-container-lowest border border-light-outline-variant hover:border-light-primary p-gutter-lg cursor-pointer flex flex-col gap-gutter-md";
+      ? "rule-card rounded-md bg-surface-container-lowest border-2 border-primary p-gutter-lg cursor-pointer flex flex-col gap-gutter-md"
+      : "rule-card rounded-md bg-surface-container-lowest border border-outline-variant hover:border-primary p-gutter-lg cursor-pointer flex flex-col gap-gutter-md";
 
     const header = document.createElement("div");
     header.className = "flex items-start justify-between gap-gutter-md";
@@ -142,12 +142,12 @@ function renderCards() {
     if (item.kind === "additional") {
       const kindChip = document.createElement("span");
       kindChip.className =
-        "px-gutter-sm py-0.5 rounded-full bg-light-surface-container text-light-on-surface-variant font-mono text-mono-sm";
+        "px-gutter-sm py-0.5 rounded-full bg-surface-container text-on-surface-variant font-mono text-mono-sm";
       kindChip.textContent = "additional";
       nameRow.append(kindChip);
     }
     const summary = document.createElement("p");
-    summary.className = "font-body text-body-sm text-light-on-surface-variant";
+    summary.className = "font-body text-body-sm text-on-surface-variant";
     summary.textContent = item.summary;
     titles.append(nameRow, summary);
     header.append(titles);
@@ -155,18 +155,18 @@ function renderCards() {
 
     const meta = document.createElement("div");
     meta.className =
-      "flex items-center justify-between gap-gutter-md px-gutter-md py-gutter-xs rounded-DEFAULT bg-light-surface-container-low";
+      "flex items-center justify-between gap-gutter-md px-gutter-md py-gutter-xs rounded-DEFAULT bg-surface-container-low";
     const globWrap = document.createElement("div");
     globWrap.className = "flex items-center gap-gutter-xs min-w-0";
     const globLabel = document.createElement("span");
-    globLabel.className = "font-label text-label-sm text-light-on-surface-variant shrink-0";
+    globLabel.className = "font-label text-label-sm text-on-surface-variant shrink-0";
     globLabel.textContent = "glob:";
     const globValue = document.createElement("span");
     globValue.className = "font-mono text-mono-sm truncate";
     globValue.textContent = item.glob;
     globWrap.append(globLabel, globValue);
     const sectionCount = document.createElement("span");
-    sectionCount.className = "font-mono text-mono-sm text-light-primary tabular-nums shrink-0";
+    sectionCount.className = "font-mono text-mono-sm text-primary tabular-nums shrink-0";
     sectionCount.textContent = `${item.headings.length} sections`;
     meta.append(globWrap, sectionCount);
     card.append(meta);
@@ -178,8 +178,8 @@ function renderCards() {
       pill.type = "button";
       const isSecActive = isSelected && activeSectionId === section.id;
       pill.className = isSecActive
-        ? "px-gutter-md py-gutter-xs rounded-full bg-light-primary text-light-on-primary font-label text-label-sm"
-        : "px-gutter-md py-gutter-xs rounded-full bg-light-surface-container text-light-on-surface font-label text-label-sm";
+        ? "px-gutter-md py-gutter-xs rounded-full bg-primary text-on-primary font-label text-label-sm"
+        : "px-gutter-md py-gutter-xs rounded-full bg-surface-container text-on-surface font-label text-label-sm";
       pill.textContent = section.title;
       pill.addEventListener("click", (event) => {
         event.stopPropagation();
@@ -229,8 +229,8 @@ function renderInspector() {
     btn.type = "button";
     const isSecActive = activeSectionId === section.id;
     btn.className = isSecActive
-      ? "px-gutter-sm py-0.5 rounded-full bg-light-primary text-light-on-primary font-label text-label-sm"
-      : "px-gutter-sm py-0.5 rounded-full bg-light-surface-container text-light-on-surface-variant font-label text-label-sm";
+      ? "px-gutter-sm py-0.5 rounded-full bg-primary text-on-primary font-label text-label-sm"
+      : "px-gutter-sm py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label text-label-sm";
     btn.textContent = section.title;
     btn.addEventListener("click", () => {
       activeSectionId = section.id;
@@ -246,8 +246,8 @@ function renderInspector() {
     const block = document.createElement("div");
     block.id = section.id;
     block.className = isHighlighted
-      ? "rounded-DEFAULT bg-light-surface-variant p-gutter-md flex flex-col gap-gutter-xs border border-light-primary"
-      : "rounded-DEFAULT bg-light-surface-container-low p-gutter-md flex flex-col gap-gutter-xs";
+      ? "rounded-DEFAULT bg-surface-variant p-gutter-md flex flex-col gap-gutter-xs border border-primary"
+      : "rounded-DEFAULT bg-surface-container-low p-gutter-md flex flex-col gap-gutter-xs";
     if (section.title) {
       const heading = document.createElement("h4");
       heading.className = "font-title text-title-sm";
@@ -255,7 +255,7 @@ function renderInspector() {
       block.append(heading);
     }
     const body = document.createElement("p");
-    body.className = "font-body text-body-sm text-light-on-surface-variant whitespace-pre-wrap";
+    body.className = "font-body text-body-sm text-on-surface-variant whitespace-pre-wrap";
     body.textContent = section.body;
     block.append(body);
     inspBody.append(block);
@@ -284,8 +284,8 @@ filterAutoBtn.addEventListener("click", () => {
   onlyAuto = !onlyAuto;
   filterAutoBtn.setAttribute("aria-pressed", onlyAuto ? "true" : "false");
   filterAutoBtn.className = onlyAuto
-    ? "inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-primary text-light-on-primary"
-    : "inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-lowest border border-light-outline-variant";
+    ? "inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-primary text-on-primary"
+    : "inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-surface-container-lowest border border-outline-variant";
   renderAll();
 });
 

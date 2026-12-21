@@ -195,8 +195,8 @@ async function loadFile(filePath) {
 
 function cardClass(isSelected) {
   return isSelected
-    ? "doc-item rounded-md bg-light-surface-container-lowest border-2 border-light-primary p-gutter-lg cursor-pointer flex flex-col gap-gutter-sm"
-    : "doc-item rounded-md bg-light-surface-container-lowest border border-light-outline-variant hover:border-light-primary p-gutter-lg cursor-pointer flex flex-col gap-gutter-sm";
+    ? "doc-item rounded-md bg-surface-container-lowest border-2 border-primary p-gutter-lg cursor-pointer flex flex-col gap-gutter-sm"
+    : "doc-item rounded-md bg-surface-container-lowest border border-outline-variant hover:border-primary p-gutter-lg cursor-pointer flex flex-col gap-gutter-sm";
 }
 
 function bindSelect(node, filePath) {
@@ -221,13 +221,13 @@ function metaRow(item) {
   if (item.status) {
     const status = document.createElement("span");
     status.className =
-      "px-gutter-sm py-0.5 rounded-full bg-light-surface-variant text-light-primary font-label text-label-sm";
+      "px-gutter-sm py-0.5 rounded-full bg-surface-variant text-primary font-label text-label-sm";
     status.textContent = item.status;
     row.append(status);
   }
   if (item.updated) {
     const updated = document.createElement("span");
-    updated.className = "font-mono text-mono-sm text-light-on-surface-variant";
+    updated.className = "font-mono text-mono-sm text-on-surface-variant";
     updated.textContent = item.updated;
     row.append(updated);
   }
@@ -242,8 +242,8 @@ function renderSidebar() {
     btn.type = "button";
     btn.setAttribute("aria-pressed", isActive ? "true" : "false");
     btn.className = isActive
-      ? "w-full flex items-center justify-between px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-lowest border border-light-primary"
-      : "w-full flex items-center justify-between px-gutter-md py-gutter-xs rounded-full text-light-on-surface-variant hover:bg-light-surface-container";
+      ? "w-full flex items-center justify-between px-gutter-md py-gutter-xs rounded-full bg-surface-container-lowest border border-primary"
+      : "w-full flex items-center justify-between px-gutter-md py-gutter-xs rounded-full text-on-surface-variant hover:bg-surface-container";
     const label = document.createElement("span");
     label.className = "font-label text-label-md";
     label.textContent = DIR_LABELS[item.id] ?? item.label;
@@ -273,7 +273,7 @@ function renderGlossary() {
   title.className = "font-headline text-headline-sm";
   title.textContent = "Glossary";
   const count = document.createElement("span");
-  count.className = "font-mono text-mono-sm text-light-on-surface-variant";
+  count.className = "font-mono text-mono-sm text-on-surface-variant";
   count.textContent = `${view.glossary.terms.length} terms`;
   heading.append(title, count);
   card.append(heading);
@@ -287,7 +287,7 @@ function renderGlossary() {
       name.className = "font-headline text-title-sm";
       name.textContent = term.term;
       const def = document.createElement("p");
-      def.className = "font-body text-body-sm text-light-on-surface-variant";
+      def.className = "font-body text-body-sm text-on-surface-variant";
       def.textContent = term.def;
       block.append(name, def);
       grid.append(block);
@@ -300,9 +300,9 @@ function renderGlossary() {
 function emptyState() {
   const empty = document.createElement("div");
   empty.className =
-    "rounded-md bg-light-surface-container-low border border-light-outline-variant p-gutter-xl text-center";
+    "rounded-md bg-surface-container-low border border-outline-variant p-gutter-xl text-center";
   const p = document.createElement("p");
-  p.className = "font-body text-body-md text-light-on-surface-variant";
+  p.className = "font-body text-body-md text-on-surface-variant";
   p.textContent = "No documents match the current filters.";
   empty.append(p);
   return empty;
@@ -316,7 +316,7 @@ function specCard(item) {
   title.className = "font-headline text-title-md";
   title.textContent = item.title;
   const pathEl = document.createElement("p");
-  pathEl.className = "font-mono text-mono-sm text-light-on-surface-variant break-all";
+  pathEl.className = "font-mono text-mono-sm text-on-surface-variant break-all";
   pathEl.textContent = item.path;
   card.append(title, pathEl);
   const meta = metaRow(item);
@@ -331,8 +331,8 @@ function specCard(item) {
       pill.type = "button";
       const isActive = selectedPath === issue.path;
       pill.className = isActive
-        ? "px-gutter-md py-gutter-xs rounded-full bg-light-primary text-light-on-primary font-label text-label-sm"
-        : "px-gutter-md py-gutter-xs rounded-full bg-light-surface-container text-light-on-surface font-label text-label-sm";
+        ? "px-gutter-md py-gutter-xs rounded-full bg-primary text-on-primary font-label text-label-sm"
+        : "px-gutter-md py-gutter-xs rounded-full bg-surface-container text-on-surface font-label text-label-sm";
       pill.textContent = issue.filename.replace(/\.md$/, "");
       pill.addEventListener("click", (event) => {
         event.stopPropagation();
@@ -354,7 +354,7 @@ function fileCard(item) {
   title.className = "font-headline text-title-md";
   title.textContent = item.title;
   const pathEl = document.createElement("p");
-  pathEl.className = "font-mono text-mono-sm text-light-on-surface-variant break-all";
+  pathEl.className = "font-mono text-mono-sm text-on-surface-variant break-all";
   pathEl.textContent = item.path;
   card.append(title, pathEl);
   const meta = metaRow(item);
@@ -371,7 +371,7 @@ function groupSection(id, items, renderItem) {
   const section = document.createElement("section");
   section.className = "flex flex-col gap-gutter-md";
   const heading = document.createElement("h3");
-  heading.className = "font-label text-label-sm text-light-on-surface-variant uppercase tracking-wider";
+  heading.className = "font-label text-label-sm text-on-surface-variant uppercase tracking-wider";
   heading.textContent = DIR_LABELS[id];
   const list = document.createElement("div");
   list.className = "flex flex-col gap-gutter-md";
@@ -423,7 +423,7 @@ function paintTerms(target, terms) {
     name.className = "font-headline text-title-sm";
     name.textContent = entry.term;
     const definition = document.createElement("p");
-    definition.className = "font-body text-body-sm text-light-on-surface-variant";
+    definition.className = "font-body text-body-sm text-on-surface-variant";
     definition.textContent = entry.def;
     block.append(name, definition);
     target.append(block);

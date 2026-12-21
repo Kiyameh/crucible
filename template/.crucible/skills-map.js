@@ -103,14 +103,19 @@ function saveVotes() {
   }
 }
 
+function studioIcon(src, size, className = "studio-icon") {
+  const el = document.createElement("span");
+  el.className = className;
+  el.setAttribute("aria-hidden", "true");
+  el.style.width = `${size}px`;
+  el.style.height = `${size}px`;
+  el.style.webkitMaskImage = `url(${src})`;
+  el.style.maskImage = `url(${src})`;
+  return el;
+}
+
 function iconImg(name, size) {
-  const img = document.createElement("img");
-  img.src = `/icons/${ICONS[name] ?? "layers-linked"}.svg`;
-  img.alt = "";
-  img.width = size;
-  img.height = size;
-  img.className = "studio-icon";
-  return img;
+  return studioIcon(`/icons/${ICONS[name] ?? "layers-linked"}.svg`, size);
 }
 
 function rebuildView() {
@@ -124,8 +129,8 @@ function renderSidebar() {
     btn.type = "button";
     btn.setAttribute("aria-pressed", item.pressed ? "true" : "false");
     btn.className = item.pressed
-      ? "w-full flex items-center justify-between px-gutter-md py-gutter-xs rounded-full bg-light-primary text-light-on-primary"
-      : "w-full flex items-center justify-between px-gutter-md py-gutter-xs rounded-full text-light-on-surface-variant hover:bg-light-surface-container";
+      ? "w-full flex items-center justify-between px-gutter-md py-gutter-xs rounded-full bg-primary text-on-primary"
+      : "w-full flex items-center justify-between px-gutter-md py-gutter-xs rounded-full text-on-surface-variant hover:bg-surface-container";
     const left = document.createElement("span");
     left.className = "flex items-center gap-gutter-sm min-w-0";
     left.append(iconImg(item.id, 16));
@@ -156,18 +161,18 @@ function renderStats() {
 function createColumn(col) {
   const article = document.createElement("article");
   article.dataset.categoryCol = col.id;
-  article.className = `rounded-md bg-light-surface-container-low border border-light-outline-variant p-gutter-md flex flex-col gap-gutter-sm ${col.dimmed ? "opacity-30" : ""}`;
+  article.className = `rounded-md bg-surface-container-low border border-outline-variant p-gutter-md flex flex-col gap-gutter-sm ${col.dimmed ? "opacity-30" : ""}`;
   const header = document.createElement("header");
-  header.className = "flex items-center justify-between gap-gutter-xs pb-gutter-sm border-b border-light-outline-variant";
+  header.className = "flex items-center justify-between gap-gutter-xs pb-gutter-sm border-b border-outline-variant";
   const titleWrap = document.createElement("div");
   titleWrap.className = "flex items-center gap-gutter-xs min-w-0";
   titleWrap.append(iconImg(col.id, 16));
   const heading = document.createElement("h4");
-  heading.className = "font-title text-title-sm text-light-on-surface";
+  heading.className = "font-title text-title-sm text-on-surface";
   heading.textContent = col.label;
   titleWrap.append(heading);
   const count = document.createElement("span");
-  count.className = "font-mono text-mono-sm text-light-on-surface-variant tabular-nums";
+  count.className = "font-mono text-mono-sm text-on-surface-variant tabular-nums";
   count.textContent = String(col.skills.length);
   header.append(titleWrap, count);
   const list = document.createElement("div");
@@ -189,21 +194,16 @@ function createCard(item) {
   card.tabIndex = 0;
   card.dataset.skillPath = item.path;
   card.className =
-    "skill-card rounded-DEFAULT bg-light-surface-container-lowest px-gutter-sm py-1.5 border border-light-outline-variant hover:border-light-primary cursor-pointer flex items-center justify-between gap-gutter-xs";
+    "skill-card rounded-DEFAULT bg-surface-container-lowest px-gutter-sm py-1.5 border border-outline-variant hover:border-primary cursor-pointer flex items-center justify-between gap-gutter-xs";
   const name = document.createElement("span");
-  name.className = "font-title text-label-md text-light-on-surface";
+  name.className = "font-title text-label-md text-on-surface";
   name.textContent = item.name;
   const score = document.createElement("span");
   score.className = "inline-flex items-center gap-0.5 shrink-0 font-mono text-mono-sm";
-  const star = document.createElement("img");
-  star.src = "/icons/star.svg";
-  star.alt = "";
-  star.width = 13;
-  star.height = 13;
-  star.className = "studio-icon";
+  const heart = studioIcon("/icons/heart.svg", 13, "studio-icon text-rating");
   const rating = scoreFor(votes, item.path);
   score.append(
-    star,
+    heart,
     document.createTextNode(
       rating.mean === null ? DASH : `${formatMean(rating.mean)} · ${rating.count}`,
     ),
@@ -303,20 +303,24 @@ function drawDependencyEdges() {
     );
     path.setAttribute("fill", "none");
     path.setAttribute("class", "dep-path");
+    const styles = getComputedStyle(document.documentElement);
+    const depends = styles.getPropertyValue("--edge-depends").trim();
+    const used = styles.getPropertyValue("--edge-used").trim();
+    const idle = styles.getPropertyValue("--edge-idle").trim();
     if (isOutgoing) {
-      path.setAttribute("stroke", "#AC3400");
+      path.setAttribute("stroke", depends);
       path.setAttribute("stroke-width", "2.25");
       path.setAttribute("marker-end", "url(#arrow-dep)");
     } else if (isIncoming) {
-      path.setAttribute("stroke", "#005C55");
+      path.setAttribute("stroke", used);
       path.setAttribute("stroke-width", "2.25");
       path.setAttribute("marker-end", "url(#arrow-used)");
     } else if (focusPath) {
-      path.setAttribute("stroke", "#BDC9C6");
+      path.setAttribute("stroke", idle);
       path.setAttribute("stroke-width", "1");
       path.setAttribute("stroke-opacity", "0.18");
     } else {
-      path.setAttribute("stroke", "#BDC9C6");
+      path.setAttribute("stroke", idle);
       path.setAttribute("stroke-width", "1.4");
       path.setAttribute("marker-end", "url(#arrow-idle)");
     }
@@ -345,14 +349,14 @@ function updateHighlightAndEdges() {
   }
   document.querySelectorAll("[data-skill-path]").forEach((card) => {
     const path = card.getAttribute("data-skill-path");
-    card.classList.remove("opacity-30", "border-light-primary", "ring-2");
+    card.classList.remove("opacity-30", "border-primary", "ring-2");
     if (!focusPath) {
       return;
     }
     if (path === focusPath) {
-      card.classList.add("border-light-primary", "ring-2");
+      card.classList.add("border-primary", "ring-2");
     } else if (related.has(path)) {
-      card.classList.add("border-light-primary");
+      card.classList.add("border-primary");
     } else {
       card.classList.add("opacity-30");
     }
@@ -427,14 +431,14 @@ function relationRow(label, names, installedByName) {
   const row = document.createElement("div");
   row.className = "flex flex-wrap items-center gap-gutter-xs";
   const caption = document.createElement("span");
-  caption.className = "font-label text-label-sm text-light-on-surface-variant";
+  caption.className = "font-label text-label-sm text-on-surface-variant";
   caption.textContent = `${label}:`;
   row.append(caption);
   for (const name of names) {
     const target = installedByName.get(name);
     const chip = document.createElement(target ? "button" : "span");
     chip.className =
-      "px-gutter-sm py-0.5 rounded-full bg-light-surface-container font-mono text-mono-sm";
+      "px-gutter-sm py-0.5 rounded-full bg-surface-container font-mono text-mono-sm";
     chip.textContent = name;
     if (target) {
       chip.type = "button";
@@ -473,14 +477,14 @@ function renderSheetVote(skill) {
   for (let value = 1; value <= 5; value += 1) {
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.setAttribute("aria-label", `Rate ${value} stars`);
-    const img = document.createElement("img");
-    img.src = value <= fill ? "/icons/star-filled.svg" : "/icons/star.svg";
-    img.alt = "";
-    img.width = 20;
-    img.height = 20;
-    img.className = "studio-icon";
-    btn.append(img);
+    btn.setAttribute("aria-label", `Rate ${value} of 5`);
+    btn.append(
+      studioIcon(
+        value <= fill ? "/icons/heart-filled.svg" : "/icons/heart.svg",
+        20,
+        "studio-icon text-rating",
+      ),
+    );
     btn.addEventListener("click", (event) => {
       event.stopPropagation();
       pending = { kind: "add", path: skill.path, rating: value };
@@ -583,6 +587,9 @@ document.addEventListener("click", (event) => {
   }
 });
 window.addEventListener("resize", () => {
+  requestAnimationFrame(drawDependencyEdges);
+});
+document.addEventListener("harness-appearance-change", () => {
   requestAnimationFrame(drawDependencyEdges);
 });
 

@@ -369,6 +369,12 @@ function assertChrome(body: string, currentHref: string): void {
   assert.match(body, currentNav(currentHref));
   assert.match(body, /id="studio-host"/);
   assert.match(body, /id="studio-project"/);
+  assert.match(body, /id="appearance-cycle"/);
+  assert.equal(body.includes('id="appearance-light"'), false);
+  assert.match(body, /harness_studio_appearance/);
+  assert.match(body, /prefers-color-scheme/);
+  assert.match(body, /Appearance: System/);
+  assert.match(body, /border-primary/);
   assert.equal(body.includes("<select"), false);
 }
 
@@ -391,6 +397,8 @@ test("GET / is the Skills map chrome", async () => {
     assert.match(response.body, />Confirm</);
     assert.match(response.body, />Cancel</);
     assert.match(response.body, /Remove last/);
+    assert.match(response.body, /fill="var\(--edge-depends\)"/);
+    assert.equal(response.body.includes("#AC3400"), false);
     assert.equal(response.body.includes("Skills map will appear here."), false);
   } finally {
     rmSync(project, { recursive: true, force: true });
@@ -439,9 +447,18 @@ test("GET /docs.html is the Docs chrome", async () => {
 test("GET serves vendored svg and font MIME types", async () => {
   const project = mkdtempSync(path.join(tmpdir(), "crucible-studio-"));
   try {
-    const svg = await studioRequest(project, shippedStudio, "/icons/star.svg");
+    const svg = await studioRequest(project, shippedStudio, "/icons/heart.svg");
     assert.equal(svg.status, 200);
     assert.match(svg.contentType ?? "", /svg/);
+    for (const name of ["sun.svg", "moon.svg", "device-desktop.svg"]) {
+      const icon = await studioRequest(project, shippedStudio, `/icons/${name}`);
+      assert.equal(icon.status, 200);
+      assert.match(icon.contentType ?? "", /svg/);
+    }
+    const css = await studioRequest(project, shippedStudio, "/chrome.css");
+    assert.equal(css.status, 200);
+    assert.match(css.body, /mask-size/);
+    assert.match(css.body, /html\.dark/);
     const font = await studioRequest(project, shippedStudio, "/fonts/geist-400.woff2");
     assert.equal(font.status, 200);
     assert.match(font.contentType ?? "", /woff2/);
