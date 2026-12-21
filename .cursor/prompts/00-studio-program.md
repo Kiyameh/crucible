@@ -1,10 +1,10 @@
-# Harness Studio — programa
+# Crucible — programa
 
 Documento de contexto para las fases `01`–`07`. No implementes desde aquí.
 
 ## Producto
 
-Harness Studio es un dashboard local del harness instalado en un proyecto. Vive en `.crucible/` en la raíz del consumidor. El runtime no importa el instalador. El CLI solo copia y pisa esa carpeta.
+Crucible es un dashboard local del harness instalado en un proyecto. Vive en `.crucible/` en la raíz del consumidor. El runtime no importa el instalador. El CLI solo copia y pisa esa carpeta.
 
 ## Decisiones cerradas
 

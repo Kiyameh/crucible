@@ -358,7 +358,7 @@ test("runSetup skipConfirm does not ask to confirm", async () => {
 function writeStudio(root: string): void {
   const dir = path.join(root, ".crucible");
   mkdirSync(dir, { recursive: true });
-  writeFileSync(path.join(dir, "README.md"), "Harness Studio");
+  writeFileSync(path.join(dir, "README.md"), "Crucible");
 }
 
 test("runSetup copies Studio when the wizard accepts it", async () => {
@@ -397,7 +397,7 @@ test("runSetup copies Studio when the wizard accepts it", async () => {
         },
       },
     });
-    assert.equal(readFileSync(path.join(dest, ".crucible/README.md"), "utf8"), "Harness Studio");
+    assert.equal(readFileSync(path.join(dest, ".crucible/README.md"), "utf8"), "Crucible");
     assert.equal(result.studioInstalled, true);
   } finally {
     rmSync(sourceRoot, { recursive: true, force: true });

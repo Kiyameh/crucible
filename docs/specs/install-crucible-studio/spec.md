@@ -2,7 +2,7 @@ Status: draft
 
 ## Problem Statement
 
-A project that already uses the Crucible installer can receive skills, rules, and docs, but it has no way to land Harness Studio. Studio is a local folder in the consumer project, not a skill and not an npm package. Without an explicit offer, an install must not create that folder, and it must not delete one that is already there.
+A project that already uses the Crucible installer can receive skills, rules, and docs, but it has no way to land Crucible. Studio is a local folder in the consumer project, not a skill and not an npm package. Without an explicit offer, an install must not create that folder, and it must not delete one that is already there.
 
 ## Solution
 
@@ -49,7 +49,7 @@ The installer offers Studio. In a TTY it asks after the skill recap. Without a T
 - When Studio is requested, the installer replaces the destination `.crucible/` directory as a whole (same replace-directory approach used for skill trees). When it is not requested, that directory is not created, updated, or deleted.
 - If Studio is requested and the template tree is missing, the install throws. Skills and rules copied earlier in the same run are not rolled back (same fail-forward behavior as a late skill copy failure). Copy Studio after rules and docs and before writing the lockfile so a missing tree does not emit a lockfile that claims success.
 - The lockfile schema does not gain a Studio field. The install result may report whether Studio was copied so the interactive summary can mention it. Non-interactive stdout is still only the lockfile JSON.
-- The shipped tree in this phase is an English README that states the folder is Harness Studio and that the CLI overwrites it. No HTTP, inventory, or UI files.
+- The shipped tree in this phase is an English README that states the folder is Crucible and that the CLI overwrites it. No HTTP, inventory, or UI files.
 - The installer does not write gitignore entries for `.crucible/`.
 - Harness overwrite policy is unchanged: skills replaced, missing-only rules and docs.
 - `--help`, the consumer README, and setup-harness document `--studio` and the `--yes` distinction. Context notes that the CLI can copy `.crucible/`; they do not claim a running dashboard.

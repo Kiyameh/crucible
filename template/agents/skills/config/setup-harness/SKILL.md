@@ -30,7 +30,7 @@ Non-TTY sessions (agents, CI, pipes) must pass `--skills` and/or `--technologies
 npx --yes github:Kiyameh/crucible#path:cli --skills conceptualize,implement --technologies react,css --target <project-root>
 ```
 
-Pass `--studio` to copy Harness Studio into `.crucible/`. `--yes` does not install Studio.
+Pass `--studio` to copy Crucible into `.crucible/`. `--yes` does not install Studio.
 
 Flags: `--target` (default cwd), `--skills`, `--technologies`, `--yes`, `--studio`, `--help`. `--source` and `--catalog` are optional local/dev overrides, not the default path.
 

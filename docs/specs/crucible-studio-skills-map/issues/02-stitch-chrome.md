@@ -21,7 +21,7 @@ Replace the phase-04 header chrome with the Stitch sidebar shell in English on a
 
 ## Acceptance Criteria
 
-- [ ] All three pages use the sidebar shell: Harness Studio, host and project elements, English Skills/Rules/Docs nav, `aria-current` on the active item.
+- [ ] All three pages use the sidebar shell: Crucible, host and project elements, English Skills/Rules/Docs nav, `aria-current` on the active item.
 - [ ] No project `<select>`.
 - [ ] Rules and Docs mains still placeholder copy.
 - [ ] Tailwind config and Play script, font files, and Tabler SVGs are served from Studio (200 + MIME).

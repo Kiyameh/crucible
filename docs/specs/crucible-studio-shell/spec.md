@@ -2,7 +2,7 @@ Status: draft
 
 ## Problem Statement
 
-Harness Studio can serve inventory JSON and files, but the only page is a dump. A person cannot tell they are in a dashboard, which project they are looking at, or move between Skills, Rules, and Docs.
+Crucible can serve inventory JSON and files, but the only page is a dump. A person cannot tell they are in a dashboard, which project they are looking at, or move between Skills, Rules, and Docs.
 
 ## Solution
 
@@ -13,7 +13,7 @@ Replace the stub page with the shared chrome from the prototype: three static HT
 1. As a project owner, I want a Skills page at `/`, so that opening Studio lands on the first panel.
 2. As a project owner, I want a Rules page at `/rules.html`, so that I can open the rules panel without a SPA.
 3. As a project owner, I want a Docs page at `/docs.html`, so that I can open the docs panel the same way.
-4. As a project owner, I want every page to say Harness Studio, so that the product is named in the chrome.
+4. As a project owner, I want every page to say Crucible, so that the product is named in the chrome.
 5. As a project owner, I want the chrome to show the browser host and port, so that I can see the loopback URL I am on.
 6. As a project owner, I want the chrome to show the project name, so that I know which tree the server is reading.
 7. As a project owner, I want that name to come from package.json when it has a name, so that it matches the npm package.
@@ -35,7 +35,7 @@ Replace the stub page with the shared chrome from the prototype: three static HT
 
 - Public seams: HTTP GET of the three pages and `GET /api/project`. Tests do not execute private chrome helpers; they assert HTML and JSON.
 - Routes: `/` is the Skills shell (`index.html`). Rules is `/rules.html`. Docs is `/docs.html`. There is no `skills.html` and no redirect.
-- Chrome on every page: product name Harness Studio, an element for host:port filled from `window.location.host`, an element for project name filled from `/api/project`, nav links to `/`, `/rules.html`, `/docs.html` with English labels Skills, Rules, Docs. The active item is marked in the HTML (`aria-current="page"`).
+- Chrome on every page: product name Crucible, an element for host:port filled from `window.location.host`, an element for project name filled from `/api/project`, nav links to `/`, `/rules.html`, `/docs.html` with English labels Skills, Rules, Docs. The active item is marked in the HTML (`aria-current="page"`).
 - `GET /api/project` returns `{ "name": string }`. Name is `package.json` `"name"` when that file exists at the project root and the field is a non-empty string; otherwise the project root basename. Invalid package.json falls back to basename. GET only, like the other APIs.
 - Shared `chrome.css` and `chrome.js` in the Studio folder. JS sets host text and fetches project name. CSS covers header, nav, sidebar plus main, dense spacing, system fonts. Not pixel-perfect panel interiors.
 - Main of each page is a short placeholder naming the panel. No skill map, no rule body, no doc markdown.
@@ -45,7 +45,7 @@ Replace the stub page with the shared chrome from the prototype: three static HT
 ## Testing Decisions
 
 - Project API: temp project with package.json name; temp project without package.json (basename); invalid JSON falls back to basename.
-- Shell: start the server with `studioRoot` pointed at the shipped Studio folder (or a copy of those files). Fetch `/`, `/rules.html`, `/docs.html`. Assert 200, Harness Studio, the three hrefs, and `aria-current` on the matching nav item. Assert placeholders, not map/inspector copy.
+- Shell: start the server with `studioRoot` pointed at the shipped Studio folder (or a copy of those files). Fetch `/`, `/rules.html`, `/docs.html`. Assert 200, Crucible, the three hrefs, and `aria-current` on the matching nav item. Assert placeholders, not map/inspector copy.
 - Host text is filled in the browser; tests may assert the host element exists rather than executing JS.
 - Do not spawn a TTY or the installer. Prior art: `cli/src/studio/serve.test.ts`.
 

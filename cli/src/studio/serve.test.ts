@@ -257,12 +257,12 @@ test("GET / returns the studio HTML page", async () => {
     writeFile(
       studio,
       "index.html",
-      "<!doctype html><title>Harness Studio</title><pre id=\"inventory\"></pre>\n",
+      "<!doctype html><title>Crucible</title><pre id=\"inventory\"></pre>\n",
     );
     const response = await studioRequest(project, studio, "/");
     assert.equal(response.status, 200);
     assert.match(response.contentType ?? "", /html/);
-    assert.match(response.body, /Harness Studio/);
+    assert.match(response.body, /Crucible/);
   } finally {
     rmSync(project, { recursive: true, force: true });
     rmSync(parent, { recursive: true, force: true });
@@ -289,7 +289,7 @@ test("GET forbids a static path that leaves the studio directory", async () => {
   const parent = mkdtempSync(path.join(tmpdir(), "crucible-studio-static-"));
   const studio = path.join(parent, ".crucible");
   try {
-    writeFile(studio, "index.html", "<!doctype html><title>Harness Studio</title>\n");
+    writeFile(studio, "index.html", "<!doctype html><title>Crucible</title>\n");
     writeFile(parent, "outside.txt", "outside\n");
     const response = await studioRequest(project, studio, `/${encodeURIComponent("../outside.txt")}`);
     assert.equal(response.status, 403);
@@ -362,12 +362,13 @@ function currentNav(href: string): RegExp {
 }
 
 function assertChrome(body: string, currentHref: string): void {
-  assert.match(body, /Harness Studio/);
+  assert.match(body, /Crucible/);
   assert.match(body, /href="\/"/);
   assert.match(body, /href="\/rules\.html"/);
   assert.match(body, /href="\/docs\.html"/);
   assert.match(body, currentNav(currentHref));
-  assert.match(body, /id="studio-host"/);
+  assert.match(body, /studio-logotipo/);
+  assert.equal(body.includes('id="studio-host"'), false);
   assert.match(body, /id="studio-project"/);
   assert.match(body, /id="appearance-cycle"/);
   assert.equal(body.includes('id="appearance-light"'), false);
@@ -450,7 +451,7 @@ test("GET serves vendored svg and font MIME types", async () => {
     const svg = await studioRequest(project, shippedStudio, "/icons/heart.svg");
     assert.equal(svg.status, 200);
     assert.match(svg.contentType ?? "", /svg/);
-    for (const name of ["sun.svg", "moon.svg", "device-desktop.svg"]) {
+    for (const name of ["sun.svg", "moon.svg", "device-desktop.svg", "logotipo.svg", "imagotipo.svg"]) {
       const icon = await studioRequest(project, shippedStudio, `/icons/${name}`);
       assert.equal(icon.status, 200);
       assert.match(icon.contentType ?? "", /svg/);

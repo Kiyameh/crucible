@@ -2,7 +2,7 @@ Status: approved
 
 ## Problem Statement
 
-Harness Studio is light-only. Stitch already defined a dark palette, but the shipped pages hard-code `light-*` classes, load Tabler icons as `<img>` (so `currentColor` never inherits), and paint graph edges with light hex. A project owner cannot choose appearance, and a dark OS theme does not help.
+Crucible is light-only. Stitch already defined a dark palette, but the shipped pages hard-code `light-*` classes, load Tabler icons as `<img>` (so `currentColor` never inherits), and paint graph edges with light hex. A project owner cannot choose appearance, and a dark OS theme does not help.
 
 ## Solution
 

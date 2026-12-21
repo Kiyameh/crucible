@@ -2,7 +2,7 @@ Status: draft
 
 ## Problem Statement
 
-A project that opted into Harness Studio has a `.crucible/` folder but no way to look at the installed harness over HTTP. Inventory already exists as a disk reader. Without a loopback server, later UI cannot load JSON or raw skill/rule/doc files, and opening the folder as `file://` cannot list directories safely.
+A project that opted into Crucible has a `.crucible/` folder but no way to look at the installed harness over HTTP. Inventory already exists as a disk reader. Without a loopback server, later UI cannot load JSON or raw skill/rule/doc files, and opening the folder as `file://` cannot list directories safely.
 
 ## Solution
 

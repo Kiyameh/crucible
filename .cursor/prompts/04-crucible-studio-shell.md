@@ -4,7 +4,7 @@ Lee `.cursor/prompts/00-studio-program.md`. Luego `to-spec` e implementa solo es
 
 ## Predecesor (01–03)
 
-Install + inventory + loopback. Hay estáticos y API. La “UI” es mínima. Stitch: tres HTML con el mismo chrome (Harness Studio, host:port, proyecto activo como label, nav Skills / Rules / Docs).
+Install + inventory + loopback. Hay estáticos y API. La “UI” es mínima. Stitch: tres HTML con el mismo chrome (Crucible, host:port, proyecto activo como label, nav Skills / Rules / Docs).
 
 ## Objetivo
 

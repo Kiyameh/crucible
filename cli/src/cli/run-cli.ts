@@ -17,13 +17,13 @@ With a TTY and no selection flags, an interactive menu (arrows, space, enter)
 asks for optional skills by phase. Always-on categories install without asking.
 
 Without a TTY, pass --skills and/or --technologies. Pass --studio to copy
-Harness Studio; --yes does not install Studio.
+Crucible; --yes does not install Studio.
 
 Options:
   --skills <csv>          Comma-separated skill names
   --technologies <csv>    Comma-separated technology ids
   --yes                   Skip the skill recap confirmation
-  --studio                Install Harness Studio into .crucible/
+  --studio                Install Crucible into .crucible/
   --target <dir>          Destination project directory
   --source <dir>          Local template root (template/)
   --catalog <path-or-url> Catalog JSON path or URL

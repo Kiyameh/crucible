@@ -276,7 +276,7 @@ if (isMainModule()) {
   const projectRoot = args.target ? path.resolve(args.target) : path.dirname(studioRoot);
   startStudioServer({ port: args.port, projectRoot, studioRoot })
     .then((started) => {
-      console.log(`Harness Studio http://${started.host}:${started.port}`);
+      console.log(`Crucible http://${started.host}:${started.port}`);
     })
     .catch((error) => {
       console.error(error instanceof Error ? error.message : error);

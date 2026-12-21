@@ -17,11 +17,6 @@ const APPEARANCE_LABELS = {
   light: "Appearance: Light",
 };
 
-const host = document.getElementById("studio-host");
-if (host) {
-  host.textContent = window.location.host;
-}
-
 const project = document.getElementById("studio-project");
 if (project) {
   fetch("/api/project")

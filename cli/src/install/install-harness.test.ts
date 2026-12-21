@@ -458,7 +458,7 @@ test("installHarness rejects fetched relative paths that escape dest", async () 
 
 test("installHarness copies Studio when installStudio is true", async () => {
   const { sourceRoot, catalog } = fixtureSource();
-  writeFile(sourceRoot, ".crucible/README.md", "Harness Studio");
+  writeFile(sourceRoot, ".crucible/README.md", "Crucible");
   const dest = mkdtempSync(path.join(tmpdir(), "crucible-dest-"));
   try {
     const result = await installHarness({
@@ -470,7 +470,7 @@ test("installHarness copies Studio when installStudio is true", async () => {
       fetcher: neverFetch,
       installStudio: true,
     });
-    assert.equal(readFileSync(path.join(dest, ".crucible/README.md"), "utf8"), "Harness Studio");
+    assert.equal(readFileSync(path.join(dest, ".crucible/README.md"), "utf8"), "Crucible");
     assert.equal(result.studioInstalled, true);
     const lockfile = JSON.parse(readFileSync(path.join(dest, "crucible-lock.json"), "utf8")) as Record<
       string,
@@ -510,7 +510,7 @@ test("installHarness replaces an existing Studio tree when installStudio is true
 
 test("installHarness does not create or delete Studio when installStudio is omitted", async () => {
   const { sourceRoot, catalog } = fixtureSource();
-  writeFile(sourceRoot, ".crucible/README.md", "Harness Studio");
+  writeFile(sourceRoot, ".crucible/README.md", "Crucible");
   const dest = mkdtempSync(path.join(tmpdir(), "crucible-dest-"));
   writeFile(dest, ".crucible/keep.md", "existing");
   try {

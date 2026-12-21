@@ -16,7 +16,7 @@ npx --yes github:Kiyameh/crucible#path:cli
 
 npx instala el `package.json` de la raíz del repo. npm no lee un subdirectorio git (`#path:cli` no cambia el paquete); el bin es el CLI. El paquete incluye `template/` (`agents/skills`, `agents/rules`, `docs`, `.crucible/`). En un checkout local el CLI lee ese `template/` al lado de `cli/`. Si no está, hace un sparse-checkout. No clones el repo a mano ni instales desde npm.
 
-Instala siempre las categorías `config`, `tools`, `documentation`, `core`, más `.cursor/rules/` y `docs/`. En un terminal real, sin `--skills` ni `--technologies`, abre un menú por fases (flechas, espacio, enter; Stack se puede filtrar). Concept, Design, Development, Stack, Content, Validation, Distribution. Las fases vacías se omiten. Recap y confirmación antes de escribir; `--yes` se salta el confirm de skills, no instala Studio. Después del recap pregunta si copiar Harness Studio a `.crucible/` (por defecto no). Si dices que sí, pisa esa carpeta entera.
+Instala siempre las categorías `config`, `tools`, `documentation`, `core`, más `.cursor/rules/` y `docs/`. En un terminal real, sin `--skills` ni `--technologies`, abre un menú por fases (flechas, espacio, enter; Stack se puede filtrar). Concept, Design, Development, Stack, Content, Validation, Distribution. Las fases vacías se omiten. Recap y confirmación antes de escribir; `--yes` se salta el confirm de skills, no instala Studio. Después del recap pregunta si copiar Crucible a `.crucible/` (por defecto no). Si dices que sí, pisa esa carpeta entera.
 
 Las skills existentes se sustituyen. Si un rule o un archivo de `docs/` ya existe, no se pisa.
 

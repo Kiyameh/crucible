@@ -3,9 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Docs · Harness Studio</title>
+    <title>Docs · Crucible</title>
     <link rel="stylesheet" href="/fonts.css" />
     <link rel="stylesheet" href="/chrome.css" />
+    <link rel="icon" href="/icons/imagotipo.svg" type="image/svg+xml" />
     <script>
       (function () {
         var key = "harness_studio_appearance";
@@ -24,15 +25,14 @@
   <body class="bg-surface text-on-surface font-body antialiased">
     <div class="min-h-screen flex bg-surface">
       <aside class="w-64 shrink-0 min-h-screen bg-surface-container-low border-r border-outline-variant p-gutter-lg flex flex-col gap-gutter-xl">
-        <div class="flex items-center gap-gutter-md">
-          <div class="w-9 h-9 rounded-md bg-primary text-on-primary flex items-center justify-center shrink-0">
-            <span class="studio-icon" style="width:20px;height:20px;-webkit-mask-image:url(/icons/binary-tree.svg);mask-image:url(/icons/binary-tree.svg)" aria-hidden="true"></span>
-          </div>
-          <div class="min-w-0">
-            <h1 class="font-headline text-title-md text-on-surface">Harness Studio</h1>
-            <p id="studio-host" class="font-mono text-mono-sm text-on-surface-variant"></p>
-            <p id="studio-project" class="font-mono text-mono-sm text-on-surface-variant"></p>
-          </div>
+        <div class="flex flex-col gap-gutter-sm">
+          <h1 class="m-0 text-on-surface">
+            <span class="sr-only">Crucible</span>
+            <svg id="studio-logotipo" class="studio-logotipo" viewBox="0 0 1833.315 525.292" aria-hidden="true" focusable="false">
+              <use href="/icons/logotipo.svg#Layer_2" />
+            </svg>
+          </h1>
+          <p id="studio-project" class="font-mono text-mono-sm text-on-surface-variant"></p>
         </div>
         <nav aria-label="Panels" class="flex flex-col gap-gutter-xs">
           <span class="font-label text-label-sm text-on-surface-variant uppercase tracking-wider mb-0.5">Panels</span>

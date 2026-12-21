@@ -80,6 +80,13 @@ html.dark {
   --edge-idle: #4a3e42;
 }
 [hidden] { display: none !important; }
+.studio-logotipo {
+  display: block;
+  width: auto;
+  height: 2.25rem;
+  max-width: 100%;
+  color: inherit;
+}
 .studio-icon {
   display: inline-block;
   width: 1em;

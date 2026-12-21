@@ -21,7 +21,7 @@ Ship three static panel pages with shared chrome and placeholders.
 
 - [ ] `/` is Skills chrome with placeholder main and `aria-current` on Skills.
 - [ ] `/rules.html` and `/docs.html` likewise for their panels.
-- [ ] All three include links to `/`, `/rules.html`, `/docs.html` and the text Harness Studio.
+- [ ] All three include links to `/`, `/rules.html`, `/docs.html` and the text Crucible.
 - [ ] Host and project elements exist for chrome.js to fill.
 - [ ] No project select and no rating controls.
 - [ ] Automated tests pass.

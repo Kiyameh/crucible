@@ -1,4 +1,4 @@
-# Harness Studio — contexto y decisiones
+# Crucible — contexto y decisiones
 
 Síntesis de la conceptualización (2026-12-20). Las fases de ejecución están en `00-studio-program.md` y `01`–`07`. Este archivo es el volcado: por qué, qué se cerró, qué se rechazó, y qué hay en las vistas Stitch.
 
@@ -67,7 +67,7 @@ Tres paneles (HTML Stitch enlazados, no SPA):
 2. Visor de rules
 3. Visor de docs
 
-Chrome compartido: “Harness Studio”, host:port, label de proyecto, nav.
+Chrome compartido: “Crucible”, host:port, label de proyecto, nav.
 
 Un proyecto = cwd. El `<select>` de tres proyectos del mock **no** se implementa.
 

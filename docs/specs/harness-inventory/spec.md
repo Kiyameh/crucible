@@ -2,7 +2,7 @@ Status: draft
 
 ## Problem Statement
 
-Harness Studio will show the skills, rules, and docs that are actually installed in a project. The installer catalog is an offer list, not that picture. Without a disk inventory, a later local server would have to guess, reuse mock JSON, or invent fields the tree does not have.
+Crucible will show the skills, rules, and docs that are actually installed in a project. The installer catalog is an offer list, not that picture. Without a disk inventory, a later local server would have to guess, reuse mock JSON, or invent fields the tree does not have.
 
 ## Solution
 
