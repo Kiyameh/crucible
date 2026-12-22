@@ -119,6 +119,25 @@ test("missing lockfile with .cursor/skills present yields orphans, not a crash",
   }
 });
 
+test("readLockfile treats a missing agentTarget as cursor via resolve at write time", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "crucible-lock-"));
+  try {
+    writeFile(
+      dir,
+      "crucible-lock.json",
+      `${JSON.stringify({
+        catalogVersion: "1",
+        installed: [],
+        failed: [],
+      })}\n`,
+    );
+    const lockfile = readLockfile(dir);
+    assert.equal(lockfile?.agentTarget, undefined);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("migrateLockfile hashes disk bytes for legacy skill dests", () => {
   const dir = mkdtempSync(path.join(tmpdir(), "crucible-lock-"));
   try {

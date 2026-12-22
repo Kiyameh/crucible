@@ -1,5 +1,6 @@
 ---
 name: context-store
+category: documentation
 description: "Repository storage adapter and format conventions for reading, creating, and updating project characteristics under docs/context/."
 metadata:
   version: "1.0.0"

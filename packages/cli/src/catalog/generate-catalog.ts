@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { CURSOR_SKILLS_POSIX } from "../template-layout.ts";
+import { skillsTreeRelative } from "../install/agent-target.ts";
 import { resolveSkillNames } from "./resolve-skills.ts";
 import type {
   CatalogSkill,
@@ -69,7 +69,7 @@ function skillFromStub(stub: ThirdPartyStub): CatalogSkill {
       kind: "third_party",
       remote: stub.remote,
       pin: stub.pin,
-      dest: stub.dest,
+      dest: skillsTreeRelative(stub.dest),
       remotePath: stub.remotePath,
     },
   };
@@ -83,7 +83,8 @@ function isInspired(relativeDir: string, inspiredMatchers: readonly string[]): b
 }
 
 function isCoveredByThirdPartyStub(relativeDir: string, dests: Set<string>): boolean {
-  return dests.has(normalizePath(`${CURSOR_SKILLS_POSIX}/${relativeDir}`));
+  const relatives = new Set([...dests].map((dest) => skillsTreeRelative(dest)));
+  return relatives.has(normalizePath(relativeDir));
 }
 
 interface ScannedSkill {
@@ -110,6 +111,14 @@ function scanInRepoSkills(skillsRoot: string): ScannedSkill[] {
     const technology = phase === STACK_CATEGORY && parts[1] ? parts[1] : null;
     const frontmatter = parseFrontmatter(readFileSync(file, "utf8"));
     const name = frontmatter.name ?? path.basename(path.dirname(file));
+    if (!frontmatter.category) {
+      throw new Error(`Skill ${relativeDir} is missing category`);
+    }
+    if (frontmatter.category !== phase) {
+      throw new Error(
+        `Skill ${relativeDir} category '${frontmatter.category}' does not match path segment '${phase}'`,
+      );
+    }
     if (names.has(name)) {
       throw new Error(`Duplicate skill name: ${name}`);
     }
@@ -156,6 +165,7 @@ function listSkillFiles(skillsRoot: string): string[] {
 function parseFrontmatter(text: string): {
   name?: string;
   description?: string;
+  category?: string;
   dependencies: string[];
 } {
   if (!text.startsWith("---")) {
@@ -200,7 +210,7 @@ function parseFrontmatter(text: string): {
   }
   flush();
 
-  const parsed: { name?: string; description?: string; dependencies: string[] } = {
+  const parsed: { name?: string; description?: string; category?: string; dependencies: string[] } = {
     dependencies: parseDependencies(fields.dependencies),
   };
   if (fields.name) {
@@ -208,6 +218,9 @@ function parseFrontmatter(text: string): {
   }
   if (fields.description) {
     parsed.description = fields.description;
+  }
+  if (fields.category) {
+    parsed.category = fields.category;
   }
   return parsed;
 }

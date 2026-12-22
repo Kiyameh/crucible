@@ -1,5 +1,6 @@
 ---
 name: git-commit
+category: distribution
 description: "Create a semantic commit. Use when splitting commits or the user asks to commit."
 metadata:
   version: "1.0.0"

@@ -1,5 +1,6 @@
 ---
 name: astro-conventions
+category: stack
 description: Convenciones de código astro
 metadata:
   version: "1.0.0"

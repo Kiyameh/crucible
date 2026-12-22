@@ -1,5 +1,6 @@
 ---
 name: triage
+category: development
 description: "Evaluate raw issues, bugs, or ideas; verify against the codebase; escalate large features to /to-spec; or produce agent-ready issue briefs via specs-store."
 disable-model-invocation: true
 metadata:

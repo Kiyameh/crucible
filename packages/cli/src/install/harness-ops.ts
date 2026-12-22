@@ -10,8 +10,15 @@ import {
   writeFileSync,
 } from "node:fs";
 import path from "node:path";
-import type { CatalogSkill } from "../catalog/types.ts";
-import { CURSOR_RULES, CURSOR_SKILLS, TEMPLATE_RULES, TEMPLATE_SKILLS } from "../template-layout.ts";
+import type { CatalogSkill, CrucibleCatalog } from "../catalog/types.ts";
+import { TEMPLATE_RULES, TEMPLATE_SKILLS } from "../template-layout.ts";
+import {
+  ruleDestForTarget,
+  rewriteUtf8Contents,
+  rulePayload,
+  skillDestForTarget,
+  type AgentTarget,
+} from "./agent-target.ts";
 import {
   contentHashForFileMap,
   contentHashForPath,
@@ -65,6 +72,11 @@ export interface PlannedRule {
 
 export type PlannedItem = PlannedSkill | PlannedRule;
 
+export interface AgentWriteContext {
+  agentTarget: AgentTarget;
+  catalog: CrucibleCatalog;
+}
+
 export async function collectSkillOps(input: {
   cwd: string;
   sourceRoot: string;
@@ -72,18 +84,19 @@ export async function collectSkillOps(input: {
   fetcher: ThirdPartyFetcher;
   unmanagedDests: ReadonlySet<string>;
   pin: string | null;
+  context: AgentWriteContext;
   warn?: (message: string) => void;
 }): Promise<{ ops: PendingSkill[]; failed: FailedThirdPartyRecord[] }> {
   const ops: PendingSkill[] = [];
   const failed: FailedThirdPartyRecord[] = [];
   for (const skill of input.skills) {
-    const destRel = skillDest(skill);
-    if (input.unmanagedDests.has(destRel)) {
-      continue;
-    }
     if (skill.origin.kind === "third_party") {
+      const destRel = skillDestForTarget(input.context.agentTarget, skill);
+      if (input.unmanagedDests.has(destRel)) {
+        continue;
+      }
+      resolveInsideRoot(input.cwd, destRel);
       try {
-        resolveInsideRoot(input.cwd, destRel);
         const tree = await input.fetcher.fetchSkill({
           name: skill.name,
           remote: skill.origin.remote,
@@ -109,10 +122,14 @@ export async function collectSkillOps(input: {
           name: skill.name,
           remote: skill.origin.remote,
           pin: skill.origin.pin,
-          dest: skill.origin.dest,
+          dest: destRel,
           error: message,
         });
       }
+      continue;
+    }
+    const destRel = skillDestForTarget(input.context.agentTarget, skill);
+    if (input.unmanagedDests.has(destRel)) {
       continue;
     }
     const sourceDir = path.join(input.sourceRoot, TEMPLATE_SKILLS, skill.origin.path);
@@ -136,9 +153,10 @@ export function collectRuleOps(input: {
   names: readonly string[];
   unmanagedDests: ReadonlySet<string>;
   pin: string | null;
+  context: AgentWriteContext;
 }): PendingRule[] {
   return input.names.flatMap((name) => {
-    const destRel = posixPath(path.join(CURSOR_RULES, `${name}.mdc`));
+    const destRel = ruleDestForTarget(input.context.agentTarget, name);
     if (input.unmanagedDests.has(destRel)) {
       return [];
     }
@@ -159,32 +177,42 @@ export function collectRuleOps(input: {
   });
 }
 
-export function skillDest(skill: CatalogSkill): string {
-  if (skill.origin.kind === "third_party") {
-    return posixPath(skill.origin.dest);
+export function skillDest(skill: CatalogSkill, target: AgentTarget = "cursor"): string {
+  return skillDestForTarget(target, skill);
+}
+
+export function sourceHashForSkill(op: PendingSkill, context?: AgentWriteContext): string {
+  if (!context || context.agentTarget === "cursor") {
+    return op.source.type === "tree" ? contentHashForFileMap(op.source.files) : contentHashForPath(op.source.abs);
   }
-  return posixPath(path.join(CURSOR_SKILLS, skill.origin.path));
+  return contentHashForFileMap(rewrittenSkillFiles(op, context));
 }
 
-export function sourceHashForSkill(op: PendingSkill): string {
-  return op.source.type === "tree" ? contentHashForFileMap(op.source.files) : contentHashForPath(op.source.abs);
+export function sourceHashForRule(op: PendingRule, context?: AgentWriteContext): string {
+  if (!context || context.agentTarget === "cursor") {
+    return contentHashForPath(op.sourceAbs);
+  }
+  return contentHashForFileMap({
+    [path.posix.basename(op.destRel)]: rulePayload(readFileSync(op.sourceAbs, "utf8"), context.agentTarget, context.catalog),
+  });
 }
 
-export function sourceHashForRule(op: PendingRule): string {
-  return contentHashForPath(op.sourceAbs);
+export function classifySkill(cwd: string, op: PendingSkill, context?: AgentWriteContext): PlannedSkill {
+  return classifySkillStatus(cwd, op, contentHashForPathIfPresent(path.join(cwd, op.destRel)), context);
 }
 
-export function classifySkill(cwd: string, op: PendingSkill): PlannedSkill {
-  return classifySkillStatus(cwd, op, contentHashForPathIfPresent(path.join(cwd, op.destRel)));
+export function classifyRule(cwd: string, op: PendingRule, context?: AgentWriteContext): PlannedRule {
+  return classifyRuleStatus(cwd, op, contentHashForPathIfPresent(path.join(cwd, op.destRel)), context);
 }
 
-export function classifyRule(cwd: string, op: PendingRule): PlannedRule {
-  return classifyRuleStatus(cwd, op, contentHashForPathIfPresent(path.join(cwd, op.destRel)));
-}
-
-export function classifySkillAgainstHash(cwd: string, op: PendingSkill, recordedHash: string): PlannedSkill {
+export function classifySkillAgainstHash(
+  cwd: string,
+  op: PendingSkill,
+  recordedHash: string,
+  context?: AgentWriteContext,
+): PlannedSkill {
   const destAbs = path.join(cwd, op.destRel);
-  const sourceHash = sourceHashForSkill(op);
+  const sourceHash = sourceHashForSkill(op, context);
   if (!existsSync(destAbs)) {
     return {
       kind: "skill",
@@ -216,14 +244,19 @@ export function classifySkillAgainstHash(cwd: string, op: PendingSkill, recorded
       name: op.name,
       dest: op.destRel,
       status: "changed",
-      diff: skillDiff(destAbs, op),
+      diff: skillDiff(destAbs, op, context),
     },
   };
 }
 
-export function classifyRuleAgainstHash(cwd: string, op: PendingRule, recordedHash: string): PlannedRule {
+export function classifyRuleAgainstHash(
+  cwd: string,
+  op: PendingRule,
+  recordedHash: string,
+  context?: AgentWriteContext,
+): PlannedRule {
   const destAbs = path.join(cwd, op.destRel);
-  const sourceHash = sourceHashForRule(op);
+  const sourceHash = sourceHashForRule(op, context);
   if (!existsSync(destAbs)) {
     return {
       kind: "rule",
@@ -255,31 +288,39 @@ export function classifyRuleAgainstHash(cwd: string, op: PendingRule, recordedHa
       name: op.name,
       dest: op.destRel,
       status: "changed",
-      diff: unifiedDiff(op.destRel, op.destRel, readFileSync(destAbs, "utf8"), readFileSync(op.sourceAbs, "utf8")),
+      diff: unifiedDiff(
+        op.destRel,
+        op.destRel,
+        readFileSync(destAbs, "utf8"),
+        ruleWriteText(op, context),
+      ),
     },
   };
 }
 
-export function writeSkill(cwd: string, op: PendingSkill): void {
+export function writeSkill(cwd: string, op: PendingSkill, context?: AgentWriteContext): void {
   const destAbs = resolveInsideRoot(cwd, op.destRel);
   if (op.source.type === "tree") {
-    writeFetchedTree(destAbs, op.source.files);
+    writeFetchedTree(destAbs, rewrittenSkillFiles(op, context));
     return;
   }
   copySkillDirectory(op.source.abs, destAbs);
+  if (context && context.agentTarget !== "cursor") {
+    rewriteCopiedSkillTree(destAbs, context);
+  }
 }
 
-export function writeRule(cwd: string, op: PendingRule): void {
+export function writeRule(cwd: string, op: PendingRule, context?: AgentWriteContext): void {
   const destAbs = resolveInsideRoot(cwd, op.destRel);
   mkdirSync(path.dirname(destAbs), { recursive: true });
-  cpSync(op.sourceAbs, destAbs);
+  writeFileSync(destAbs, ruleWriteText(op, context));
 }
 
-export function writePlannedItem(cwd: string, item: PlannedItem): InstalledItem {
+export function writePlannedItem(cwd: string, item: PlannedItem, context?: AgentWriteContext): InstalledItem {
   if (item.kind === "skill") {
-    writeSkill(cwd, item.op);
+    writeSkill(cwd, item.op, context);
   } else {
-    writeRule(cwd, item.op);
+    writeRule(cwd, item.op, context);
   }
   const destAbs = path.join(cwd, item.plan.dest);
   return {
@@ -292,9 +333,14 @@ export function writePlannedItem(cwd: string, item: PlannedItem): InstalledItem 
   };
 }
 
-function classifySkillStatus(cwd: string, op: PendingSkill, compareHash: string | undefined): PlannedSkill {
+function classifySkillStatus(
+  cwd: string,
+  op: PendingSkill,
+  compareHash: string | undefined,
+  context?: AgentWriteContext,
+): PlannedSkill {
   const destAbs = path.join(cwd, op.destRel);
-  const sourceHash = sourceHashForSkill(op);
+  const sourceHash = sourceHashForSkill(op, context);
   if (!existsSync(destAbs) || compareHash === undefined) {
     return {
       kind: "skill",
@@ -326,14 +372,19 @@ function classifySkillStatus(cwd: string, op: PendingSkill, compareHash: string 
       name: op.name,
       dest: op.destRel,
       status: "changed",
-      diff: skillDiff(destAbs, op),
+      diff: skillDiff(destAbs, op, context),
     },
   };
 }
 
-function classifyRuleStatus(cwd: string, op: PendingRule, compareHash: string | undefined): PlannedRule {
+function classifyRuleStatus(
+  cwd: string,
+  op: PendingRule,
+  compareHash: string | undefined,
+  context?: AgentWriteContext,
+): PlannedRule {
   const destAbs = path.join(cwd, op.destRel);
-  const sourceHash = sourceHashForRule(op);
+  const sourceHash = sourceHashForRule(op, context);
   if (!existsSync(destAbs) || compareHash === undefined) {
     return {
       kind: "rule",
@@ -365,33 +416,69 @@ function classifyRuleStatus(cwd: string, op: PendingRule, compareHash: string | 
       name: op.name,
       dest: op.destRel,
       status: "changed",
-      diff: unifiedDiff(op.destRel, op.destRel, readFileSync(destAbs, "utf8"), readFileSync(op.sourceAbs, "utf8")),
+      diff: unifiedDiff(op.destRel, op.destRel, readFileSync(destAbs, "utf8"), ruleWriteText(op, context)),
     },
   };
 }
 
-function skillDiff(destAbs: string, op: PendingSkill): string {
+function ruleWriteText(op: PendingRule, context?: AgentWriteContext): string {
+  const sourceText = readFileSync(op.sourceAbs, "utf8");
+  if (!context) {
+    return sourceText;
+  }
+  return rulePayload(sourceText, context.agentTarget, context.catalog);
+}
+
+function rewrittenSkillFiles(
+  op: PendingSkill,
+  context?: AgentWriteContext,
+): Record<string, string | Buffer> {
+  const source = op.source;
+  const files =
+    source.type === "tree"
+      ? source.files
+      : Object.fromEntries(
+          listRelativeFiles(source.abs).map((relativePath) => [
+            posixPath(relativePath),
+            readFileSync(path.join(source.abs, relativePath)),
+          ]),
+        );
+  if (!context || context.agentTarget === "cursor") {
+    return files;
+  }
+  return Object.fromEntries(
+    Object.entries(files).map(([relativePath, contents]) => [
+      relativePath,
+      rewriteUtf8Contents(contents, context.agentTarget, context.catalog),
+    ]),
+  );
+}
+
+function rewriteCopiedSkillTree(destAbs: string, context: AgentWriteContext): void {
+  for (const relativePath of listRelativeFiles(destAbs)) {
+    const abs = path.join(destAbs, relativePath);
+    const bytes = readFileSync(abs);
+    const rewritten = rewriteUtf8Contents(bytes, context.agentTarget, context.catalog);
+    if (rewritten === bytes) {
+      continue;
+    }
+    writeFileSync(abs, rewritten);
+  }
+}
+
+function skillDiff(destAbs: string, op: PendingSkill, context?: AgentWriteContext): string {
   const destFiles = Object.fromEntries(
     listRelativeFiles(destAbs).map((relativePath) => [
       posixPath(relativePath),
       readFileSync(path.join(destAbs, relativePath), "utf8"),
     ]),
   );
-  const source = op.source;
-  const sourceFiles =
-    source.type === "tree"
-      ? Object.fromEntries(
-          Object.entries(source.files).map(([relativePath, contents]) => [
-            posixPath(relativePath),
-            typeof contents === "string" ? contents : contents.toString("utf8"),
-          ]),
-        )
-      : Object.fromEntries(
-          listRelativeFiles(source.abs).map((relativePath) => [
-            posixPath(relativePath),
-            readFileSync(path.join(source.abs, relativePath), "utf8"),
-          ]),
-        );
+  const sourceFiles = Object.fromEntries(
+    Object.entries(rewrittenSkillFiles(op, context)).map(([relativePath, contents]) => [
+      posixPath(relativePath),
+      typeof contents === "string" ? contents : contents.toString("utf8"),
+    ]),
+  );
   return unifiedDiffForTrees(op.destRel, op.destRel, destFiles, sourceFiles);
 }
 

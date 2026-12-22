@@ -1,4 +1,5 @@
 import type { CrucibleCatalog } from "../catalog/types.ts";
+import { assertAgentMatchesLockfile, resolveAgentTarget, type AgentTarget } from "../install/agent-target.ts";
 import { readInventory } from "../install/inventory.ts";
 import type { ThirdPartyFetcher } from "../install/types.ts";
 import { updateHarness, type UpdateHarnessResult } from "../install/update-harness.ts";
@@ -19,6 +20,7 @@ export interface RunUpdateInput {
   warn?: (message: string) => void;
   installerVersion?: string;
   sourceRevision?: string;
+  agentTarget?: AgentTarget;
 }
 
 const NO_MANAGED =
@@ -46,6 +48,7 @@ export async function runUpdate(input: RunUpdateInput): Promise<UpdateHarnessRes
   if (inventory.lockfile === null) {
     throw new Error(NO_MANAGED);
   }
+  assertAgentMatchesLockfile(input.agentTarget, resolveAgentTarget(inventory.lockfile.agentTarget));
   const managed = inventory.lockfile.installed.filter(
     (item) => item.kind === "skill" || item.kind === "rule",
   );
@@ -75,5 +78,6 @@ export async function runUpdate(input: RunUpdateInput): Promise<UpdateHarnessRes
     ...(input.warn ? { warn: input.warn } : {}),
     ...(input.installerVersion !== undefined ? { installerVersion: input.installerVersion } : {}),
     ...(input.sourceRevision !== undefined ? { sourceRevision: input.sourceRevision } : {}),
+    ...(input.agentTarget !== undefined ? { agentTarget: input.agentTarget } : {}),
   });
 }

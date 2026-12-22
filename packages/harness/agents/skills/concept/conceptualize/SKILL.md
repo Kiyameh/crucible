@@ -1,5 +1,6 @@
 ---
 name: conceptualize
+category: concept
 description: Turn a vague idea into shared clarity, descending from macro decisions to spec-level detail in conversation.
 disable-model-invocation: true
 metadata:

@@ -3,11 +3,20 @@
 
 from __future__ import annotations
 
+import json
 import tempfile
 import unittest
 from pathlib import Path
+from typing import List
 
-from validate_harness import CONTEXT_TREE, REQUIRED_RULE_FILES, validate_harness
+from validate_harness import CONTEXT_TREE, validate_harness
+
+CURSOR_RULE_FILES = (
+    "clean-code.mdc",
+    "clean-workflow.mdc",
+    "project-context.mdc",
+    "style-context.mdc",
+)
 
 
 def write_file(path: Path, content: str) -> None:
@@ -31,6 +40,7 @@ def write_skill(
             [
                 "---",
                 f"name: {name}",
+                f"category: {relative_dir.split('/')[0]}",
                 f'description: "{description}"',
                 extra_frontmatter,
                 "metadata:",
@@ -66,9 +76,35 @@ def write_valid_harness(root: Path) -> None:
         for filename in filenames:
             write_file(root / "docs" / "context" / area / filename, "")
     write_file(root / "docs" / "GLOSSARY.md", "")
-    for filename in REQUIRED_RULE_FILES:
+    for filename in CURSOR_RULE_FILES:
         write_file(root / ".cursor" / "rules" / filename, "rule\n")
     write_file(root / ".cursor" / "rules" / "extra.mdc", "extra\n")
+    write_lockfile(
+        root,
+        [
+            ".cursor/skills/config/validate-harness",
+            ".cursor/skills/tools/grill-me",
+            ".cursor/skills/concept/conceptualize",
+            ".cursor/skills/stack/react/react-conventions",
+        ],
+        [f".cursor/rules/{filename}" for filename in CURSOR_RULE_FILES],
+    )
+
+
+def write_lockfile(root: Path, skill_dests: list[str], rule_dests: list[str]) -> None:
+    installed = [{"kind": "skill", "dest": dest} for dest in skill_dests]
+    installed.extend({"kind": "rule", "dest": dest} for dest in rule_dests)
+    write_file(
+        root / "crucible-lock.json",
+        json.dumps({"agentTarget": "cursor", "installed": installed}),
+    )
+
+
+def add_skill_dest(root: Path, dest: str) -> None:
+    lock_path = root / "crucible-lock.json"
+    lockfile = json.loads(lock_path.read_text(encoding="utf-8"))
+    lockfile["installed"].append({"kind": "skill", "dest": dest})
+    lock_path.write_text(json.dumps(lockfile), encoding="utf-8")
 
 
 class ValidateHarnessTests(unittest.TestCase):
@@ -88,8 +124,13 @@ class ValidateHarnessTests(unittest.TestCase):
         result = validate_harness(self.root)
         self.assertTrue(result["ok"], result["findings"])
 
+    def test_missing_lockfile_fails(self) -> None:
+        (self.root / "crucible-lock.json").unlink()
+        self.assertTrue(any("lockfile is missing" in message for message in self.messages()))
+
     def test_missing_name_and_short_description_fail(self) -> None:
         write_skill(self.root, "tools/shorty", "shorty", description="Too short")
+        add_skill_dest(self.root, ".cursor/skills/tools/shorty")
         skill_file = self.root / ".cursor" / "skills" / "tools" / "shorty" / "SKILL.md"
         skill_file.write_text(
             skill_file.read_text(encoding="utf-8").replace("name: shorty\n", ""),
@@ -107,6 +148,7 @@ class ValidateHarnessTests(unittest.TestCase):
             dependencies="",
             body="Ask whether `grill-me` already ran. Do not invoke it here.\n",
         )
+        add_skill_dest(self.root, ".cursor/skills/development/implement")
         result = validate_harness(self.root)
         self.assertTrue(result["ok"], result["findings"])
 
@@ -118,6 +160,7 @@ class ValidateHarnessTests(unittest.TestCase):
             dependencies="missing-skill",
             body="Implement the work.\n",
         )
+        add_skill_dest(self.root, ".cursor/skills/development/implement")
         self.assertTrue(
             any("unknown skill 'missing-skill'" in message for message in self.messages())
         )
@@ -131,6 +174,45 @@ class ValidateHarnessTests(unittest.TestCase):
         messages = self.messages()
         self.assertTrue(any("required rule file is missing" in message for message in messages))
         self.assertFalse(any("extra.mdc" in finding["path"] for finding in validate_harness(self.root)["findings"]))
+
+    def test_claude_flat_lockfile_without_cursor_tree(self) -> None:
+        self.temp_dir.cleanup()
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp_dir.name)
+        write_file(
+            self.root / ".claude" / "skills" / "validate-harness" / "SKILL.md",
+            "\n".join(
+                [
+                    "---",
+                    "name: validate-harness",
+                    "category: config",
+                    'description: "Validate harness format in a project."',
+                    "metadata:",
+                    '  version: "1.0.0"',
+                    '  updated: "2026-12-20"',
+                    '  dependencies: ""',
+                    "---",
+                    "",
+                    "# Skill",
+                    "",
+                ]
+            ),
+        )
+        for area, filenames in CONTEXT_TREE.items():
+            for filename in filenames:
+                write_file(self.root / "docs" / "context" / area / filename, "")
+        write_file(self.root / ".claude" / "rules" / "project-context.md", "router\n")
+        write_lockfile(
+            self.root,
+            [".claude/skills/validate-harness"],
+            [".claude/rules/project-context.md"],
+        )
+        lock = json.loads((self.root / "crucible-lock.json").read_text(encoding="utf-8"))
+        lock["agentTarget"] = "claude"
+        (self.root / "crucible-lock.json").write_text(json.dumps(lock), encoding="utf-8")
+        self.assertFalse((self.root / ".cursor").exists())
+        result = validate_harness(self.root)
+        self.assertTrue(result["ok"], result["findings"])
 
 
 if __name__ == "__main__":

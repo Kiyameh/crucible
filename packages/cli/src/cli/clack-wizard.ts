@@ -12,6 +12,24 @@ export function createClackWizard(): WizardUi {
     finish(message: string) {
       p.outro(message);
     },
+    async selectAgent() {
+      const value = await p.select({
+        message: "Which agent should this harness target?",
+        options: [
+          { value: "cursor", label: "Cursor", hint: ".cursor/skills and .mdc rules" },
+          { value: "claude", label: "Claude Code", hint: "flat .claude/skills and CLAUDE.md" },
+          { value: "other", label: "Other", hint: ".agents/skills and AGENTS.md" },
+        ],
+      });
+      if (p.isCancel(value) || typeof value === "symbol") {
+        p.cancel("Setup cancelled");
+        return { cancelled: true };
+      }
+      if (value !== "cursor" && value !== "claude" && value !== "other") {
+        return { cancelled: true };
+      }
+      return { cancelled: false, value };
+    },
     async selectCommand(options) {
       const value = await p.select({
         message: "Choose a command",

@@ -1,5 +1,6 @@
 ---
 name: handoff
+category: documentation
 description: Compact the current conversation into a handoff document for another agent to pick up.
 disable-model-invocation: true
 metadata:

@@ -1,5 +1,6 @@
 ---
 name: to-spec
+category: concept
 description: "Turn the current conversation into a spec and publish it to the project spec docs: no interview, just synthesis of what you've already discussed."
 disable-model-invocation: true
 metadata:

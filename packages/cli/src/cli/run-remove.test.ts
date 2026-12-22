@@ -13,9 +13,10 @@ import { SetupCancelled, type RemovableItem, type WizardUi } from "./wizard-ui.t
 function writeSkill(root: string, relativeDir: string, name: string, body: string, dependencies = ""): void {
   const dir = path.join(root, "agents", "skills", relativeDir);
   mkdirSync(dir, { recursive: true });
+  const category = relativeDir.split("/")[0] ?? "unknown";
   writeFileSync(
     path.join(dir, "SKILL.md"),
-    `---\nname: ${name}\ndescription: ${body}\nmetadata:\n  dependencies: "${dependencies}"\n---\n\n${body}\n`,
+    `---\nname: ${name}\ncategory: ${category}\ndescription: ${body}\nmetadata:\n  dependencies: "${dependencies}"\n---\n\n${body}\n`,
   );
 }
 
@@ -384,6 +385,39 @@ test("runRemove TTY does not preselect items", async () => {
       },
     });
     assert.equal(existsSync(path.join(dest, ".cursor/skills/concept/conceptualize/SKILL.md")), true);
+  } finally {
+    rmSync(sourceRoot, { recursive: true, force: true });
+    rmSync(dest, { recursive: true, force: true });
+  }
+});
+
+test("runRemove cannot delete CLAUDE.md or context routers on a Claude install", async () => {
+  const { sourceRoot, catalog } = fixtureSource();
+  const dest = mkdtempSync(path.join(tmpdir(), "crucible-dest-"));
+  const warnings: string[] = [];
+  try {
+    await installHarness({
+      cwd: dest,
+      catalog,
+      sourceRoot,
+      skills: ["conceptualize"],
+      technologies: [],
+      agentTarget: "claude",
+      fetcher: neverFetch,
+    });
+    await runRemove({
+      cwd: dest,
+      skills: [],
+      rules: ["CLAUDE.md", "project-context"],
+      interactive: false,
+      isTty: false,
+      yes: true,
+      wizard: unusedWizard(),
+      warn: (message) => warnings.push(message),
+    });
+    assert.equal(existsSync(path.join(dest, "CLAUDE.md")), true);
+    assert.equal(existsSync(path.join(dest, ".claude/rules/project-context.md")), true);
+    assert.equal(warnings.some((message) => message.includes("CLAUDE.md")), true);
   } finally {
     rmSync(sourceRoot, { recursive: true, force: true });
     rmSync(dest, { recursive: true, force: true });

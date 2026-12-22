@@ -10,17 +10,9 @@ import sys
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
-SKILLS_RELATIVE_DIR = Path(".cursor") / "skills"
-RULES_RELATIVE_DIR = Path(".cursor") / "rules"
 DOCS_RELATIVE_DIR = Path("docs")
+LOCKFILE_NAME = "crucible-lock.json"
 STACK_CATEGORY = "stack"
-
-REQUIRED_RULE_FILES = (
-    "clean-code.mdc",
-    "clean-workflow.mdc",
-    "project-context.mdc",
-    "style-context.mdc",
-)
 
 CONTEXT_TREE = {
     "ecosystem": (
@@ -71,6 +63,7 @@ MIN_DESCRIPTION_WORDS = 3
 ALLOWED_FRONTMATTER_KEYS = {
     "name",
     "description",
+    "category",
     "disable-model-invocation",
     "metadata",
 }
@@ -170,20 +163,46 @@ def parse_dependencies(raw_value: Optional[str]) -> List[str]:
     return [part.strip() for part in raw_value.split(",") if part.strip()]
 
 
-def discover_skill_files(project_root: Path) -> List[Path]:
-    skills_root = project_root / SKILLS_RELATIVE_DIR
-    if not skills_root.is_dir():
+def load_lockfile(project_root: Path) -> Optional[Dict[str, object]]:
+    lock_path = project_root / LOCKFILE_NAME
+    if not lock_path.is_file():
+        return None
+    parsed = json.loads(lock_path.read_text(encoding="utf-8"))
+    if not isinstance(parsed, dict):
+        return None
+    return parsed
+
+
+def lockfile_dests(lockfile: Dict[str, object], kind: str) -> List[str]:
+    installed = lockfile.get("installed")
+    if not isinstance(installed, list):
         return []
-    return sorted(skills_root.rglob("SKILL.md"))
+    dests: List[str] = []
+    for item in installed:
+        if not isinstance(item, dict):
+            continue
+        if item.get("kind") != kind:
+            continue
+        dest = item.get("dest")
+        if isinstance(dest, str) and dest:
+            dests.append(dest)
+    return dests
 
 
-def skill_category(skills_root: Path, skill_file: Path) -> str:
-    return skill_file.parent.relative_to(skills_root).parts[0]
+def discover_skill_files(project_root: Path, lockfile: Optional[Dict[str, object]] = None) -> List[Path]:
+    if lockfile is not None:
+        files: List[Path] = []
+        for dest in lockfile_dests(lockfile, "skill"):
+            skill_file = project_root / dest / "SKILL.md"
+            if skill_file.is_file():
+                files.append(skill_file)
+        return sorted(files)
+    return []
 
 
-def collect_skill_names(project_root: Path) -> Dict[str, Path]:
+def collect_skill_names(project_root: Path, lockfile: Optional[Dict[str, object]] = None) -> Dict[str, Path]:
     names: Dict[str, Path] = {}
-    for skill_file in discover_skill_files(project_root):
+    for skill_file in discover_skill_files(project_root, lockfile):
         text = skill_file.read_text(encoding="utf-8")
         _, top_level, _, _ = parse_frontmatter_block(text)
         name = top_level.get("name") or skill_file.parent.name
@@ -191,30 +210,32 @@ def collect_skill_names(project_root: Path) -> Dict[str, Path]:
     return names
 
 
-def validate_skills(project_root: Path) -> List[Finding]:
+def validate_skills(project_root: Path, lockfile: Optional[Dict[str, object]]) -> List[Finding]:
     findings: List[Finding] = []
-    skills_root = project_root / SKILLS_RELATIVE_DIR
-    relative_skills = str(SKILLS_RELATIVE_DIR)
-
-    if not skills_root.is_dir():
-        findings.append(Finding("skills", relative_skills, "skills directory is missing"))
+    if lockfile is None:
+        findings.append(Finding("lockfile", LOCKFILE_NAME, "lockfile is missing"))
         return findings
 
-    known_names = collect_skill_names(project_root)
-    skill_files = discover_skill_files(project_root)
-    if not skill_files:
-        findings.append(Finding("skills", relative_skills, "no SKILL.md files found"))
-        return findings
-
+    dests = lockfile_dests(lockfile, "skill")
+    known_names = collect_skill_names(project_root, lockfile)
     seen_names: Dict[str, str] = {}
-    for skill_file in skill_files:
-        relative_path = str(skill_file.relative_to(project_root))
-        category = skill_category(skills_root, skill_file)
-        if category == STACK_CATEGORY:
+    for dest in dests:
+        skill_file = project_root / dest / "SKILL.md"
+        if not skill_file.is_file():
+            findings.append(Finding("skills", dest, "SKILL.md is missing"))
             continue
-
+        relative_path = str(skill_file.relative_to(project_root))
         text = skill_file.read_text(encoding="utf-8")
         _, top_level, metadata, parse_errors = parse_frontmatter_block(text)
+        category = top_level.get("category") or ""
+        if not category:
+            parts = Path(dest).parts
+            if dest.startswith(".cursor/skills/") or dest.startswith(".agents/skills/"):
+                category = parts[2] if len(parts) >= 3 else parts[0]
+            else:
+                category = parts[0]
+        if category == STACK_CATEGORY:
+            continue
         for error in parse_errors:
             findings.append(Finding("skills", relative_path, error))
 
@@ -469,27 +490,25 @@ def validate_issues_dir(project_root: Path, issues_dir: Path) -> List[Finding]:
     return findings
 
 
-def validate_rules(project_root: Path) -> List[Finding]:
+def validate_rules(project_root: Path, lockfile: Optional[Dict[str, object]]) -> List[Finding]:
     findings: List[Finding] = []
-    rules_root = project_root / RULES_RELATIVE_DIR
-    if not rules_root.is_dir():
-        findings.append(Finding("rules", ".cursor/rules", "rules directory is missing"))
+    if lockfile is None:
+        findings.append(Finding("lockfile", LOCKFILE_NAME, "lockfile is missing"))
         return findings
 
-    for filename in REQUIRED_RULE_FILES:
-        rule_path = rules_root / filename
+    for dest in lockfile_dests(lockfile, "rule"):
+        rule_path = project_root / dest
         if not rule_path.is_file():
-            findings.append(
-                Finding("rules", f".cursor/rules/{filename}", "required rule file is missing")
-            )
+            findings.append(Finding("rules", dest, "required rule file is missing"))
     return findings
 
 
 def validate_harness(project_root: Path) -> Dict[str, object]:
+    lockfile = load_lockfile(project_root)
     findings = []
-    findings.extend(validate_skills(project_root))
+    findings.extend(validate_skills(project_root, lockfile))
     findings.extend(validate_docs(project_root))
-    findings.extend(validate_rules(project_root))
+    findings.extend(validate_rules(project_root, lockfile))
     serialized = [finding.as_dict() for finding in findings]
     return {
         "ok": not serialized,

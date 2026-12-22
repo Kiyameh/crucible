@@ -1,5 +1,6 @@
 ---
 name: audit-testing
+category: validation
 description: "Audit existing or newly written tests for fragility, anti-patterns, and missing seam coverage against testing-best-practices."
 disable-model-invocation: true
 metadata:

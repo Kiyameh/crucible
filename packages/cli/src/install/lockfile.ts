@@ -2,6 +2,7 @@ import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { contentHashForPath, posixPath } from "./content-hash.ts";
 import { LOCKFILE_NAME } from "./harness-items.ts";
+import { isAgentTarget } from "./agent-target.ts";
 import type { CrucibleLockfile, InstalledItem, ItemKind } from "./types.ts";
 
 const ITEM_KINDS: readonly ItemKind[] = ["skill", "rule", "doc"];
@@ -38,6 +39,9 @@ export function migrateLockfile(raw: RawLockfile, cwd: string): CrucibleLockfile
   }
   if (typeof raw.sourceRevision === "string") {
     lockfile.sourceRevision = raw.sourceRevision;
+  }
+  if (isAgentTarget(raw.agentTarget)) {
+    lockfile.agentTarget = raw.agentTarget;
   }
   return lockfile;
 }
@@ -99,6 +103,7 @@ interface RawLockfile {
   catalogVersion?: unknown;
   installerVersion?: unknown;
   sourceRevision?: unknown;
+  agentTarget?: unknown;
   installed: RawInstalled[];
   failed?: CrucibleLockfile["failed"];
 }

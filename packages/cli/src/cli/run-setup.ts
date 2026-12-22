@@ -4,6 +4,13 @@ import { resolveSkillNames } from "../catalog/resolve-skills.ts";
 import { STACK_CATEGORY } from "../catalog/generate-catalog.ts";
 import type { CrucibleCatalog } from "../catalog/types.ts";
 import { contentHashForPath } from "../install/content-hash.ts";
+import {
+  assertAgentMatchesLockfile,
+  isIndexRuleName,
+  resolveAgentTarget,
+  skillDestForTarget,
+  type AgentTarget,
+} from "../install/agent-target.ts";
 import { isOptionalRuleName, isRouterRuleName } from "../install/harness-items.ts";
 import { readInventory } from "../install/inventory.ts";
 import { installHarness } from "../install/install-harness.ts";
@@ -17,12 +24,16 @@ import type {
 import { buildWizardModel, listContextDocs } from "./wizard-model.ts";
 import { SetupCancelled, type WizardChoice, type WizardRecap, type WizardUi } from "./wizard-ui.ts";
 
+const NON_TTY_AGENT_HINT =
+  "Pass --agent cursor, --agent claude, or --agent other when there is no TTY.";
+
 export interface RunSetupInput {
   cwd: string;
   skills: readonly string[];
   technologies: readonly string[];
   rules?: readonly string[];
   docs?: readonly string[];
+  agentTarget?: AgentTarget;
   interactive: boolean;
   isTty?: boolean;
   skipConfirm?: boolean;
@@ -59,13 +70,24 @@ export async function runSetup(input: RunSetupInput): Promise<InstallHarnessResu
 
   const catalog = await input.loadCatalog();
   const inventory = readInventory(input.cwd);
+  const lockedTarget = inventory.lockfile ? resolveAgentTarget(inventory.lockfile.agentTarget) : undefined;
+  if (!input.interactive && input.agentTarget === undefined && lockedTarget === undefined) {
+    throw new Error(NON_TTY_AGENT_HINT);
+  }
+  const matched = assertAgentMatchesLockfile(input.agentTarget, lockedTarget);
   let previousLockfile = inventory.lockfile;
   let unmanagedDests = new Set<string>();
 
   if (inventory.orphans.length > 0) {
     const decision = await decideOrphans(input, inventory.orphans, isTty);
     if (decision === "adopt") {
-      const adopted = adoptMatchingOrphans(input, catalog, inventory.orphans, previousLockfile);
+      const adopted = adoptMatchingOrphans(
+        input,
+        catalog,
+        inventory.orphans,
+        previousLockfile,
+        matched ?? lockedTarget ?? "cursor",
+      );
       previousLockfile = adopted.lockfile;
       unmanagedDests = adopted.unmanaged;
     } else {
@@ -77,9 +99,13 @@ export async function runSetup(input: RunSetupInput): Promise<InstallHarnessResu
   let technologies = [...input.technologies];
   let rules = [...(input.rules ?? [])];
   let docs = [...(input.docs ?? [])];
+  let agentTarget = matched;
 
   if (input.interactive) {
     input.wizard.start?.();
+    if (agentTarget === undefined) {
+      agentTarget = await promptAgent(input.wizard);
+    }
     const selection = await promptWizard(catalog, input.sourceRoot, input.wizard, previousLockfile);
     skills = selection.skills;
     technologies = selection.technologies;
@@ -102,6 +128,7 @@ export async function runSetup(input: RunSetupInput): Promise<InstallHarnessResu
     cwd: input.cwd,
     catalog,
     sourceRoot: input.sourceRoot,
+    agentTarget: agentTarget ?? "cursor",
     skills,
     technologies,
     rules,
@@ -143,12 +170,13 @@ function adoptMatchingOrphans(
   catalog: CrucibleCatalog,
   orphans: readonly OrphanItem[],
   previous: CrucibleLockfile | null,
+  agentTarget: AgentTarget,
 ): { lockfile: CrucibleLockfile; unmanaged: Set<string> } {
   const installed = [...(previous?.installed ?? [])];
   const unmanaged = new Set<string>();
   const pin = input.sourceRevision ?? null;
   for (const orphan of orphans) {
-    const matched = matchOrphan(catalog, orphan, pin);
+    const matched = matchOrphan(catalog, orphan, pin, agentTarget);
     const abs = path.join(input.cwd, orphan.dest);
     if (!matched || !existsSync(abs)) {
       unmanaged.add(orphan.dest);
@@ -171,18 +199,25 @@ function adoptMatchingOrphans(
   };
 }
 
+async function promptAgent(wizard: WizardUi): Promise<AgentTarget> {
+  if (!wizard.selectAgent) {
+    throw new Error("Interactive setup needs a selectAgent wizard prompt.");
+  }
+  return unwrap(await wizard.selectAgent(), "cancel");
+}
+
 function matchOrphan(
   catalog: CrucibleCatalog,
   orphan: OrphanItem,
   pin: string | null,
+  agentTarget: AgentTarget,
 ): Omit<InstalledItem, "contentHash"> | undefined {
   if (orphan.kind === "skill") {
     const skill = catalog.skills.find((item) => item.name === orphan.name);
     if (!skill) {
       return undefined;
     }
-    const dest =
-      skill.origin.kind === "third_party" ? skill.origin.dest : `.cursor/skills/${skill.origin.path}`.replaceAll("\\", "/");
+    const dest = skillDestForTarget(agentTarget, skill);
     return {
       kind: "skill",
       name: skill.name,
@@ -191,7 +226,10 @@ function matchOrphan(
       pin: skill.origin.kind === "third_party" ? skill.origin.pin : pin,
     };
   }
-  if (orphan.kind === "rule" && (isRouterRuleName(orphan.name) || isOptionalRuleName(orphan.name))) {
+  if (
+    orphan.kind === "rule" &&
+    (isRouterRuleName(orphan.name) || isOptionalRuleName(orphan.name) || isIndexRuleName(orphan.name))
+  ) {
     return {
       kind: "rule",
       name: orphan.name,

@@ -1,5 +1,6 @@
 ---
 name: react-native-skills
+category: stack
 description:
   React Native and Expo best practices for building performant mobile apps. Use
   when building React Native components, optimizing list performance,

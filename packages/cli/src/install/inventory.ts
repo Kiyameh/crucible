@@ -3,10 +3,15 @@ import path from "node:path";
 import { posixPath } from "./content-hash.ts";
 import { readLockfile } from "./lockfile.ts";
 import {
+  AGENTS_RULES_POSIX,
+  AGENTS_SKILLS_POSIX,
+  CLAUDE_RULES_POSIX,
+  CLAUDE_SKILLS_POSIX,
   CURSOR_RULES,
   CURSOR_SKILLS,
   PROJECT_DOCS,
 } from "../template-layout.ts";
+import { INDEX_RULE_NAMES } from "./agent-target.ts";
 import type { CrucibleLockfile, InstalledItem, ItemKind, OrphanItem } from "./types.ts";
 
 const CONTEXT_ROOT = path.join(PROJECT_DOCS, "context");
@@ -52,50 +57,69 @@ function rawHasKind(cwd: string): boolean {
   }
 }
 
+const SKILL_ROOTS = [CURSOR_SKILLS, CLAUDE_SKILLS_POSIX, AGENTS_SKILLS_POSIX] as const;
+const RULE_ROOTS = [CURSOR_RULES, CLAUDE_RULES_POSIX, AGENTS_RULES_POSIX] as const;
+
 function listHarnessItems(cwd: string): OrphanItem[] {
-  return [...listSkillItems(cwd), ...listRuleItems(cwd), ...listDocItems(cwd)];
+  return [...listSkillItems(cwd), ...listRuleItems(cwd), ...listIndexItems(cwd), ...listDocItems(cwd)];
 }
 
 function listSkillItems(cwd: string): OrphanItem[] {
-  const skillsRoot = path.join(cwd, CURSOR_SKILLS);
-  if (!existsSync(skillsRoot) || !statSync(skillsRoot).isDirectory()) {
-    return [];
-  }
   const items: OrphanItem[] = [];
-  for (const file of listFilesNamed(skillsRoot, SKILL_FILENAME)) {
-    const relativeDir = posixPath(path.relative(skillsRoot, path.dirname(file)));
-    if (!relativeDir || relativeDir === ".") {
+  for (const skillsRootRel of SKILL_ROOTS) {
+    const skillsRoot = path.join(cwd, skillsRootRel);
+    if (!existsSync(skillsRoot) || !statSync(skillsRoot).isDirectory()) {
       continue;
     }
-    const dest = posixPath(path.join(CURSOR_SKILLS, relativeDir));
-    items.push({
-      kind: "skill",
-      name: skillNameFromFile(file, relativeDir),
-      dest,
-    });
+    for (const file of listFilesNamed(skillsRoot, SKILL_FILENAME)) {
+      const relativeDir = posixPath(path.relative(skillsRoot, path.dirname(file)));
+      if (!relativeDir || relativeDir === ".") {
+        continue;
+      }
+      const dest = posixPath(path.join(skillsRootRel, relativeDir));
+      items.push({
+        kind: "skill",
+        name: skillNameFromFile(file, relativeDir),
+        dest,
+      });
+    }
   }
   return items;
 }
 
 function listRuleItems(cwd: string): OrphanItem[] {
-  const rulesRoot = path.join(cwd, CURSOR_RULES);
-  if (!existsSync(rulesRoot) || !statSync(rulesRoot).isDirectory()) {
-    return [];
-  }
   const items: OrphanItem[] = [];
-  for (const entry of readdirSync(rulesRoot, { withFileTypes: true })) {
-    if (!entry.isFile()) {
+  for (const rulesRootRel of RULE_ROOTS) {
+    const rulesRoot = path.join(cwd, rulesRootRel);
+    if (!existsSync(rulesRoot) || !statSync(rulesRoot).isDirectory()) {
       continue;
     }
-    if (!entry.name.endsWith(".mdc") && !entry.name.endsWith(".md")) {
+    for (const entry of readdirSync(rulesRoot, { withFileTypes: true })) {
+      if (!entry.isFile()) {
+        continue;
+      }
+      if (!entry.name.endsWith(".mdc") && !entry.name.endsWith(".md")) {
+        continue;
+      }
+      const dest = posixPath(path.join(rulesRootRel, entry.name));
+      items.push({
+        kind: "rule",
+        name: entry.name.replace(/\.(mdc|md)$/, ""),
+        dest,
+      });
+    }
+  }
+  return items;
+}
+
+function listIndexItems(cwd: string): OrphanItem[] {
+  const items: OrphanItem[] = [];
+  for (const name of INDEX_RULE_NAMES) {
+    const abs = path.join(cwd, name);
+    if (!existsSync(abs) || !statSync(abs).isFile()) {
       continue;
     }
-    const dest = posixPath(path.join(CURSOR_RULES, entry.name));
-    items.push({
-      kind: "rule",
-      name: entry.name.replace(/\.(mdc|md)$/, ""),
-      dest,
-    });
+    items.push({ kind: "rule", name, dest: name });
   }
   return items;
 }
@@ -168,10 +192,20 @@ function walkFiles(root: string, visit: (file: string) => void): void {
 
 export function kindOfDest(dest: string): ItemKind | undefined {
   const posix = posixPath(dest);
-  if (posix.startsWith(".cursor/skills/")) {
+  if (
+    posix.startsWith(".cursor/skills/") ||
+    posix.startsWith(".claude/skills/") ||
+    posix.startsWith(".agents/skills/")
+  ) {
     return "skill";
   }
-  if (posix.startsWith(".cursor/rules/")) {
+  if (
+    posix.startsWith(".cursor/rules/") ||
+    posix.startsWith(".claude/rules/") ||
+    posix.startsWith(".agents/rules/") ||
+    posix === "CLAUDE.md" ||
+    posix === "AGENTS.md"
+  ) {
     return "rule";
   }
   if (posix.startsWith("docs/context/")) {

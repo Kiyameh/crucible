@@ -1,5 +1,6 @@
 ---
 name: validate-code-quality
+category: validation
 description: Discover and run the project's lint, format, test, typecheck, and related quality scripts, then summarize their findings. Use when asked to validate code quality, run project checks, or verify lint, format, tests, or types.
 metadata:
   version: "1.0.0"

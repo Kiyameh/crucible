@@ -1,3 +1,4 @@
+import { isAgentTarget, type AgentTarget } from "../install/agent-target.ts";
 import { splitCsv } from "./split-csv.ts";
 
 export type CliCommand = "install" | "update" | "remove" | "propose";
@@ -27,6 +28,7 @@ export interface ParsedCliArgs {
   target: string;
   source?: string;
   catalog?: string;
+  agent?: AgentTarget;
 }
 
 export function parseArgs(argv: readonly string[]): ParsedCliArgs {
@@ -66,6 +68,12 @@ export function parseArgs(argv: readonly string[]): ParsedCliArgs {
   }
   if (flags.catalog) {
     parsed.catalog = flags.catalog;
+  }
+  if (flags.agent !== undefined) {
+    if (!isAgentTarget(flags.agent)) {
+      throw new Error(`Unknown --agent: ${flags.agent}. Use cursor, claude, or other.`);
+    }
+    parsed.agent = flags.agent;
   }
   return parsed;
 }

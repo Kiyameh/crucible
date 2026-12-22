@@ -1,4 +1,7 @@
 import path from "node:path";
+import type { CrucibleCatalog } from "../catalog/types.ts";
+import { assertAgentMatchesLockfile, resolveAgentTarget, type AgentTarget } from "../install/agent-target.ts";
+import { readLockfile } from "../install/lockfile.ts";
 import { listProposeItems, type ProposeItem } from "../propose/map-harness-paths.ts";
 import {
   openProposePullRequest,
@@ -19,6 +22,8 @@ export interface RunProposeInput {
   remote: string;
   openPullRequest?: (input: OpenProposePullRequestInput) => Promise<OpenProposePullRequestResult>;
   spawnSync?: OpenProposePullRequestInput["spawnSync"];
+  catalog?: CrucibleCatalog;
+  agentTarget?: AgentTarget;
 }
 
 export interface ProposeResult {
@@ -43,7 +48,11 @@ export async function runPropose(input: RunProposeInput): Promise<ProposeResult>
     throw new Error(NON_TTY_HINT);
   }
 
-  const items = listProposeItems(input.cwd);
+  const lockfile = readLockfile(input.cwd);
+  if (lockfile) {
+    assertAgentMatchesLockfile(input.agentTarget, resolveAgentTarget(lockfile.agentTarget));
+  }
+  const items = listProposeItems(input.cwd, input.catalog ? { catalog: input.catalog } : undefined);
   if (items.length === 0) {
     throw new Error(NO_OWN);
   }

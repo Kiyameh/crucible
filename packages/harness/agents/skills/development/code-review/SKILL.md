@@ -1,5 +1,6 @@
 ---
 name: code-review
+category: development
 description: Review a diff from a fixed point on Standards and Spec. Use when reviewing a branch, PR, work in progress, or changes since a commit, branch, or tag.
 metadata:
   version: "1.0.1"

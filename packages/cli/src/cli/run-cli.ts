@@ -27,8 +27,11 @@ Commands:
 With a TTY and no command, a command menu lists install, update, remove, and propose.
 
 install: with a TTY and no selection flags, an interactive menu (arrows, space,
-enter) asks for skills by phase (including config, tools, documentation, and
-core), optional rules (clean-code, clean-workflow), and each docs/context file.
+enter) asks for the agent target first (cursor, claude, or other), then skills
+by phase (including config, tools, documentation, and core), optional rules
+(clean-code, clean-workflow), and each docs/context file. --agent skips that
+selector. Non-TTY install requires --agent unless the lockfile already has
+agentTarget (missing field means cursor).
 Selected skills install with their dependencies. Routers (project-context,
 style-context) always install. Always-on skill categories do not. Unselected
 context files are absent. Existing skills and rules preview before overwrite.
@@ -54,6 +57,10 @@ Without a TTY, pass a command and its flags. --yes applies without preview
 and is valid only without a TTY.
 
 Options:
+  --agent cursor|claude|other
+                          Install dest layout. Required without a TTY when the
+                          lockfile has no agentTarget. Aborts if it disagrees
+                          with the lockfile.
   --skills <csv>          Comma-separated skill names
   --technologies <csv>    Comma-separated technology ids (install)
   --rules <csv>           Optional rules: clean-code, clean-workflow
@@ -126,10 +133,14 @@ export async function runCli(input: RunCliInput): Promise<void> {
         ...(args.yes ? { yes: true } : {}),
         wizard: input.wizard,
         warn: input.warn,
+        ...(args.agent !== undefined ? { agentTarget: args.agent } : {}),
       });
       result = { lockfile: removed.lockfile };
       summary = formatRemoveSummary(removed.lockfile, args.target, removed.removed);
     } else if (command === "propose") {
+      const bundledCatalog = path.join(input.packageRoot, "catalog", "crucible-catalog.json");
+      const catalogSource =
+        args.catalog ?? (existsSync(bundledCatalog) ? bundledCatalog : input.defaultCatalogUrl);
       const proposed = await (input.runPropose ?? defaultRunPropose)({
         cwd: args.target,
         skills: args.skills,
@@ -140,6 +151,8 @@ export async function runCli(input: RunCliInput): Promise<void> {
         wizard: input.wizard,
         warn: input.warn,
         remote: canonicalRemote(input.packageRoot),
+        catalog: await input.loadCatalog(catalogSource),
+        ...(args.agent !== undefined ? { agentTarget: args.agent } : {}),
       });
       if (args.interactive) {
         input.wizard.finish?.(formatProposeSummary(proposed.url));
@@ -176,6 +189,7 @@ export async function runCli(input: RunCliInput): Promise<void> {
         const updated = await (input.runUpdate ?? defaultRunUpdate)({
           ...shared,
           ...(args.all ? { all: true } : {}),
+          ...(args.agent !== undefined ? { agentTarget: args.agent } : {}),
         });
         result = { lockfile: updated.lockfile };
         summary = formatUpdateSummary(updated.lockfile, args.target, updated.applied);
@@ -184,6 +198,7 @@ export async function runCli(input: RunCliInput): Promise<void> {
           ...shared,
           technologies: args.technologies,
           docs: args.docs,
+          ...(args.agent !== undefined ? { agentTarget: args.agent } : {}),
         });
         summary = formatInteractiveSummary(result.lockfile, args.target);
       }

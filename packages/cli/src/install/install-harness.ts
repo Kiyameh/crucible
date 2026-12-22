@@ -5,7 +5,9 @@ import type { CatalogSkill } from "../catalog/types.ts";
 import { SetupCancelled } from "../cli/wizard-ui.ts";
 import { PROJECT_DOCS } from "../template-layout.ts";
 import { contentHashForPath, posixPath } from "./content-hash.ts";
+import { resolveAgentTarget } from "./agent-target.ts";
 import { isOptionalRuleName, OPTIONAL_RULE_NAMES, ROUTER_RULE_NAMES } from "./harness-items.ts";
+import { planIndexItem, writeIndexItem } from "./index-file.ts";
 import {
   classifyRule,
   classifySkill,
@@ -14,6 +16,7 @@ import {
   writePlannedItem,
 } from "./harness-ops.ts";
 import { readLockfile, writeLockfile } from "./lockfile.ts";
+import { mergeByDest, mergeInstalled } from "./merge-installed.ts";
 import { resolveInsideRoot } from "./paths.ts";
 import type {
   CrucibleLockfile,
@@ -32,6 +35,8 @@ export async function installHarness(input: InstallHarnessInput): Promise<Instal
   const pin = input.sourceRevision ?? null;
   const previousLockfile = input.previousLockfile === undefined ? readLockfile(input.cwd) : input.previousLockfile;
   const previous = mergeByDest(previousLockfile?.installed ?? []);
+  const agentTarget = resolveAgentTarget(input.agentTarget ?? previousLockfile?.agentTarget);
+  const context = { agentTarget, catalog: input.catalog };
 
   const { ops: skillOps, failed } = await collectSkillOps({
     cwd: input.cwd,
@@ -40,6 +45,7 @@ export async function installHarness(input: InstallHarnessInput): Promise<Instal
     fetcher: input.fetcher,
     unmanagedDests: unmanaged,
     pin,
+    context,
     ...(input.warn ? { warn: input.warn } : {}),
   });
   const ruleOps = collectRuleOps({
@@ -47,13 +53,23 @@ export async function installHarness(input: InstallHarnessInput): Promise<Instal
     names: selectedRules,
     unmanagedDests: unmanaged,
     pin,
+    context,
   });
 
-  const plannedSkills = skillOps.map((op) => classifySkill(input.cwd, op));
-  const plannedRules = ruleOps.map((op) => classifyRule(input.cwd, op));
+  const plannedSkills = skillOps.map((op) => classifySkill(input.cwd, op, context));
+  const plannedRules = ruleOps.map((op) => classifyRule(input.cwd, op, context));
+  const indexPlan = planIndexItem({
+    cwd: input.cwd,
+    agentTarget,
+    unmanagedDests: unmanaged,
+    pin,
+  });
   const existingPlans: PreviewPlanItem[] = [...plannedSkills, ...plannedRules]
     .filter((item) => item.status !== "new")
     .map((item) => item.plan);
+  if (indexPlan && indexPlan.status !== "new") {
+    existingPlans.push(indexPlan.plan);
+  }
 
   const approvedDests = await approveExisting(input, existingPlans);
   const writes = [...plannedSkills, ...plannedRules].filter((item) => {
@@ -69,7 +85,7 @@ export async function installHarness(input: InstallHarnessInput): Promise<Instal
   const thisRun: InstalledItem[] = [];
   for (const item of [...plannedSkills, ...plannedRules]) {
     if (writes.includes(item)) {
-      thisRun.push(writePlannedItem(input.cwd, item));
+      thisRun.push(writePlannedItem(input.cwd, item, context));
       continue;
     }
     if (item.status === "changed") {
@@ -91,6 +107,24 @@ export async function installHarness(input: InstallHarnessInput): Promise<Instal
       pin: item.pin,
       contentHash: contentHashForPath(destAbs),
     });
+  }
+
+  if (indexPlan) {
+    if (indexPlan.status === "new" || (indexPlan.status === "changed" && approvedDests.has(indexPlan.dest))) {
+      thisRun.push(writeIndexItem(input.cwd, indexPlan));
+    } else if (indexPlan.status === "unchanged" || indexPlan.status === "changed") {
+      const previousItem = previous.get(indexPlan.dest);
+      thisRun.push(
+        previousItem ?? {
+          kind: "rule",
+          name: indexPlan.name,
+          origin: "own",
+          dest: indexPlan.dest,
+          pin: indexPlan.pin,
+          contentHash: indexPlan.contentHash,
+        },
+      );
+    }
   }
 
   for (const docId of selectedDocs) {
@@ -130,6 +164,7 @@ export async function installHarness(input: InstallHarnessInput): Promise<Instal
   const installed = mergeInstalled(previous, thisRun);
   const lockfile: CrucibleLockfile = {
     catalogVersion: input.catalog.version,
+    agentTarget,
     installed,
     failed,
     ...(input.installerVersion !== undefined ? { installerVersion: input.installerVersion } : {}),
@@ -223,22 +258,6 @@ function resolveSelectedRules(input: InstallHarnessInput): string[] {
 
 function resolveSelectedDocs(input: InstallHarnessInput): string[] {
   return [...new Set(input.docs ?? [])];
-}
-
-function mergeByDest(items: readonly InstalledItem[]): Map<string, InstalledItem> {
-  const map = new Map<string, InstalledItem>();
-  for (const item of items) {
-    map.set(item.dest, item);
-  }
-  return map;
-}
-
-function mergeInstalled(previous: Map<string, InstalledItem>, thisRun: InstalledItem[]): InstalledItem[] {
-  const merged = new Map(previous);
-  for (const item of thisRun) {
-    merged.set(item.dest, item);
-  }
-  return [...merged.values()].sort((left, right) => left.dest.localeCompare(right.dest));
 }
 
 function isEmptyFile(absPath: string): boolean {

@@ -1,5 +1,6 @@
 ---
 name: typescript-conventions
+category: stack
 description: Convenciones de código y documentación de TypeScript
 metadata:
   version: "1.0.0"

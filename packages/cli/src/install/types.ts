@@ -1,4 +1,7 @@
 import type { CrucibleCatalog } from "../catalog/types.ts";
+import type { AgentTarget } from "./agent-target.ts";
+
+export type { AgentTarget };
 
 export interface FetchedSkillTree {
   files: Record<string, string | Buffer>;
@@ -36,6 +39,7 @@ export interface CrucibleLockfile {
   catalogVersion: string;
   installerVersion?: string;
   sourceRevision?: string;
+  agentTarget?: AgentTarget;
   installed: InstalledItem[];
   failed: FailedThirdPartyRecord[];
 }
@@ -71,6 +75,7 @@ export interface InstallHarnessInput {
   cwd: string;
   catalog: CrucibleCatalog;
   sourceRoot: string;
+  agentTarget?: AgentTarget;
   skills: readonly string[];
   technologies: readonly string[];
   rules?: readonly string[];

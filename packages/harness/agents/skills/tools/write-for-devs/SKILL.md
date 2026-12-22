@@ -1,5 +1,6 @@
 ---
 name: write-for-devs
+category: tools
 description: >
   "Write brief, pragmatic prose for developers: concepts and tradeoffs, not code tours. Use when summarizing research, explaining a design, or drafting notes a senior engineer will read."
 metadata:

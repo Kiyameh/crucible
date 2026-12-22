@@ -1,6 +1,7 @@
 import { existsSync, rmSync } from "node:fs";
 import { readInventory } from "../install/inventory.ts";
-import { isRouterRuleName } from "../install/harness-items.ts";
+import { assertAgentMatchesLockfile, isIndexRuleName, resolveAgentTarget, type AgentTarget } from "../install/agent-target.ts";
+import { isProtectedRuleName, isRouterRuleName } from "../install/harness-items.ts";
 import { writeLockfile } from "../install/lockfile.ts";
 import { resolveInsideRoot } from "../install/paths.ts";
 import type { CrucibleLockfile, InstalledItem } from "../install/types.ts";
@@ -16,6 +17,7 @@ export interface RunRemoveInput {
   yes?: boolean;
   wizard: WizardUi;
   warn?: (message: string) => void;
+  agentTarget?: AgentTarget;
 }
 
 export interface RemoveHarnessResult {
@@ -49,6 +51,7 @@ export async function runRemove(input: RunRemoveInput): Promise<RemoveHarnessRes
   if (inventory.lockfile === null) {
     throw new Error(NO_LOCKFILE);
   }
+  assertAgentMatchesLockfile(input.agentTarget, resolveAgentTarget(inventory.lockfile.agentTarget));
   const managed = inventory.lockfile.installed.filter(
     (item) => item.kind === "skill" || item.kind === "rule",
   );
@@ -88,7 +91,7 @@ function isRemovable(item: InstalledItem): boolean {
     return true;
   }
   if (item.kind === "rule") {
-    return !isRouterRuleName(item.name);
+    return !isProtectedRuleName(item.name);
   }
   return false;
 }
@@ -135,7 +138,7 @@ function selectRemoval(
     dests.add(item.dest);
   }
   for (const name of input.rules ?? []) {
-    if (isRouterRuleName(name)) {
+    if (isRouterRuleName(name) || isIndexRuleName(name)) {
       input.warn?.(`Cannot remove context router: ${name}`);
       continue;
     }

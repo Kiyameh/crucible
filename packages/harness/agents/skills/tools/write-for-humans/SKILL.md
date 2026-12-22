@@ -1,5 +1,6 @@
 ---
 name: write-for-humans
+category: tools
 description: "Rewrite or draft prose so it reads human, not like a chatbot. Use when humanizing, editing, or writing human-facing text in Spanish or English."
 metadata:
   version: "1.0.0"

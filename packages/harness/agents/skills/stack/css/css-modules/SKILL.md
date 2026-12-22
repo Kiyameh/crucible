@@ -1,5 +1,6 @@
 ---
 name: css-modules
+category: stack
 description: Convenciones de CSS Modules. Usar al crear o editar archivos `.module.css` y al cablear clases en componentes.
 metadata:
   version: "1.0.0"

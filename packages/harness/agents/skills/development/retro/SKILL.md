@@ -1,5 +1,6 @@
 ---
 name: retro
+category: development
 description: "Conduct a coding session retrospective to uncover friction, missing guardrails, and documentation gaps across rules, context-store, knowledge-store, and skills. Use when closing a feature or the user asks for a retrospective."
 metadata:
   version: "1.0.1"

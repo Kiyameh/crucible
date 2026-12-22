@@ -1,4 +1,5 @@
 import type { OrphanItem, PreviewDecision, PreviewPlanItem } from "../install/types.ts";
+import type { AgentTarget } from "../install/agent-target.ts";
 import type { WizardDoc, WizardRule, WizardSkill, WizardTechnology } from "./wizard-model.ts";
 
 export interface WizardRecap {
@@ -33,6 +34,7 @@ export interface ProposeWizardItem {
 
 export interface WizardUi {
   selectCommand?(options: readonly WizardCommandOption[]): Promise<WizardChoice<string>>;
+  selectAgent?(): Promise<WizardChoice<AgentTarget>>;
   selectSkills(
     phaseId: string,
     options: readonly WizardSkill[],

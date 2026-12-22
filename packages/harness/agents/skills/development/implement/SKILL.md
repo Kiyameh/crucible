@@ -1,5 +1,6 @@
 ---
 name: implement
+category: development
 description: "Implement a piece of work based on a spec or set of issues"
 disable-model-invocation: true
 metadata:

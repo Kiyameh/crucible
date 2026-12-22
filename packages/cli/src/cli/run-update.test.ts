@@ -14,9 +14,10 @@ import { SetupCancelled, type WizardUi } from "./wizard-ui.ts";
 function writeSkill(root: string, relativeDir: string, name: string, body: string, dependencies = ""): void {
   const dir = path.join(root, "agents", "skills", relativeDir);
   mkdirSync(dir, { recursive: true });
+  const category = relativeDir.split("/")[0] ?? "unknown";
   writeFileSync(
     path.join(dir, "SKILL.md"),
-    `---\nname: ${name}\ndescription: ${body}\nmetadata:\n  dependencies: "${dependencies}"\n---\n\n${body}\n`,
+    `---\nname: ${name}\ncategory: ${category}\ndescription: ${body}\nmetadata:\n  dependencies: "${dependencies}"\n---\n\n${body}\n`,
   );
 }
 
@@ -567,6 +568,40 @@ test("runUpdate does not overwrite destiled items whose lockfile hash still matc
     });
     assert.equal(seen?.find((item) => item.name === "conceptualize")?.status, "unchanged");
     assert.equal(fileContents(dest, ".cursor/skills/concept/conceptualize/SKILL.md"), "destiled locally");
+  } finally {
+    rmSync(sourceRoot, { recursive: true, force: true });
+    rmSync(dest, { recursive: true, force: true });
+  }
+});
+
+test("runUpdate refreshes the Claude index block for the locked target", async () => {
+  const { sourceRoot, catalog } = fixtureSource();
+  const dest = mkdtempSync(path.join(tmpdir(), "crucible-dest-"));
+  try {
+    await installHarness({
+      cwd: dest,
+      catalog,
+      sourceRoot,
+      skills: ["conceptualize"],
+      technologies: [],
+      agentTarget: "claude",
+      fetcher: neverFetch,
+    });
+    writeFile(dest, "CLAUDE.md", "<!-- crucible-rules -->\nstale\n<!-- /crucible-rules -->\n");
+    await runUpdate({
+      cwd: dest,
+      skills: ["conceptualize"],
+      all: false,
+      interactive: false,
+      isTty: false,
+      yes: true,
+      loadCatalog: async () => catalog,
+      sourceRoot,
+      fetcher: neverFetch,
+      wizard: unusedWizard(),
+    });
+    assert.match(fileContents(dest, "CLAUDE.md"), /\.claude\/rules\/project-context\.md/);
+    assert.equal(fileContents(dest, "CLAUDE.md").includes("stale"), false);
   } finally {
     rmSync(sourceRoot, { recursive: true, force: true });
     rmSync(dest, { recursive: true, force: true });

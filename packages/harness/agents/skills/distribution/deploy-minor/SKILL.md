@@ -1,5 +1,6 @@
 ---
 name: deploy-minor
+category: distribution
 description: Release a minor version after quality checks and a clean tree, then commit and push. Use when asked to deploy, ship, or release a minor.
 metadata:
   version: "1.0.0"

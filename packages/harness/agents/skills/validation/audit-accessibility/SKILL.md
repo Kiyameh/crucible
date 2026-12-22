@@ -1,5 +1,6 @@
 ---
 name: audit-accessibility
+category: validation
 description: Audit a whole project or named views for WCAG 2.1 AA against accessibility-guidelines. Use when asked to review accessibility of a site, pages, screens, routes, or UI components.
 metadata:
   version: "1.0.0"

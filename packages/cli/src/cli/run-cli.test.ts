@@ -91,6 +91,7 @@ test("runCli --help prints usage and does not install", async () => {
   assert.match(stdout, /remove/);
   assert.match(stdout, /propose/);
   assert.match(stdout, /command menu/i);
+  assert.match(stdout, /--agent/);
   assert.match(stdout, /--skills/);
   assert.match(stdout, /--technologies/);
   assert.match(stdout, /--rules/);

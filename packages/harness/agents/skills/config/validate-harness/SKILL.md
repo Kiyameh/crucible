@@ -1,5 +1,6 @@
 ---
 name: validate-harness
+category: config
 description: Validate harness format for skills, docs, and rules. Use when checking a project harness, auditing skill metadata, or verifying docs and rules structure.
 metadata:
   version: "1.1.0"
@@ -9,7 +10,7 @@ metadata:
 
 # Validate Harness
 
-Check that the current project harness matches the crucible format. Skip every skill under `.cursor/skills/stack/`.
+Check that the current project harness matches the crucible format. Read `crucible-lock.json` and validate each `installed[].dest` for this `agentTarget` (missing field means cursor). Skip skills whose `category` / catalog phase is `stack`. A missing lockfile is an error.
 
 Run from this skill folder:
 
@@ -64,14 +65,7 @@ Done when the docs findings are collected.
 
 ## 4. Rules
 
-`.cursor/rules/` must exist and include at least:
-
-- `clean-code.mdc`
-- `clean-workflow.mdc`
-- `project-context.mdc`
-- `style-context.mdc`
-
-Extra rule files and edits inside those files are allowed.
+Each lockfile rule dest must exist. Do not require a `.cursor/rules` tree when `agentTarget` is `claude` or `other`. Optional rules that are not installed are not required. Extra rule files and edits inside those files are allowed.
 
 Done when the rules findings are collected.
 

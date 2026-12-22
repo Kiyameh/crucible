@@ -1,5 +1,6 @@
 import type { CatalogSkill, CrucibleCatalog } from "../catalog/types.ts";
 import { SetupCancelled } from "../cli/wizard-ui.ts";
+import { assertAgentMatchesLockfile, isIndexRuleName, resolveAgentTarget, type AgentTarget } from "./agent-target.ts";
 import {
   classifyRuleAgainstHash,
   classifySkillAgainstHash,
@@ -8,7 +9,9 @@ import {
   writePlannedItem,
   type PlannedItem,
 } from "./harness-ops.ts";
+import { planIndexItem, writeIndexItem } from "./index-file.ts";
 import { writeLockfile } from "./lockfile.ts";
+import { mergeByDest, mergeInstalled } from "./merge-installed.ts";
 import type {
   CrucibleLockfile,
   InstallHarnessResult,
@@ -35,6 +38,7 @@ export interface UpdateHarnessInput {
   warn?: (message: string) => void;
   installerVersion?: string;
   sourceRevision?: string;
+  agentTarget?: AgentTarget;
 }
 
 export interface UpdateHarnessResult extends InstallHarnessResult {
@@ -47,6 +51,10 @@ export async function updateHarness(input: UpdateHarnessInput): Promise<UpdateHa
   }
   const unmanaged = input.unmanagedDests ?? new Set<string>();
   const pin = input.sourceRevision ?? null;
+  const agentTarget = resolveAgentTarget(
+    assertAgentMatchesLockfile(input.agentTarget, resolveAgentTarget(input.previousLockfile.agentTarget)),
+  );
+  const context = { agentTarget, catalog: input.catalog };
   const previous = mergeByDest(input.previousLockfile.installed);
   const managed = input.previousLockfile.installed.filter(
     (item) => (item.kind === "skill" || item.kind === "rule") && !unmanaged.has(item.dest),
@@ -67,31 +75,51 @@ export async function updateHarness(input: UpdateHarnessInput): Promise<UpdateHa
     fetcher: input.fetcher,
     unmanagedDests: unmanaged,
     pin,
+    context,
     ...(input.warn ? { warn: input.warn } : {}),
   });
   const ruleOps = collectRuleOps({
     sourceRoot: input.sourceRoot,
-    names: collectFrom.filter((item) => item.kind === "rule").map((item) => item.name),
+    names: collectFrom
+      .filter((item) => item.kind === "rule" && !isIndexRuleName(item.name))
+      .map((item) => item.name),
     unmanagedDests: unmanaged,
     pin,
+    context,
   });
 
   const plannedSkills = skillOps.map((op) =>
-    classifySkillAgainstHash(input.cwd, op, previous.get(op.destRel)?.contentHash ?? ""),
+    classifySkillAgainstHash(input.cwd, op, previous.get(op.destRel)?.contentHash ?? "", context),
   );
   const plannedRules = ruleOps.map((op) =>
-    classifyRuleAgainstHash(input.cwd, op, previous.get(op.destRel)?.contentHash ?? ""),
+    classifyRuleAgainstHash(input.cwd, op, previous.get(op.destRel)?.contentHash ?? "", context),
   );
   const planned: PlannedItem[] = [...plannedSkills, ...plannedRules];
+  const indexPlan = planIndexItem({
+    cwd: input.cwd,
+    agentTarget,
+    unmanagedDests: unmanaged,
+    pin,
+  });
   const plans = planned.map((item) => item.plan);
+  if (indexPlan) {
+    plans.push(indexPlan.plan);
+  }
 
   const approvedDests = await approveUpdate(input, plans, planned, managed);
+  if (indexPlan && !input.interactive && indexPlan.status !== "unchanged") {
+    approvedDests.add(indexPlan.dest);
+  }
   const writes = planned.filter((item) => approvedDests.has(item.plan.dest));
-  const thisRun = writes.map((item) => writePlannedItem(input.cwd, item));
+  const thisRun = writes.map((item) => writePlannedItem(input.cwd, item, context));
+  if (indexPlan && (indexPlan.status === "new" || (indexPlan.status === "changed" && approvedDests.has(indexPlan.dest)))) {
+    thisRun.push(writeIndexItem(input.cwd, indexPlan));
+  }
 
   const installed = mergeInstalled(previous, thisRun);
   const lockfile: CrucibleLockfile = {
     catalogVersion: input.catalog.version,
+    agentTarget,
     installed,
     failed,
     ...(input.installerVersion !== undefined ? { installerVersion: input.installerVersion } : {}),
@@ -191,18 +219,3 @@ function catalogSkillsFor(
   return skills;
 }
 
-function mergeByDest(items: readonly InstalledItem[]): Map<string, InstalledItem> {
-  const map = new Map<string, InstalledItem>();
-  for (const item of items) {
-    map.set(item.dest, item);
-  }
-  return map;
-}
-
-function mergeInstalled(previous: Map<string, InstalledItem>, thisRun: InstalledItem[]): InstalledItem[] {
-  const merged = new Map(previous);
-  for (const item of thisRun) {
-    merged.set(item.dest, item);
-  }
-  return [...merged.values()].sort((left, right) => left.dest.localeCompare(right.dest));
-}

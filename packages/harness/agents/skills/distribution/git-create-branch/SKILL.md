@@ -1,5 +1,6 @@
 ---
 name: git-create-branch
+category: distribution
 description: Create a new branch
 disable-model-invocation: true
 metadata:

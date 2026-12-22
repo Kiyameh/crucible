@@ -1,5 +1,6 @@
 ---
 name: research
+category: concept
 description: >
   Investigate a topic in depth across all relevant sources—project docs, codebase, web,
   and user-provided inputs—and synthesize cited findings. Use when a topic needs thorough

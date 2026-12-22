@@ -156,7 +156,7 @@
         "kind": "third_party",
         "remote": "https://github.com/vercel-labs/agent-skills.git",
         "pin": "18e8440f8e9eebe072fe1617bf19af957e942a97",
-        "dest": ".cursor/skills/core/web-design-guidelines",
+        "dest": "core/web-design-guidelines",
         "remotePath": "skills/web-design-guidelines"
       }
     },
@@ -338,6 +338,19 @@
       }
     },
     {
+      "name": "update-npm",
+      "description": "Publish a Crucible CLI or White Room version to the public npm registry. Use when asked to publish, update npm, bump and release a package, or ship @kiyameh/crucible-cli or @kiyameh/crucible-white-room.",
+      "phase": "distribution",
+      "technology": null,
+      "dependencies": [
+        "git-commit"
+      ],
+      "origin": {
+        "kind": "own",
+        "path": "distribution/update-npm"
+      }
+    },
+    {
       "name": "context-store",
       "description": "Repository storage adapter and format conventions for reading, creating, and updating project characteristics under docs/context/.",
       "phase": "documentation",
@@ -472,7 +485,7 @@
         "kind": "third_party",
         "remote": "https://github.com/firebase/agent-skills.git",
         "pin": "6bacac67107360520b53232f54c1cd44e373a813",
-        "dest": ".cursor/skills/stack/firebase/extension-to-functions-codebase",
+        "dest": "stack/firebase/extension-to-functions-codebase",
         "remotePath": "skills/extension-to-functions-codebase"
       }
     },
@@ -486,7 +499,7 @@
         "kind": "third_party",
         "remote": "https://github.com/firebase/agent-skills.git",
         "pin": "6bacac67107360520b53232f54c1cd44e373a813",
-        "dest": ".cursor/skills/stack/firebase/firebase-ai-logic-basics",
+        "dest": "stack/firebase/firebase-ai-logic-basics",
         "remotePath": "skills/firebase-ai-logic-basics"
       }
     },
@@ -500,7 +513,7 @@
         "kind": "third_party",
         "remote": "https://github.com/firebase/agent-skills.git",
         "pin": "6bacac67107360520b53232f54c1cd44e373a813",
-        "dest": ".cursor/skills/stack/firebase/firebase-analytics",
+        "dest": "stack/firebase/firebase-analytics",
         "remotePath": "skills/firebase-analytics"
       }
     },
@@ -514,7 +527,7 @@
         "kind": "third_party",
         "remote": "https://github.com/firebase/agent-skills.git",
         "pin": "6bacac67107360520b53232f54c1cd44e373a813",
-        "dest": ".cursor/skills/stack/firebase/firebase-app-hosting-basics",
+        "dest": "stack/firebase/firebase-app-hosting-basics",
         "remotePath": "skills/firebase-app-hosting-basics"
       }
     },
@@ -528,7 +541,7 @@
         "kind": "third_party",
         "remote": "https://github.com/firebase/agent-skills.git",
         "pin": "6bacac67107360520b53232f54c1cd44e373a813",
-        "dest": ".cursor/skills/stack/firebase/firebase-auth-basics",
+        "dest": "stack/firebase/firebase-auth-basics",
         "remotePath": "skills/firebase-auth-basics"
       }
     },
@@ -542,7 +555,7 @@
         "kind": "third_party",
         "remote": "https://github.com/firebase/agent-skills.git",
         "pin": "6bacac67107360520b53232f54c1cd44e373a813",
-        "dest": ".cursor/skills/stack/firebase/firebase-basics",
+        "dest": "stack/firebase/firebase-basics",
         "remotePath": "skills/firebase-basics"
       }
     },
@@ -556,7 +569,7 @@
         "kind": "third_party",
         "remote": "https://github.com/firebase/agent-skills.git",
         "pin": "6bacac67107360520b53232f54c1cd44e373a813",
-        "dest": ".cursor/skills/stack/firebase/firebase-crashlytics",
+        "dest": "stack/firebase/firebase-crashlytics",
         "remotePath": "skills/firebase-crashlytics"
       }
     },
@@ -570,7 +583,7 @@
         "kind": "third_party",
         "remote": "https://github.com/firebase/agent-skills.git",
         "pin": "6bacac67107360520b53232f54c1cd44e373a813",
-        "dest": ".cursor/skills/stack/firebase/firebase-data-connect-basics",
+        "dest": "stack/firebase/firebase-data-connect-basics",
         "remotePath": "skills/firebase-data-connect-basics"
       }
     },
@@ -584,7 +597,7 @@
         "kind": "third_party",
         "remote": "https://github.com/firebase/agent-skills.git",
         "pin": "6bacac67107360520b53232f54c1cd44e373a813",
-        "dest": ".cursor/skills/stack/firebase/firebase-firestore",
+        "dest": "stack/firebase/firebase-firestore",
         "remotePath": "skills/firebase-firestore"
       }
     },
@@ -598,7 +611,7 @@
         "kind": "third_party",
         "remote": "https://github.com/firebase/agent-skills.git",
         "pin": "6bacac67107360520b53232f54c1cd44e373a813",
-        "dest": ".cursor/skills/stack/firebase/firebase-hosting-basics",
+        "dest": "stack/firebase/firebase-hosting-basics",
         "remotePath": "skills/firebase-hosting-basics"
       }
     },
@@ -612,7 +625,7 @@
         "kind": "third_party",
         "remote": "https://github.com/firebase/agent-skills.git",
         "pin": "6bacac67107360520b53232f54c1cd44e373a813",
-        "dest": ".cursor/skills/stack/firebase/firebase-remote-config-basics",
+        "dest": "stack/firebase/firebase-remote-config-basics",
         "remotePath": "skills/firebase-remote-config-basics"
       }
     },
@@ -626,7 +639,7 @@
         "kind": "third_party",
         "remote": "https://github.com/firebase/agent-skills.git",
         "pin": "6bacac67107360520b53232f54c1cd44e373a813",
-        "dest": ".cursor/skills/stack/firebase/firebase-security-rules-auditor",
+        "dest": "stack/firebase/firebase-security-rules-auditor",
         "remotePath": "skills/firebase-security-rules-auditor"
       }
     },
@@ -640,7 +653,7 @@
         "kind": "third_party",
         "remote": "https://github.com/firebase/agent-skills.git",
         "pin": "6bacac67107360520b53232f54c1cd44e373a813",
-        "dest": ".cursor/skills/stack/firebase/firebase-ssr",
+        "dest": "stack/firebase/firebase-ssr",
         "remotePath": "skills/firebase-ssr"
       }
     },
@@ -654,7 +667,7 @@
         "kind": "third_party",
         "remote": "https://github.com/firebase/agent-skills.git",
         "pin": "6bacac67107360520b53232f54c1cd44e373a813",
-        "dest": ".cursor/skills/stack/firebase/firestore-rules-creation",
+        "dest": "stack/firebase/firestore-rules-creation",
         "remotePath": "skills/firestore-rules-creation"
       }
     },
@@ -668,7 +681,7 @@
         "kind": "third_party",
         "remote": "https://github.com/firebase/agent-skills.git",
         "pin": "6bacac67107360520b53232f54c1cd44e373a813",
-        "dest": ".cursor/skills/stack/firebase/xcode-project-setup",
+        "dest": "stack/firebase/xcode-project-setup",
         "remotePath": "skills/xcode-project-setup"
       }
     },
@@ -682,7 +695,7 @@
         "kind": "third_party",
         "remote": "https://github.com/mongodb/agent-skills.git",
         "pin": "8ac2ad547e92e29c2c4e4ceb692088a214e14967",
-        "dest": ".cursor/skills/stack/mongodb/mongodb",
+        "dest": "stack/mongodb/mongodb",
         "remotePath": "skills/mongodb"
       }
     },
@@ -696,7 +709,7 @@
         "kind": "third_party",
         "remote": "https://github.com/mongodb/agent-skills.git",
         "pin": "8ac2ad547e92e29c2c4e4ceb692088a214e14967",
-        "dest": ".cursor/skills/stack/mongodb/mongodb-atlas-stream-processing",
+        "dest": "stack/mongodb/mongodb-atlas-stream-processing",
         "remotePath": "skills/mongodb-atlas-stream-processing"
       }
     },
@@ -710,7 +723,7 @@
         "kind": "third_party",
         "remote": "https://github.com/mongodb/agent-skills.git",
         "pin": "8ac2ad547e92e29c2c4e4ceb692088a214e14967",
-        "dest": ".cursor/skills/stack/mongodb/mongodb-connection",
+        "dest": "stack/mongodb/mongodb-connection",
         "remotePath": "skills/mongodb-connection"
       }
     },
@@ -724,7 +737,7 @@
         "kind": "third_party",
         "remote": "https://github.com/mongodb/agent-skills.git",
         "pin": "8ac2ad547e92e29c2c4e4ceb692088a214e14967",
-        "dest": ".cursor/skills/stack/mongodb/mongodb-mcp-setup",
+        "dest": "stack/mongodb/mongodb-mcp-setup",
         "remotePath": "skills/mongodb-mcp-setup"
       }
     },
@@ -738,7 +751,7 @@
         "kind": "third_party",
         "remote": "https://github.com/mongodb/agent-skills.git",
         "pin": "8ac2ad547e92e29c2c4e4ceb692088a214e14967",
-        "dest": ".cursor/skills/stack/mongodb/mongodb-natural-language-querying",
+        "dest": "stack/mongodb/mongodb-natural-language-querying",
         "remotePath": "skills/mongodb-natural-language-querying"
       }
     },
@@ -752,7 +765,7 @@
         "kind": "third_party",
         "remote": "https://github.com/mongodb/agent-skills.git",
         "pin": "8ac2ad547e92e29c2c4e4ceb692088a214e14967",
-        "dest": ".cursor/skills/stack/mongodb/mongodb-qe-size-estimation",
+        "dest": "stack/mongodb/mongodb-qe-size-estimation",
         "remotePath": "skills/mongodb-qe-size-estimation"
       }
     },
@@ -766,7 +779,7 @@
         "kind": "third_party",
         "remote": "https://github.com/mongodb/agent-skills.git",
         "pin": "8ac2ad547e92e29c2c4e4ceb692088a214e14967",
-        "dest": ".cursor/skills/stack/mongodb/mongodb-query-optimizer",
+        "dest": "stack/mongodb/mongodb-query-optimizer",
         "remotePath": "skills/mongodb-query-optimizer"
       }
     },
@@ -780,7 +793,7 @@
         "kind": "third_party",
         "remote": "https://github.com/mongodb/agent-skills.git",
         "pin": "8ac2ad547e92e29c2c4e4ceb692088a214e14967",
-        "dest": ".cursor/skills/stack/mongodb/mongodb-schema-design",
+        "dest": "stack/mongodb/mongodb-schema-design",
         "remotePath": "skills/mongodb-schema-design"
       }
     },
@@ -794,7 +807,7 @@
         "kind": "third_party",
         "remote": "https://github.com/mongodb/agent-skills.git",
         "pin": "8ac2ad547e92e29c2c4e4ceb692088a214e14967",
-        "dest": ".cursor/skills/stack/mongodb/mongodb-search-and-ai",
+        "dest": "stack/mongodb/mongodb-search-and-ai",
         "remotePath": "skills/mongodb-search-and-ai"
       }
     },
@@ -808,7 +821,7 @@
         "kind": "third_party",
         "remote": "https://github.com/vercel/next.js.git",
         "pin": "b1679ee0ad739f501a3624fdbfa9fe0a5a7c7b9d",
-        "dest": ".cursor/skills/stack/next/next-bundle-optimizer",
+        "dest": "stack/next/next-bundle-optimizer",
         "remotePath": "skills/next-bundle-optimizer"
       }
     },
@@ -822,7 +835,7 @@
         "kind": "third_party",
         "remote": "https://github.com/vercel/next.js.git",
         "pin": "b1679ee0ad739f501a3624fdbfa9fe0a5a7c7b9d",
-        "dest": ".cursor/skills/stack/next/next-cache-components-adoption",
+        "dest": "stack/next/next-cache-components-adoption",
         "remotePath": "skills/next-cache-components-adoption"
       }
     },
@@ -836,7 +849,7 @@
         "kind": "third_party",
         "remote": "https://github.com/vercel/next.js.git",
         "pin": "b1679ee0ad739f501a3624fdbfa9fe0a5a7c7b9d",
-        "dest": ".cursor/skills/stack/next/next-cache-components-optimizer",
+        "dest": "stack/next/next-cache-components-optimizer",
         "remotePath": "skills/next-cache-components-optimizer"
       }
     },
@@ -850,7 +863,7 @@
         "kind": "third_party",
         "remote": "https://github.com/vercel/next.js.git",
         "pin": "b1679ee0ad739f501a3624fdbfa9fe0a5a7c7b9d",
-        "dest": ".cursor/skills/stack/next/next-dev-loop",
+        "dest": "stack/next/next-dev-loop",
         "remotePath": "skills/next-dev-loop"
       }
     },
@@ -864,7 +877,7 @@
         "kind": "third_party",
         "remote": "https://github.com/vercel/next.js.git",
         "pin": "b1679ee0ad739f501a3624fdbfa9fe0a5a7c7b9d",
-        "dest": ".cursor/skills/stack/next/next-partial-prefetching-adoption",
+        "dest": "stack/next/next-partial-prefetching-adoption",
         "remotePath": "skills/next-partial-prefetching-adoption"
       }
     },
@@ -878,7 +891,7 @@
         "kind": "third_party",
         "remote": "https://github.com/vercel/next.js.git",
         "pin": "b1679ee0ad739f501a3624fdbfa9fe0a5a7c7b9d",
-        "dest": ".cursor/skills/stack/next/next-partial-prefetching-optimizer",
+        "dest": "stack/next/next-partial-prefetching-optimizer",
         "remotePath": "skills/next-partial-prefetching-optimizer"
       }
     },
@@ -892,7 +905,7 @@
         "kind": "third_party",
         "remote": "https://github.com/vercel/next.js.git",
         "pin": "b1679ee0ad739f501a3624fdbfa9fe0a5a7c7b9d",
-        "dest": ".cursor/skills/stack/next/next-performance",
+        "dest": "stack/next/next-performance",
         "remotePath": "skills/next-performance"
       }
     },
@@ -961,7 +974,7 @@
         "kind": "third_party",
         "remote": "https://github.com/wshobson/agents.git",
         "pin": "ec7a90c03fcb6a453bf79e14de611b23d04c1c53",
-        "dest": ".cursor/skills/stack/tailwind/tailwind-design-system",
+        "dest": "stack/tailwind/tailwind-design-system",
         "remotePath": "plugins/frontend-mobile-development/skills/tailwind-design-system"
       }
     },
@@ -986,7 +999,7 @@
         "kind": "third_party",
         "remote": "https://github.com/vercel-labs/agent-skills.git",
         "pin": "18e8440f8e9eebe072fe1617bf19af957e942a97",
-        "dest": ".cursor/skills/stack/vercel/deploy-to-vercel",
+        "dest": "stack/vercel/deploy-to-vercel",
         "remotePath": "skills/deploy-to-vercel"
       }
     },
@@ -1000,7 +1013,7 @@
         "kind": "third_party",
         "remote": "https://github.com/vercel-labs/agent-skills.git",
         "pin": "18e8440f8e9eebe072fe1617bf19af957e942a97",
-        "dest": ".cursor/skills/stack/vercel/vercel-cli-with-tokens",
+        "dest": "stack/vercel/vercel-cli-with-tokens",
         "remotePath": "skills/vercel-cli-with-tokens"
       }
     },
@@ -1014,7 +1027,7 @@
         "kind": "third_party",
         "remote": "https://github.com/vercel-labs/agent-skills.git",
         "pin": "18e8440f8e9eebe072fe1617bf19af957e942a97",
-        "dest": ".cursor/skills/stack/vercel/vercel-optimize",
+        "dest": "stack/vercel/vercel-optimize",
         "remotePath": "skills/vercel-optimize"
       }
     },

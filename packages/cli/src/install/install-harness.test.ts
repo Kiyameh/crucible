@@ -13,9 +13,10 @@ import type { CrucibleLockfile, PreviewPort, ThirdPartyFetcher } from "./types.t
 function writeSkill(root: string, relativeDir: string, name: string, body: string, dependencies = ""): void {
   const dir = path.join(root, "agents", "skills", relativeDir);
   mkdirSync(dir, { recursive: true });
+  const category = relativeDir.split("/")[0] ?? "unknown";
   writeFileSync(
     path.join(dir, "SKILL.md"),
-    `---\nname: ${name}\ndescription: ${body}\nmetadata:\n  dependencies: "${dependencies}"\n---\n\n${body}\n`,
+    `---\nname: ${name}\ncategory: ${category}\ndescription: ${body}\nmetadata:\n  dependencies: "${dependencies}"\n---\n\n${body}\n`,
   );
 }
 
@@ -217,6 +218,7 @@ test("installHarness warns, continues, and records failed third-party fetches", 
     assert.equal(warnings.some((message) => message.includes("firebase-basics")), true);
     const lockfile = readLock(dest);
     assert.equal(lockfile.failed[0]?.name, "firebase-basics");
+    assert.equal(lockfile.failed[0]?.dest, ".cursor/skills/stack/firebase/firebase-basics");
     assert.equal(lockfile.failed[0]?.error.includes("remote unavailable"), true);
   } finally {
     rmSync(sourceRoot, { recursive: true, force: true });
@@ -545,7 +547,6 @@ test("installHarness does not delete dest when skill source is missing", async (
 test("installHarness rejects third-party dest that escapes cwd", async () => {
   const { sourceRoot, catalog } = fixtureSource();
   const dest = mkdtempSync(path.join(tmpdir(), "crucible-dest-"));
-  const warnings: string[] = [];
   const maliciousCatalog: CrucibleCatalog = {
     ...catalog,
     skills: catalog.skills.map((skill) =>
@@ -560,20 +561,19 @@ test("installHarness rejects third-party dest that escapes cwd", async () => {
     },
   };
   try {
-    await installHarness({
-      cwd: dest,
-      catalog: maliciousCatalog,
-      sourceRoot,
-      skills: [],
-      technologies: ["firebase"],
-      fetcher,
-      warn: (message) => warnings.push(message),
-    });
-    assert.equal(fileExists(path.dirname(dest), "escaped-skill/SKILL.md"), false);
-    assert.equal(
-      warnings.some((message) => message.toLowerCase().includes("escape")),
-      true,
+    await assert.rejects(
+      () =>
+        installHarness({
+          cwd: dest,
+          catalog: maliciousCatalog,
+          sourceRoot,
+          skills: [],
+          technologies: ["firebase"],
+          fetcher,
+        }),
+      /Path escapes destination/,
     );
+    assert.equal(fileExists(path.dirname(dest), "escaped-skill/SKILL.md"), false);
   } finally {
     rmSync(sourceRoot, { recursive: true, force: true });
     rmSync(dest, { recursive: true, force: true });
@@ -640,6 +640,162 @@ test("installHarness does not create or delete .crucible/", async () => {
       fetcher: neverFetch,
     });
     assert.equal(readFileSync(path.join(dest, ".crucible/keep.md"), "utf8"), "existing");
+  } finally {
+    rmSync(sourceRoot, { recursive: true, force: true });
+    rmSync(dest, { recursive: true, force: true });
+  }
+});
+
+test("installHarness Claude dests are flat skills, stripped rules, and a marked CLAUDE.md", async () => {
+  const { sourceRoot, catalog } = fixtureSource();
+  writeFile(
+    sourceRoot,
+    "agents/rules/project-context.mdc",
+    "---\nalwaysApply: true\n---\nSkill:`.cursor/skills/concept/conceptualize/SKILL.md`\n",
+  );
+  writeFile(sourceRoot, "agents/skills/concept/conceptualize/pointer.md", "See `.cursor/skills/design/domain-modeling`\n");
+  const dest = mkdtempSync(path.join(tmpdir(), "crucible-dest-"));
+  try {
+    const result = await installHarness({
+      cwd: dest,
+      catalog,
+      sourceRoot,
+      skills: ["conceptualize"],
+      technologies: ["firebase"],
+      agentTarget: "claude",
+      fetcher: {
+        async fetchSkill() {
+          return { files: { "SKILL.md": "---\nname: firebase-basics\n---\nupstream pin\n" } };
+        },
+      },
+    });
+    assert.equal(fileExists(dest, ".claude/skills/conceptualize/SKILL.md"), true);
+    assert.equal(fileExists(dest, ".claude/skills/concept/conceptualize/SKILL.md"), false);
+    assert.equal(fileExists(dest, ".claude/skills/firebase-basics/SKILL.md"), true);
+    assert.equal(fileExists(dest, ".cursor/skills/concept/conceptualize/SKILL.md"), false);
+    const rule = readFileSync(path.join(dest, ".claude/rules/project-context.md"), "utf8");
+    assert.equal(rule.includes("alwaysApply"), false);
+    assert.match(rule, /\.claude\/skills\/conceptualize/);
+    assert.equal(fileExists(dest, ".claude/rules/clean-code.md"), false);
+    const index = readFileSync(path.join(dest, "CLAUDE.md"), "utf8");
+    assert.match(index, /<!-- crucible-rules -->/);
+    assert.match(index, /<!-- \/crucible-rules -->/);
+    assert.match(index, /\.claude\/rules\/clean-code\.md/);
+    assert.equal(result.lockfile.agentTarget, "claude");
+    assert.match(
+      readFileSync(path.join(dest, ".claude/skills/conceptualize/pointer.md"), "utf8"),
+      /\.claude\/skills\/domain-modeling/,
+    );
+  } finally {
+    rmSync(sourceRoot, { recursive: true, force: true });
+    rmSync(dest, { recursive: true, force: true });
+  }
+});
+
+test("installHarness Other dests nest origin.path and write AGENTS.md", async () => {
+  const { sourceRoot, catalog } = fixtureSource();
+  const dest = mkdtempSync(path.join(tmpdir(), "crucible-dest-"));
+  try {
+    await installHarness({
+      cwd: dest,
+      catalog,
+      sourceRoot,
+      skills: ["conceptualize"],
+      technologies: [],
+      agentTarget: "other",
+      fetcher: neverFetch,
+    });
+    assert.equal(fileExists(dest, ".agents/skills/concept/conceptualize/SKILL.md"), true);
+    assert.equal(fileExists(dest, ".agents/rules/project-context.md"), true);
+    const index = readFileSync(path.join(dest, "AGENTS.md"), "utf8");
+    assert.match(index, /\.agents\/rules\/project-context\.md/);
+  } finally {
+    rmSync(sourceRoot, { recursive: true, force: true });
+    rmSync(dest, { recursive: true, force: true });
+  }
+});
+
+test("installHarness records failed third-party dest as the Claude consumer path", async () => {
+  const { sourceRoot, catalog } = fixtureSource();
+  const dest = mkdtempSync(path.join(tmpdir(), "crucible-dest-"));
+  try {
+    const result = await installHarness({
+      cwd: dest,
+      catalog,
+      sourceRoot,
+      skills: [],
+      technologies: ["firebase"],
+      agentTarget: "claude",
+      fetcher: {
+        async fetchSkill() {
+          throw new Error("remote unavailable");
+        },
+      },
+    });
+    assert.equal(result.lockfile.failed[0]?.dest, ".claude/skills/firebase-basics");
+  } finally {
+    rmSync(sourceRoot, { recursive: true, force: true });
+    rmSync(dest, { recursive: true, force: true });
+  }
+});
+
+test("installHarness appends the index block after adopting a CLAUDE.md without markers", async () => {
+  const { sourceRoot, catalog } = fixtureSource();
+  const dest = mkdtempSync(path.join(tmpdir(), "crucible-dest-"));
+  writeFile(dest, "CLAUDE.md", "# Mine\n");
+  try {
+    await installHarness({
+      cwd: dest,
+      catalog,
+      sourceRoot,
+      skills: [],
+      technologies: [],
+      agentTarget: "claude",
+      fetcher: neverFetch,
+      previousLockfile: {
+        catalogVersion: catalog.version,
+        agentTarget: "claude",
+        installed: [
+          {
+            kind: "rule",
+            name: "CLAUDE.md",
+            origin: "own",
+            dest: "CLAUDE.md",
+            pin: null,
+            contentHash: "adopted",
+          },
+        ],
+        failed: [],
+      },
+      yes: true,
+      isTty: false,
+    });
+    const text = readFileSync(path.join(dest, "CLAUDE.md"), "utf8");
+    assert.match(text, /^# Mine\n/);
+    assert.match(text, /<!-- crucible-rules -->/);
+    assert.match(text, /<!-- \/crucible-rules -->/);
+  } finally {
+    rmSync(sourceRoot, { recursive: true, force: true });
+    rmSync(dest, { recursive: true, force: true });
+  }
+});
+
+test("installHarness leaves an unmanaged CLAUDE.md without markers", async () => {
+  const { sourceRoot, catalog } = fixtureSource();
+  const dest = mkdtempSync(path.join(tmpdir(), "crucible-dest-"));
+  writeFile(dest, "CLAUDE.md", "# Mine\n");
+  try {
+    await installHarness({
+      cwd: dest,
+      catalog,
+      sourceRoot,
+      skills: [],
+      technologies: [],
+      agentTarget: "claude",
+      fetcher: neverFetch,
+      unmanagedDests: new Set(["CLAUDE.md"]),
+    });
+    assert.equal(readFileSync(path.join(dest, "CLAUDE.md"), "utf8"), "# Mine\n");
   } finally {
     rmSync(sourceRoot, { recursive: true, force: true });
     rmSync(dest, { recursive: true, force: true });

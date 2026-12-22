@@ -11,9 +11,10 @@ import { SetupCancelled, type WizardUi } from "./wizard-ui.ts";
 function writeSkill(root: string, relativeDir: string, name: string, body: string, dependencies = ""): void {
   const dir = path.join(root, "agents", "skills", relativeDir);
   mkdirSync(dir, { recursive: true });
+  const category = relativeDir.split("/")[0] ?? "unknown";
   writeFileSync(
     path.join(dir, "SKILL.md"),
-    `---\nname: ${name}\ndescription: ${body}\nmetadata:\n  dependencies: "${dependencies}"\n---\n\n${body}\n`,
+    `---\nname: ${name}\ncategory: ${category}\ndescription: ${body}\nmetadata:\n  dependencies: "${dependencies}"\n---\n\n${body}\n`,
   );
 }
 
@@ -184,6 +185,7 @@ test("runSetup with selection flags installs without prompting", async () => {
       technologies: ["css"],
       rules: ["clean-code"],
       docs: ["ecosystem/repository"],
+      agentTarget: "cursor",
       interactive: false,
       isTty: false,
       loadCatalog: async () => catalog,
@@ -246,6 +248,9 @@ test("runSetup wizard uses all phases, recap splits picked vs deps, and skips un
       sourceRoot,
       fetcher: unusedFetcher,
       wizard: {
+        async selectAgent() {
+          return { cancelled: false, value: "cursor" };
+        },
         async selectSkills(phaseId, options) {
           skillPhases.push(phaseId);
           if (phaseId === "config") {
@@ -410,6 +415,9 @@ test("runSetup declined confirm writes nothing", async () => {
           sourceRoot,
           fetcher: unusedFetcher,
           wizard: {
+            async selectAgent() {
+              return { cancelled: false, value: "cursor" };
+            },
             async selectSkills() {
               return { cancelled: false, value: ["conceptualize"] };
             },
@@ -458,8 +466,11 @@ test("runSetup cancelled menu writes nothing", async () => {
           sourceRoot,
           fetcher: unusedFetcher,
           wizard: {
-            async selectSkills() {
+            async selectAgent() {
               return { cancelled: true };
+            },
+            async selectSkills() {
+              throw new Error("skills should not run after cancel");
             },
             async selectTechnologies() {
               throw new Error("stack should not run after cancel");
@@ -506,6 +517,9 @@ test("runSetup skipConfirm does not ask to confirm", async () => {
       sourceRoot,
       fetcher: unusedFetcher,
       wizard: {
+        async selectAgent() {
+          return { cancelled: false, value: "cursor" };
+        },
         async selectSkills() {
           return { cancelled: false, value: [] };
         },
@@ -526,6 +540,129 @@ test("runSetup skipConfirm does not ask to confirm", async () => {
     });
     assert.equal(confirmed, 0);
     assert.equal(existsSync(path.join(dest, "crucible-lock.json")), true);
+  } finally {
+    rmSync(sourceRoot, { recursive: true, force: true });
+    rmSync(dest, { recursive: true, force: true });
+  }
+});
+
+test("runSetup non-TTY without --agent throws", async () => {
+  const sourceRoot = mkdtempSync(path.join(tmpdir(), "crucible-source-"));
+  const dest = mkdtempSync(path.join(tmpdir(), "crucible-dest-"));
+  writeSkill(sourceRoot, "concept/conceptualize", "conceptualize", "own conceptualize");
+  writeHarnessExtras(sourceRoot);
+  const catalog = generateCatalog({
+    skillsRoot: path.join(sourceRoot, "agents", "skills"),
+    inspiredPaths: [],
+    thirdPartyStubs: [],
+  });
+  try {
+    await assert.rejects(
+      () =>
+        runSetup({
+          cwd: dest,
+          skills: ["conceptualize"],
+          technologies: [],
+          interactive: false,
+          isTty: false,
+          loadCatalog: async () => catalog,
+          sourceRoot,
+          fetcher: unusedFetcher,
+          wizard: unusedWizard(),
+        }),
+      /--agent/,
+    );
+  } finally {
+    rmSync(sourceRoot, { recursive: true, force: true });
+    rmSync(dest, { recursive: true, force: true });
+  }
+});
+
+test("runSetup TTY --agent skips the agent selector", async () => {
+  const sourceRoot = mkdtempSync(path.join(tmpdir(), "crucible-source-"));
+  const dest = mkdtempSync(path.join(tmpdir(), "crucible-dest-"));
+  writeSkill(sourceRoot, "concept/conceptualize", "conceptualize", "own conceptualize");
+  writeHarnessExtras(sourceRoot);
+  const catalog = generateCatalog({
+    skillsRoot: path.join(sourceRoot, "agents", "skills"),
+    inspiredPaths: [],
+    thirdPartyStubs: [],
+  });
+  let askedAgent = 0;
+  try {
+    await runSetup({
+      cwd: dest,
+      skills: [],
+      technologies: [],
+      agentTarget: "claude",
+      interactive: true,
+      skipConfirm: true,
+      loadCatalog: async () => catalog,
+      sourceRoot,
+      fetcher: unusedFetcher,
+      wizard: {
+        async selectAgent() {
+          askedAgent += 1;
+          return { cancelled: false, value: "cursor" };
+        },
+        async selectSkills() {
+          return { cancelled: false, value: [] };
+        },
+        async selectTechnologies() {
+          return { cancelled: false, value: [] };
+        },
+        async selectRules() {
+          return { cancelled: false, value: [] };
+        },
+        async selectDocs() {
+          return { cancelled: false, value: [] };
+        },
+        async confirm() {
+          return { cancelled: false, value: true };
+        },
+      },
+    });
+    assert.equal(askedAgent, 0);
+    assert.equal(existsSync(path.join(dest, "CLAUDE.md")), true);
+  } finally {
+    rmSync(sourceRoot, { recursive: true, force: true });
+    rmSync(dest, { recursive: true, force: true });
+  }
+});
+
+test("runSetup aborts when --agent disagrees with the lockfile", async () => {
+  const sourceRoot = mkdtempSync(path.join(tmpdir(), "crucible-source-"));
+  const dest = mkdtempSync(path.join(tmpdir(), "crucible-dest-"));
+  writeSkill(sourceRoot, "concept/conceptualize", "conceptualize", "own conceptualize");
+  writeHarnessExtras(sourceRoot);
+  const catalog = generateCatalog({
+    skillsRoot: path.join(sourceRoot, "agents", "skills"),
+    inspiredPaths: [],
+    thirdPartyStubs: [],
+  });
+  writeFile(
+    dest,
+    "crucible-lock.json",
+    `${JSON.stringify({ catalogVersion: "1", agentTarget: "cursor", installed: [], failed: [] })}\n`,
+  );
+  try {
+    await assert.rejects(
+      () =>
+        runSetup({
+          cwd: dest,
+          skills: ["conceptualize"],
+          technologies: [],
+          agentTarget: "claude",
+          interactive: false,
+          isTty: false,
+          loadCatalog: async () => catalog,
+          sourceRoot,
+          fetcher: unusedFetcher,
+          wizard: unusedWizard(),
+        }),
+      /does not match lockfile/,
+    );
+    assert.equal(existsSync(path.join(dest, ".claude")), false);
   } finally {
     rmSync(sourceRoot, { recursive: true, force: true });
     rmSync(dest, { recursive: true, force: true });

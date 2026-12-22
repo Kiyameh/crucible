@@ -1,5 +1,6 @@
 ---
 name: css-conventions
+category: stack
 description: Convenciones de código Css
 metadata:
   version: "1.0.0"

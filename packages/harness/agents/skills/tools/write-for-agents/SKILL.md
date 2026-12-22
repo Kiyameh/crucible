@@ -1,5 +1,6 @@
 ---
 name: write-for-agents
+category: tools
 description: Writing documents for agents. Use when creating any text that would be read by AI agents.
 metadata:
   version: "1.0.0"

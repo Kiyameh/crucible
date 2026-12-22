@@ -13,3 +13,7 @@ export function isOptionalRuleName(name: string): name is OptionalRuleName {
 export function isRouterRuleName(name: string): name is RouterRuleName {
   return (ROUTER_RULE_NAMES as readonly string[]).includes(name);
 }
+
+export function isProtectedRuleName(name: string): boolean {
+  return isRouterRuleName(name) || name === "CLAUDE.md" || name === "AGENTS.md";
+}

@@ -1,5 +1,6 @@
 ---
 name: git-merge-branch
+category: distribution
 description: Merge one branch into another
 disable-model-invocation: true
 metadata:

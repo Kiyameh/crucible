@@ -15,9 +15,10 @@ function writeSkill(
 ): void {
   const dir = path.join(root, relativeDir);
   mkdirSync(dir, { recursive: true });
+  const category = relativeDir.split("/")[0] ?? "unknown";
   writeFileSync(
     path.join(dir, "SKILL.md"),
-    `---\nname: ${name}\ndescription: ${description}\nmetadata:\n  dependencies: "${dependencies}"\n---\n\n# ${name}\n`,
+    `---\nname: ${name}\ncategory: ${category}\ndescription: ${description}\nmetadata:\n  dependencies: "${dependencies}"\n---\n\n# ${name}\n`,
   );
 }
 
@@ -142,9 +143,36 @@ test("generateCatalog includes third-party stubs without a SKILL.md in the tree"
     }
     assert.equal(firebase.origin.remote, stub.remote);
     assert.equal(firebase.origin.pin, "abc123");
-    assert.equal(firebase.origin.dest, stub.dest);
+    assert.equal(firebase.origin.dest, "stack/firebase/firebase-basics");
     assert.equal(firebase.description, "Official Firebase CLI setup.");
     assert.equal(catalog.skills.filter((skill) => skill.name === "firebase-basics").length, 1);
+  } finally {
+    rmSync(skillsRoot, { recursive: true, force: true });
+  }
+});
+
+test("generateCatalog throws when category is missing or does not match the first path segment", () => {
+  const skillsRoot = mkdtempSync(path.join(tmpdir(), "crucible-catalog-"));
+  try {
+    const dir = path.join(skillsRoot, "concept", "conceptualize");
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(
+      path.join(dir, "SKILL.md"),
+      "---\nname: conceptualize\ndescription: Turn an idea into a spec.\n---\n",
+    );
+    assert.throws(
+      () => generateCatalog({ skillsRoot, inspiredPaths: [], thirdPartyStubs: [] }),
+      /category/i,
+    );
+
+    writeFileSync(
+      path.join(dir, "SKILL.md"),
+      "---\nname: conceptualize\ncategory: core\ndescription: Turn an idea into a spec.\n---\n",
+    );
+    assert.throws(
+      () => generateCatalog({ skillsRoot, inspiredPaths: [], thirdPartyStubs: [] }),
+      /category/i,
+    );
   } finally {
     rmSync(skillsRoot, { recursive: true, force: true });
   }

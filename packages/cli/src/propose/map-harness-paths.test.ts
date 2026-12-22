@@ -38,6 +38,14 @@ test("mapDestToHarnessPath maps a rule dest onto packages/harness/agents/rules",
     mapDestToHarnessPath(".cursor/rules/clean-code.mdc"),
     "packages/harness/agents/rules/clean-code.mdc",
   );
+  assert.equal(
+    mapDestToHarnessPath(".claude/rules/clean-code.md"),
+    "packages/harness/agents/rules/clean-code.mdc",
+  );
+  assert.equal(
+    mapDestToHarnessPath(".agents/rules/clean-code.md"),
+    "packages/harness/agents/rules/clean-code.mdc",
+  );
 });
 
 test("mapInstalledItem rejects third-party dests", () => {
@@ -69,6 +77,71 @@ test("mapDestToHarnessPath and mapInstalledItem reject doc dests", () => {
       }),
     /doc/i,
   );
+});
+
+test("mapDestToHarnessPath maps a flat Claude skill dest via catalog name to origin.path", () => {
+  const catalog = {
+    version: "1",
+    alwaysOnCategories: [],
+    skills: [
+      {
+        name: "conceptualize",
+        description: "",
+        phase: "concept",
+        technology: null,
+        dependencies: [],
+        origin: { kind: "own" as const, path: "concept/conceptualize" },
+      },
+    ],
+  };
+  assert.equal(
+    mapDestToHarnessPath(".claude/skills/conceptualize", catalog, "conceptualize"),
+    "packages/harness/agents/skills/concept/conceptualize",
+  );
+});
+
+test("listProposeItems omits CLAUDE.md index dests", () => {
+  const cwd = mkdtempSync(path.join(tmpdir(), "crucible-propose-index-"));
+  try {
+    writeFile(cwd, "CLAUDE.md", "block");
+    writeFile(cwd, ".claude/skills/conceptualize/SKILL.md", "skill");
+    writeLockfile(cwd, {
+      catalogVersion: "1",
+      agentTarget: "claude",
+      installed: [
+        ownSkill({ dest: ".claude/skills/conceptualize", contentHash: contentHashForPath(path.join(cwd, ".claude/skills/conceptualize")) }),
+        {
+          kind: "rule",
+          name: "CLAUDE.md",
+          origin: "own",
+          dest: "CLAUDE.md",
+          pin: "abc",
+          contentHash: "aa",
+        },
+      ],
+      failed: [],
+    });
+    const items = listProposeItems(cwd, {
+      catalog: {
+        version: "1",
+        alwaysOnCategories: [],
+        skills: [
+          {
+            name: "conceptualize",
+            description: "",
+            phase: "concept",
+            technology: null,
+            dependencies: [],
+            origin: { kind: "own", path: "concept/conceptualize" },
+          },
+        ],
+      },
+    });
+    assert.equal(items.some((item) => item.name === "CLAUDE.md"), false);
+    assert.equal(items.find((item) => item.name === "conceptualize")?.harnessPath, "packages/harness/agents/skills/concept/conceptualize");
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
 });
 
 test("mapDestToHarnessPath throws when a relative dest would leave agents/", () => {

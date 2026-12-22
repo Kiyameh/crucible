@@ -1,5 +1,6 @@
 ---
 name: test-driven-development
+category: core
 description: "Execute strict vertical-slice Red -> Green TDD loops at public seams, consulting testing-best-practices and optional project stores when available."
 metadata:
   version: "1.1.0"
