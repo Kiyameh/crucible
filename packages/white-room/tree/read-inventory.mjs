@@ -8,14 +8,26 @@ const STACK_PHASE = "stack";
 const UNKNOWN_PHASE = "unknown";
 const LOCKFILE_NAME = "crucible-lock.json";
 
-export async function readInventory(projectRoot) {
-  const overlay = activeProjectOf(loadWhiteRoomConfig(projectRoot));
+export async function readInventory(projectRoot, overlay) {
+  const resolvedOverlay = overlay ?? activeProjectOf(loadWhiteRoomConfig(projectRoot));
+  if (!existsSync(projectRoot) || !statSync(projectRoot).isDirectory()) {
+    return emptyInventory();
+  }
   const lockfile = readLockfile(projectRoot);
   return {
-    skills: joinLockfile(readSkills(projectRoot, overlay), lockfile),
-    rules: readRules(projectRoot, overlay),
-    docs: readDocs(projectRoot, overlay),
+    skills: joinLockfile(readSkills(projectRoot, resolvedOverlay), lockfile),
+    rules: readRules(projectRoot, resolvedOverlay),
+    docs: readDocs(projectRoot, resolvedOverlay),
     failed: lockfile?.failed ?? [],
+  };
+}
+
+function emptyInventory() {
+  return {
+    skills: [],
+    rules: [],
+    docs: { glossary: null, specs: [], context: [], adr: [] },
+    failed: [],
   };
 }
 

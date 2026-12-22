@@ -593,18 +593,23 @@ document.addEventListener("harness-appearance-change", () => {
   requestAnimationFrame(drawDependencyEdges);
 });
 
-fetch("/api/inventory")
-  .then((response) => {
-    if (!response.ok) {
-      throw new Error(String(response.status));
-    }
-    return response.json();
-  })
-  .then((inventory) => {
-    skills = inventory.skills ?? [];
-    renderAll();
-  })
-  .catch(() => {
-    skills = [];
-    renderAll();
-  });
+function loadInventory() {
+  fetch("/api/inventory")
+    .then((response) => {
+      if (!response.ok) {
+        throw new Error(String(response.status));
+      }
+      return response.json();
+    })
+    .then((inventory) => {
+      skills = inventory.skills ?? [];
+      renderAll();
+    })
+    .catch(() => {
+      skills = [];
+      renderAll();
+    });
+}
+
+loadInventory();
+document.addEventListener("crucible-source-change", loadInventory);

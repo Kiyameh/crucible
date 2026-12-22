@@ -19,21 +19,50 @@ const APPEARANCE_LABELS = {
 
 const project = document.getElementById("studio-project");
 if (project) {
-  fetch("/api/project")
+  function fillSources(payload) {
+    const selected = payload.activeProjectId;
+    project.replaceChildren();
+    for (const source of payload.projects ?? []) {
+      const option = document.createElement("option");
+      option.value = source.id;
+      option.textContent = source.label;
+      if (source.id === selected) {
+        option.selected = true;
+      }
+      project.append(option);
+    }
+  }
+
+  fetch("/api/projects")
     .then((response) => {
       if (!response.ok) {
         throw new Error(String(response.status));
       }
       return response.json();
     })
-    .then((payload) => {
-      if (payload && typeof payload.name === "string") {
-        project.textContent = payload.name;
-      }
-    })
+    .then(fillSources)
     .catch(() => {
-      project.textContent = "";
+      project.replaceChildren();
     });
+
+  project.addEventListener("change", () => {
+    fetch("/api/projects", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ activeProjectId: project.value }),
+    })
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error(String(response.status));
+        }
+        return response.json();
+      })
+      .then((payload) => {
+        fillSources(payload);
+        document.dispatchEvent(new Event("crucible-source-change"));
+      })
+      .catch(() => {});
+  });
 }
 
 function readPreference() {

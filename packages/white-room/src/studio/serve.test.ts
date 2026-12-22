@@ -9,6 +9,7 @@ import { parseServeArgs, startStudioServer } from "../../tree/serve.mjs";
 
 const LOOPBACK = "127.0.0.1";
 const DEFAULT_PORT = 4320;
+const FAKE_HOME = "/tmp/crucible-wr-fake-home";
 
 test("parseServeArgs defaults to port 4320", () => {
   assert.equal(parseServeArgs([], {}).port, DEFAULT_PORT);
@@ -87,7 +88,7 @@ async function studioRequest(
   urlPath: string,
   init?: RequestInit,
 ): Promise<{ status: number; contentType: string | null; body: string }> {
-  const started = await startStudioServer({ port: 0, projectRoot, studioRoot });
+  const started = await startStudioServer({ port: 0, projectRoot, studioRoot, homedir: FAKE_HOME });
   try {
     const response = await fetch(`http://${started.host}:${started.port}${urlPath}`, init);
     return {
@@ -312,6 +313,7 @@ test("shipped README documents start flags and API routes", () => {
   assert.match(readme, /\/api\/file/);
   assert.match(readme, /\/api\/config/);
   assert.match(readme, /\/api\/project/);
+  assert.match(readme, /\/api\/projects/);
   assert.match(readme, /\/rules\.html/);
   assert.match(readme, /\/settings\.html/);
   assert.match(readme, /White Room/);
@@ -381,7 +383,8 @@ function assertChrome(body: string, currentHref: string): void {
   assert.match(body, /prefers-color-scheme/);
   assert.match(body, /Appearance: System/);
   assert.match(body, /border-primary/);
-  assert.equal(body.includes("<select"), false);
+  assert.match(body, /<select id="studio-project"/);
+  assert.match(body, /aria-label="Repositories"/);
 }
 
 test("GET / is the Skills map chrome", async () => {
@@ -533,8 +536,13 @@ test("GET /api/config returns cursor defaults when the file is missing", async (
     const response = await studioRequest(project, project, "/api/config");
     assert.equal(response.status, 200);
     const config = JSON.parse(response.body);
+    assert.equal(config.projects[0].id, "host");
+    assert.equal(config.projects[0].kind, "host");
     assert.equal(config.projects[0].profile, "cursor");
     assert.equal(config.projects[0].skillsRoot, ".cursor/skills");
+    assert.equal(config.projects[1].id, "user");
+    assert.equal(config.projects[1].kind, "user");
+    assert.equal(config.projects[1].skillsRoot, "skills");
     assert.equal(existsSync(path.join(project, ".crucible", "config.json")), false);
   } finally {
     rmSync(project, { recursive: true, force: true });
@@ -676,9 +684,402 @@ test("GET /settings.html is the Settings chrome", async () => {
     assert.match(response.body, /href="\/settings\.html"/);
     assert.match(response.body, currentNav("/settings.html"));
     assert.match(response.body, /id="settings-form"/);
+    assert.match(response.body, /id="source-list"/);
     assert.match(response.body, /id="profile"/);
+    assert.match(response.body, /id="userRoot"/);
+    assert.match(response.body, /id="add-linked-form"/);
     assert.match(response.body, /id="appearance-cycle"/);
   } finally {
     rmSync(project, { recursive: true, force: true });
+  }
+});
+
+async function withStudio(
+  projectRoot: string,
+  run: (request: (urlPath: string, init?: RequestInit) => Promise<{
+    status: number;
+    contentType: string | null;
+    body: string;
+  }>) => Promise<void>,
+): Promise<void> {
+  const started = await startStudioServer({
+    port: 0,
+    projectRoot,
+    studioRoot: projectRoot,
+    homedir: FAKE_HOME,
+  });
+  try {
+    await run(async (urlPath, init) => {
+      const response = await fetch(`http://${started.host}:${started.port}${urlPath}`, init);
+      return {
+        status: response.status,
+        contentType: response.headers.get("content-type"),
+        body: await response.text(),
+      };
+    });
+  } finally {
+    await started.close();
+  }
+}
+
+function hostUserLinkedConfig(hostRoot: string, userRoot: string, linkedRoot: string) {
+  return {
+    version: 1,
+    activeProjectId: "host",
+    projects: [
+      {
+        id: "host",
+        kind: "host",
+        label: "Host",
+        profile: "cursor",
+        skillsRoot: ".cursor/skills",
+        rulesRoot: ".cursor/rules",
+        docsRoot: "docs",
+        skillsLayout: "nested",
+      },
+      {
+        id: "user",
+        kind: "user",
+        label: "User",
+        profile: "cursor",
+        skillsRoot: "skills",
+        rulesRoot: "rules",
+        docsRoot: "docs",
+        skillsLayout: "nested",
+        root: userRoot,
+      },
+      {
+        id: "linked-clone",
+        kind: "linked",
+        label: "Clone",
+        profile: "cursor",
+        skillsRoot: ".cursor/skills",
+        rulesRoot: ".cursor/rules",
+        docsRoot: "docs",
+        skillsLayout: "nested",
+        root: linkedRoot,
+      },
+    ],
+  };
+}
+
+test("GET /api/projects lists host, user, then linked by label", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "crucible-studio-"));
+  const userRoot = mkdtempSync(path.join(tmpdir(), "crucible-user-"));
+  const linkedRoot = mkdtempSync(path.join(tmpdir(), "crucible-linked-"));
+  try {
+    writeFile(project, "package.json", JSON.stringify({ name: "@acme/app" }));
+    writeFile(project, ".crucible/config.json", `${JSON.stringify(hostUserLinkedConfig(project, userRoot, linkedRoot))}\n`);
+    const response = await studioRequest(project, project, "/api/projects");
+    assert.equal(response.status, 200);
+    assert.deepEqual(JSON.parse(response.body), {
+      activeProjectId: "host",
+      projects: [
+        { id: "host", kind: "host", label: "@acme/app" },
+        { id: "user", kind: "user", label: "User" },
+        { id: "linked-clone", kind: "linked", label: "Clone" },
+      ],
+    });
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+    rmSync(userRoot, { recursive: true, force: true });
+    rmSync(linkedRoot, { recursive: true, force: true });
+  }
+});
+
+test("PATCH activeProjectId switches inventory to that source only", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "crucible-studio-"));
+  const userRoot = mkdtempSync(path.join(tmpdir(), "crucible-user-"));
+  const linkedRoot = mkdtempSync(path.join(tmpdir(), "crucible-linked-"));
+  try {
+    writeFile(project, ".crucible/config.json", `${JSON.stringify(hostUserLinkedConfig(project, userRoot, linkedRoot))}\n`);
+    writeFile(
+      project,
+      ".cursor/skills/config/host-skill/SKILL.md",
+      "---\nname: host-skill\ndescription: host\n---\n",
+    );
+    writeFile(userRoot, "skills/user-skill/SKILL.md", "---\nname: user-skill\ndescription: user\n---\n");
+    writeFile(
+      linkedRoot,
+      ".cursor/skills/config/linked-skill/SKILL.md",
+      "---\nname: linked-skill\ndescription: linked\n---\n",
+    );
+    await withStudio(project, async (request) => {
+      const linked = await request("/api/projects", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ activeProjectId: "linked-clone" }),
+      });
+      assert.equal(linked.status, 200);
+      assert.equal(JSON.parse(linked.body).activeProjectId, "linked-clone");
+      const linkedInventory = JSON.parse((await request("/api/inventory")).body);
+      assert.deepEqual(
+        linkedInventory.skills.map((skill: { name: string }) => skill.name),
+        ["linked-skill"],
+      );
+      const user = await request("/api/projects", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ activeProjectId: "user" }),
+      });
+      assert.equal(user.status, 200);
+      const userInventory = JSON.parse((await request("/api/inventory")).body);
+      assert.deepEqual(
+        userInventory.skills.map((skill: { name: string }) => skill.name),
+        ["user-skill"],
+      );
+    });
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+    rmSync(userRoot, { recursive: true, force: true });
+    rmSync(linkedRoot, { recursive: true, force: true });
+  }
+});
+
+test("GET /api/file allows the active source and forbids other trees", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "crucible-studio-"));
+  const userRoot = mkdtempSync(path.join(tmpdir(), "crucible-user-"));
+  const linkedRoot = mkdtempSync(path.join(tmpdir(), "crucible-linked-"));
+  try {
+    writeFile(project, ".crucible/config.json", `${JSON.stringify(hostUserLinkedConfig(project, userRoot, linkedRoot))}\n`);
+    writeFile(project, ".cursor/skills/config/host-skill/SKILL.md", "host-body\n");
+    writeFile(userRoot, "skills/user-skill/SKILL.md", "user-body\n");
+    await withStudio(project, async (request) => {
+      await request("/api/projects", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ activeProjectId: "user" }),
+      });
+      const allowed = await request(`/api/file?path=${encodeURIComponent("skills/user-skill/SKILL.md")}`);
+      assert.equal(allowed.status, 200);
+      assert.equal(allowed.body, "user-body\n");
+      const hostPath = await request(
+        `/api/file?path=${encodeURIComponent(".cursor/skills/config/host-skill/SKILL.md")}`,
+      );
+      assert.equal(hostPath.status, 403);
+      const escaped = await request(`/api/file?path=${encodeURIComponent("../secret.txt")}`);
+      assert.equal(escaped.status, 403);
+      const home = await request(`/api/file?path=${encodeURIComponent(path.join(FAKE_HOME, "secret.txt"))}`);
+      assert.equal(home.status, 403);
+    });
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+    rmSync(userRoot, { recursive: true, force: true });
+    rmSync(linkedRoot, { recursive: true, force: true });
+  }
+});
+
+test("missing linked root yields empty inventory 200", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "crucible-studio-"));
+  const userRoot = mkdtempSync(path.join(tmpdir(), "crucible-user-"));
+  const missingLinked = path.join(tmpdir(), `crucible-missing-${Date.now()}`);
+  try {
+    writeFile(
+      project,
+      ".crucible/config.json",
+      `${JSON.stringify(hostUserLinkedConfig(project, userRoot, missingLinked))}\n`,
+    );
+    await withStudio(project, async (request) => {
+      await request("/api/projects", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ activeProjectId: "linked-clone" }),
+      });
+      const inventory = await request("/api/inventory");
+      assert.equal(inventory.status, 200);
+      assert.deepEqual(JSON.parse(inventory.body), {
+        skills: [],
+        rules: [],
+        docs: { glossary: null, specs: [], context: [], adr: [] },
+        failed: [],
+      });
+    });
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+    rmSync(userRoot, { recursive: true, force: true });
+  }
+});
+
+test("Settings API cannot delete host or user and can delete linked", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "crucible-studio-"));
+  const userRoot = mkdtempSync(path.join(tmpdir(), "crucible-user-"));
+  const linkedRoot = mkdtempSync(path.join(tmpdir(), "crucible-linked-"));
+  try {
+    writeFile(
+      project,
+      ".crucible/config.json",
+      `${JSON.stringify({
+        ...hostUserLinkedConfig(project, userRoot, linkedRoot),
+        activeProjectId: "linked-clone",
+      })}\n`,
+    );
+    await withStudio(project, async (request) => {
+      const hostDelete = await request("/api/config", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ deleteProjectId: "host" }),
+      });
+      assert.equal(hostDelete.status, 400);
+      const userDelete = await request("/api/config", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ deleteProjectId: "user" }),
+      });
+      assert.equal(userDelete.status, 400);
+      const linkedDelete = await request("/api/config", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ deleteProjectId: "linked-clone" }),
+      });
+      assert.equal(linkedDelete.status, 200);
+      const saved = JSON.parse(linkedDelete.body);
+      assert.equal(saved.projects.some((item: { id: string }) => item.id === "linked-clone"), false);
+      assert.equal(saved.activeProjectId, "host");
+    });
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+    rmSync(userRoot, { recursive: true, force: true });
+    rmSync(linkedRoot, { recursive: true, force: true });
+  }
+});
+
+test("add linked rejects a duplicate of the host disk root", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "crucible-studio-"));
+  try {
+    const response = await studioRequest(project, project, "/api/config", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ addLinked: { label: "Same", root: project } }),
+    });
+    assert.equal(response.status, 400);
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("add linked rejects a duplicate of the user root", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "crucible-studio-"));
+  const userRoot = mkdtempSync(path.join(tmpdir(), "crucible-user-"));
+  try {
+    writeFile(
+      project,
+      ".crucible/config.json",
+      `${JSON.stringify({
+        version: 1,
+        activeProjectId: "host",
+        projects: [
+          {
+            id: "host",
+            kind: "host",
+            label: "Host",
+            profile: "cursor",
+            skillsRoot: ".cursor/skills",
+            rulesRoot: ".cursor/rules",
+            docsRoot: "docs",
+            skillsLayout: "nested",
+          },
+          {
+            id: "user",
+            kind: "user",
+            label: "User",
+            profile: "cursor",
+            skillsRoot: "skills",
+            rulesRoot: "rules",
+            docsRoot: "docs",
+            skillsLayout: "nested",
+            root: userRoot,
+          },
+        ],
+      })}\n`,
+    );
+    const response = await studioRequest(project, project, "/api/config", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ addLinked: { label: "User clone", root: userRoot } }),
+    });
+    assert.equal(response.status, 400);
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+    rmSync(userRoot, { recursive: true, force: true });
+  }
+});
+
+test("linked lockfile mismatch is 409; user without lockfile can change profile", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "crucible-studio-"));
+  const userRoot = mkdtempSync(path.join(tmpdir(), "crucible-user-"));
+  const linkedRoot = mkdtempSync(path.join(tmpdir(), "crucible-linked-"));
+  try {
+    writeFile(
+      linkedRoot,
+      "crucible-lock.json",
+      `${JSON.stringify({ catalogVersion: "1", agentTarget: "cursor", installed: [], failed: [] })}\n`,
+    );
+    writeFile(project, ".crucible/config.json", `${JSON.stringify(hostUserLinkedConfig(project, userRoot, linkedRoot))}\n`);
+    const mismatch = await studioRequest(project, project, "/api/config", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ...hostUserLinkedConfig(project, userRoot, linkedRoot),
+        projects: hostUserLinkedConfig(project, userRoot, linkedRoot).projects.map((item) =>
+          item.id === "linked-clone" ? { ...item, profile: "claude" } : item,
+        ),
+      }),
+    });
+    assert.equal(mismatch.status, 409);
+    const userChange = await studioRequest(project, project, "/api/config", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ...hostUserLinkedConfig(project, userRoot, linkedRoot),
+        projects: hostUserLinkedConfig(project, userRoot, linkedRoot).projects.map((item) =>
+          item.id === "user" ? { ...item, profile: "claude" } : item,
+        ),
+      }),
+    });
+    assert.equal(userChange.status, 200);
+    const saved = JSON.parse(userChange.body);
+    const user = saved.projects.find((item: { id: string }) => item.id === "user");
+    assert.equal(user.profile, "claude");
+    assert.equal(user.skillsRoot, "skills");
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+    rmSync(userRoot, { recursive: true, force: true });
+    rmSync(linkedRoot, { recursive: true, force: true });
+  }
+});
+
+test("stale linked lockfile mismatch does not block saving the user source", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "crucible-studio-"));
+  const userRoot = mkdtempSync(path.join(tmpdir(), "crucible-user-"));
+  const linkedRoot = mkdtempSync(path.join(tmpdir(), "crucible-linked-"));
+  try {
+    writeFile(
+      linkedRoot,
+      "crucible-lock.json",
+      `${JSON.stringify({ catalogVersion: "1", agentTarget: "cursor", installed: [], failed: [] })}\n`,
+    );
+    const config = hostUserLinkedConfig(project, userRoot, linkedRoot);
+    config.projects = config.projects.map((item) =>
+      item.id === "linked-clone" ? { ...item, profile: "claude" } : item,
+    );
+    writeFile(project, ".crucible/config.json", `${JSON.stringify(config)}\n`);
+    const userChange = await studioRequest(project, project, "/api/config", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ...config,
+        projects: config.projects.map((item) =>
+          item.id === "user" ? { ...item, profile: "other" } : item,
+        ),
+      }),
+    });
+    assert.equal(userChange.status, 200);
+    const saved = JSON.parse(userChange.body);
+    const user = saved.projects.find((item: { id: string }) => item.id === "user");
+    assert.equal(user.profile, "other");
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+    rmSync(userRoot, { recursive: true, force: true });
+    rmSync(linkedRoot, { recursive: true, force: true });
   }
 });

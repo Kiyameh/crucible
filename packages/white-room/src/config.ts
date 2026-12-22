@@ -1,4 +1,5 @@
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { isAgentTarget, type AgentTarget } from "./parse-args.ts";
 
@@ -7,15 +8,19 @@ export const CONFIG_FILENAME = "config.json";
 export const LOCKFILE_NAME = "crucible-lock.json";
 
 export type SkillsLayout = "nested" | "flat";
+export type ProjectKind = "host" | "user" | "linked";
 
 export interface WhiteRoomProject {
   id: string;
+  kind: ProjectKind;
+  label: string;
   profile: AgentTarget;
   skillsRoot: string;
   rulesRoot: string;
   docsRoot: string;
   skillsLayout: SkillsLayout;
   indexFile?: string;
+  root?: string;
 }
 
 export interface WhiteRoomConfig {
@@ -24,10 +29,12 @@ export interface WhiteRoomConfig {
   projects: WhiteRoomProject[];
 }
 
-const PROFILE_DEFAULTS: Record<
-  AgentTarget,
-  Omit<WhiteRoomProject, "id">
-> = {
+export interface ConfigLoadOptions {
+  homedir?: string;
+  hostLabel?: string;
+}
+
+const PROJECT_DEFAULTS: Record<AgentTarget, Omit<WhiteRoomProject, "id" | "kind" | "label">> = {
   cursor: {
     profile: "cursor",
     skillsRoot: ".cursor/skills",
@@ -53,15 +60,75 @@ const PROFILE_DEFAULTS: Record<
   },
 };
 
-export function profileOverlay(profile: AgentTarget): WhiteRoomProject {
-  return { id: "local", ...PROFILE_DEFAULTS[profile] };
+const USER_DEFAULTS: Record<AgentTarget, Omit<WhiteRoomProject, "id" | "kind" | "label" | "root">> = {
+  cursor: {
+    profile: "cursor",
+    skillsRoot: "skills",
+    rulesRoot: "rules",
+    docsRoot: "docs",
+    skillsLayout: "nested",
+  },
+  claude: {
+    profile: "claude",
+    skillsRoot: "skills",
+    rulesRoot: "rules",
+    docsRoot: "docs",
+    skillsLayout: "flat",
+    indexFile: "CLAUDE.md",
+  },
+  other: {
+    profile: "other",
+    skillsRoot: "skills",
+    rulesRoot: "rules",
+    docsRoot: "docs",
+    skillsLayout: "nested",
+    indexFile: "AGENTS.md",
+  },
+};
+
+const AGENT_DIR: Record<AgentTarget, string> = {
+  cursor: ".cursor",
+  claude: ".claude",
+  other: ".agents",
+};
+
+export function userRootForProfile(homedir: string, profile: AgentTarget): string {
+  return path.join(homedir, AGENT_DIR[profile]);
 }
 
-export function defaultConfig(profile: AgentTarget = "cursor"): WhiteRoomConfig {
+export function projectOverlay(profile: AgentTarget): Omit<WhiteRoomProject, "id" | "kind" | "label"> {
+  return { ...PROJECT_DEFAULTS[profile] };
+}
+
+export function userOverlay(profile: AgentTarget): Omit<WhiteRoomProject, "id" | "kind" | "label" | "root"> {
+  return { ...USER_DEFAULTS[profile] };
+}
+
+export function overlayForKind(
+  kind: ProjectKind,
+  profile: AgentTarget,
+): Omit<WhiteRoomProject, "id" | "kind" | "label" | "root"> {
+  return kind === "user" ? userOverlay(profile) : projectOverlay(profile);
+}
+
+export function hostProject(profile: AgentTarget, label: string): WhiteRoomProject {
+  return { id: "host", kind: "host", label, ...PROJECT_DEFAULTS[profile] };
+}
+
+export function userProject(profile: AgentTarget, root: string): WhiteRoomProject {
+  return { id: "user", kind: "user", label: "User", root, ...USER_DEFAULTS[profile] };
+}
+
+export function defaultConfig(
+  profile: AgentTarget = "cursor",
+  options: ConfigLoadOptions = {},
+): WhiteRoomConfig {
+  const homedir = options.homedir ?? os.homedir();
+  const hostLabel = options.hostLabel ?? "host";
   return {
     version: 1,
-    activeProjectId: "local",
-    projects: [profileOverlay(profile)],
+    activeProjectId: "host",
+    projects: [hostProject(profile, hostLabel), userProject(profile, userRootForProfile(homedir, profile))],
   };
 }
 
@@ -83,8 +150,13 @@ export function readWhiteRoomConfigFile(projectRoot: string): WhiteRoomConfig | 
   return parseWhiteRoomConfig(parsed, filePath);
 }
 
-export function loadWhiteRoomConfig(projectRoot: string): WhiteRoomConfig {
-  return readWhiteRoomConfigFile(projectRoot) ?? defaultConfig("cursor");
+export function loadWhiteRoomConfig(projectRoot: string, options: ConfigLoadOptions = {}): WhiteRoomConfig {
+  const homedir = options.homedir ?? os.homedir();
+  const loadOptions: ConfigLoadOptions = options.hostLabel
+    ? { homedir, hostLabel: options.hostLabel }
+    : { homedir };
+  const loaded = readWhiteRoomConfigFile(projectRoot) ?? defaultConfig("cursor", loadOptions);
+  return ensureHostAndUser(loaded, loadOptions);
 }
 
 export function writeWhiteRoomConfig(projectRoot: string, config: WhiteRoomConfig): WhiteRoomConfig {
@@ -96,11 +168,36 @@ export function writeWhiteRoomConfig(projectRoot: string, config: WhiteRoomConfi
 }
 
 export function activeProjectOf(config: WhiteRoomConfig): WhiteRoomProject {
-  const project = config.projects.find((item) => item.id === config.activeProjectId);
+  const project =
+    config.projects.find((item) => item.id === config.activeProjectId) ??
+    config.projects.find((item) => item.kind === "host");
   if (!project) {
-    throw new Error(`Invalid White Room config: active project ${config.activeProjectId} is missing`);
+    throw new Error("Invalid White Room config: host project is missing");
   }
   return project;
+}
+
+export function ensureHostAndUser(config: WhiteRoomConfig, options: ConfigLoadOptions): WhiteRoomConfig {
+  const homedir = options.homedir ?? os.homedir();
+  const existingHost = config.projects.find((project) => project.kind === "host");
+  const hostProfile = existingHost?.profile ?? config.projects[0]?.profile ?? "cursor";
+  const host = existingHost
+    ? { ...existingHost, id: "host", kind: "host" as const, label: options.hostLabel ?? existingHost.label }
+    : hostProject(hostProfile, options.hostLabel ?? "host");
+  const existingUser = config.projects.find((project) => project.kind === "user");
+  const user = existingUser
+    ? { ...existingUser, id: "user", kind: "user" as const, label: existingUser.label || "User" }
+    : userProject(host.profile, userRootForProfile(homedir, host.profile));
+  const linked = config.projects
+    .filter((project) => project.kind === "linked")
+    .slice()
+    .sort((left, right) => left.label.localeCompare(right.label));
+  const projects = [host, user, ...linked];
+  let activeProjectId = config.activeProjectId === "local" ? "host" : config.activeProjectId;
+  if (!projects.some((project) => project.id === activeProjectId)) {
+    activeProjectId = "host";
+  }
+  return { version: 1, activeProjectId, projects };
 }
 
 export function parseWhiteRoomConfig(value: unknown, label: string): WhiteRoomConfig {
@@ -120,12 +217,14 @@ export function parseWhiteRoomConfig(value: unknown, label: string): WhiteRoomCo
   const projects = record.projects.map((project, index) =>
     parseProject(project, `${label} projects[${index}]`),
   );
-  if (!projects.some((project) => project.id === record.activeProjectId)) {
-    throw new Error(`Invalid White Room config: ${label}`);
+  let activeProjectId = record.activeProjectId === "local" ? "host" : record.activeProjectId;
+  if (!projects.some((project) => project.id === activeProjectId)) {
+    const host = projects.find((project) => project.kind === "host");
+    activeProjectId = host?.id ?? projects[0]?.id ?? "host";
   }
   return {
     version: 1,
-    activeProjectId: record.activeProjectId,
+    activeProjectId,
     projects,
   };
 }
@@ -144,13 +243,28 @@ export function parseProject(value: unknown, label: string): WhiteRoomProject {
   if (record.skillsLayout !== "nested" && record.skillsLayout !== "flat") {
     throw new Error(`Invalid White Room config: ${label}`);
   }
-  const project: WhiteRoomProject = {
-    id: record.id,
-    profile: record.profile,
+  const skillsLayout: SkillsLayout = record.skillsLayout;
+  const kind = inferKind(record);
+  const id = kind === "host" ? "host" : kind === "user" ? "user" : record.id;
+  if (kind === "linked" && (id === "host" || id === "user")) {
+    throw new Error(`Invalid White Room config: ${label}`);
+  }
+  const overlay = {
     skillsRoot: assertRelativeRoot(record.skillsRoot, `${label} skillsRoot`),
     rulesRoot: assertRelativeRoot(record.rulesRoot, `${label} rulesRoot`),
     docsRoot: assertRelativeRoot(record.docsRoot, `${label} docsRoot`),
-    skillsLayout: record.skillsLayout,
+    skillsLayout,
+  };
+  const labelValue =
+    typeof record.label === "string" && record.label
+      ? record.label
+      : defaultLabel(kind, id, typeof record.root === "string" ? record.root : undefined);
+  const project: WhiteRoomProject = {
+    id,
+    kind,
+    label: labelValue,
+    profile: record.profile,
+    ...overlay,
   };
   if (record.indexFile !== undefined) {
     if (typeof record.indexFile !== "string" || !record.indexFile) {
@@ -158,7 +272,33 @@ export function parseProject(value: unknown, label: string): WhiteRoomProject {
     }
     project.indexFile = record.indexFile;
   }
+  if (kind === "user" || kind === "linked") {
+    project.root = assertAbsoluteRoot(record.root, `${label} root`);
+  }
   return project;
+}
+
+function inferKind(record: Record<string, unknown>): ProjectKind {
+  if (record.kind === "host" || record.kind === "user" || record.kind === "linked") {
+    return record.kind;
+  }
+  if (record.kind !== undefined) {
+    throw new Error("Invalid White Room config: kind");
+  }
+  if (record.id === "user") {
+    return "user";
+  }
+  return "host";
+}
+
+function defaultLabel(kind: ProjectKind, id: string, root: string | undefined): string {
+  if (kind === "user") {
+    return "User";
+  }
+  if (kind === "linked") {
+    return root ? path.basename(root) : id;
+  }
+  return "host";
 }
 
 export function assertRelativeRoot(value: unknown, label: string): string {
@@ -173,6 +313,29 @@ export function assertRelativeRoot(value: unknown, label: string): string {
     throw new Error(`Invalid ${label}: must not contain ..`);
   }
   return posix;
+}
+
+export function assertAbsoluteRoot(value: unknown, label: string): string {
+  if (typeof value !== "string" || value === "" || value.includes("\0")) {
+    throw new Error(`Invalid ${label}: must be an absolute path`);
+  }
+  if (!path.isAbsolute(value)) {
+    throw new Error(`Invalid ${label}: must be an absolute path`);
+  }
+  if (existsSync(value)) {
+    const resolved = realpathSync(value);
+    if (statSync(resolved).isFile()) {
+      throw new Error(`Invalid ${label}: must not be a file`);
+    }
+  }
+  return value;
+}
+
+export function diskRootFor(project: WhiteRoomProject, hostRoot: string): string {
+  if (project.kind === "host") {
+    return hostRoot;
+  }
+  return project.root ?? hostRoot;
 }
 
 export function readResolvableLockfileAgent(

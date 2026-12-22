@@ -5,10 +5,12 @@ import { fileURLToPath } from "node:url";
 import {
   activeProjectOf,
   assertProfileMatchesLockfile,
+  diskRootFor,
+  ensureHostAndUser,
   loadWhiteRoomConfig,
+  overlayForKind,
   parseProject,
   parseWhiteRoomConfig,
-  profileOverlay,
   writeWhiteRoomConfig,
 } from "./config.mjs";
 import { readInventory } from "./read-inventory.mjs";
@@ -18,6 +20,7 @@ const DEFAULT_PORT = 4320;
 const MIN_PORT = 1;
 const MAX_PORT = 65535;
 const CONFIG_METHODS = new Set(["GET", "PUT", "PATCH"]);
+const PROJECTS_METHODS = new Set(["GET", "PATCH"]);
 const TEXT_HTML = "text/html; charset=utf-8";
 const TEXT_PLAIN = "text/plain; charset=utf-8";
 const TEXT_CSS = "text/css; charset=utf-8";
@@ -73,8 +76,9 @@ export async function startStudioServer(options) {
   const port = options.port;
   const projectRoot = options.projectRoot;
   const studioRoot = options.studioRoot;
+  const homedir = options.homedir;
   const server = http.createServer((request, response) => {
-    void handleRequest(request, response, { projectRoot, studioRoot });
+    void handleRequest(request, response, { projectRoot, studioRoot, homedir });
   });
   await listenLoopback(server, host, port);
   const address = server.address();
@@ -89,7 +93,11 @@ async function handleRequest(request, response, context) {
   try {
     const url = new URL(request.url ?? "/", `http://${LOOPBACK}`);
     if (url.pathname === "/api/config") {
-      await handleConfig(request, response, context.projectRoot);
+      await handleConfig(request, response, context);
+      return;
+    }
+    if (url.pathname === "/api/projects") {
+      await handleProjects(request, response, context);
       return;
     }
     if (request.method !== "GET") {
@@ -98,7 +106,7 @@ async function handleRequest(request, response, context) {
       return;
     }
     if (url.pathname === "/api/inventory") {
-      await sendInventory(response, context.projectRoot);
+      await sendInventory(response, context);
       return;
     }
     if (url.pathname === "/api/project") {
@@ -106,7 +114,7 @@ async function handleRequest(request, response, context) {
       return;
     }
     if (url.pathname === "/api/file") {
-      sendHarnessFile(response, context.projectRoot, url.searchParams.get("path"));
+      sendHarnessFile(response, context, url.searchParams.get("path"));
       return;
     }
     sendStudioStatic(response, context.studioRoot, url.pathname);
@@ -124,12 +132,74 @@ class HttpError extends Error {
   }
 }
 
-async function sendInventory(response, projectRoot) {
-  const inventory = await readInventory(projectRoot);
+function configOptions(context) {
+  return {
+    homedir: context.homedir,
+    hostLabel: readProjectName(context.projectRoot),
+  };
+}
+
+function loadConfig(context) {
+  return loadWhiteRoomConfig(context.projectRoot, configOptions(context));
+}
+
+async function sendInventory(response, context) {
+  const config = loadConfig(context);
+  const active = activeProjectOf(config);
+  const diskRoot = diskRootFor(active, context.projectRoot);
+  const inventory = await readInventory(diskRoot, active);
   sendText(response, 200, APPLICATION_JSON, `${JSON.stringify(inventory)}\n`);
 }
 
-async function handleConfig(request, response, projectRoot) {
+async function handleProjects(request, response, context) {
+  const method = request.method ?? "GET";
+  if (!PROJECTS_METHODS.has(method)) {
+    response.setHeader("Allow", "GET, PATCH");
+    sendText(response, 405, TEXT_PLAIN, "Method not allowed");
+    return;
+  }
+  if (method === "GET") {
+    sendProjects(response, loadConfig(context), context.projectRoot);
+    return;
+  }
+  const raw = await readRequestBody(request);
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    throw new HttpError(400, "Invalid JSON");
+  }
+  const current = loadConfig(context);
+  const activeProjectId =
+    parsed && typeof parsed === "object" && typeof parsed.activeProjectId === "string"
+      ? parsed.activeProjectId
+      : "";
+  if (!activeProjectId) {
+    throw new HttpError(400, "Invalid activeProjectId");
+  }
+  const next = ensureHostAndUser(
+    { ...current, activeProjectId },
+    configOptions(context),
+  );
+  writeWhiteRoomConfig(context.projectRoot, next);
+  sendProjects(response, next, context.projectRoot);
+}
+
+function sendProjects(response, config, projectRoot) {
+  const projects = config.projects.map((project) => ({
+    id: project.id,
+    kind: project.kind,
+    label: project.kind === "host" ? readProjectName(projectRoot) : project.label,
+  }));
+  sendText(
+    response,
+    200,
+    APPLICATION_JSON,
+    `${JSON.stringify({ activeProjectId: config.activeProjectId, projects })}\n`,
+  );
+}
+
+async function handleConfig(request, response, context) {
   const method = request.method ?? "GET";
   if (!CONFIG_METHODS.has(method)) {
     response.setHeader("Allow", "GET, PUT, PATCH");
@@ -137,7 +207,7 @@ async function handleConfig(request, response, projectRoot) {
     return;
   }
   if (method === "GET") {
-    const config = loadWhiteRoomConfig(projectRoot);
+    const config = loadConfig(context);
     sendText(response, 200, APPLICATION_JSON, `${JSON.stringify(config)}\n`);
     return;
   }
@@ -150,46 +220,185 @@ async function handleConfig(request, response, projectRoot) {
   }
   let next;
   try {
-    next = nextConfigFromBody(projectRoot, parsed);
+    next = nextConfigFromBody(context, parsed);
   } catch (error) {
     throw new HttpError(400, error instanceof Error ? error.message : "Invalid config");
   }
-  const profile = activeProjectOf(next).profile;
-  try {
-    assertProfileMatchesLockfile(projectRoot, profile);
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "Lockfile mismatch";
-    if (message.startsWith("Invalid harness lockfile")) {
-      throw new HttpError(500, message);
-    }
-    throw new HttpError(409, message);
-  }
-  writeWhiteRoomConfig(projectRoot, next);
+  assertSourcesLockfiles(loadConfig(context), next, context.projectRoot);
+  writeWhiteRoomConfig(context.projectRoot, next);
   sendText(response, 200, APPLICATION_JSON, `${JSON.stringify(next)}\n`);
 }
 
-function nextConfigFromBody(projectRoot, parsed) {
-  const current = loadWhiteRoomConfig(projectRoot);
+function nextConfigFromBody(context, parsed) {
+  const current = loadConfig(context);
+  const options = configOptions(context);
+  if (parsed && typeof parsed === "object" && typeof parsed.deleteProjectId === "string") {
+    if (parsed.deleteProjectId === "host" || parsed.deleteProjectId === "user") {
+      throw new Error("Cannot delete host or user");
+    }
+    const remaining = current.projects.filter((project) => project.id !== parsed.deleteProjectId);
+    const activeProjectId =
+      current.activeProjectId === parsed.deleteProjectId ? "host" : current.activeProjectId;
+    return ensureHostAndUser({ version: 1, activeProjectId, projects: remaining }, options);
+  }
+  if (parsed && typeof parsed === "object" && parsed.addLinked && typeof parsed.addLinked === "object") {
+    return addLinkedSource(current, parsed.addLinked, context.projectRoot, options);
+  }
+  if (parsed && typeof parsed === "object" && typeof parsed.activeProjectId === "string" && parsed.projects === undefined) {
+    return ensureHostAndUser({ ...current, activeProjectId: parsed.activeProjectId }, options);
+  }
+  if (parsed && typeof parsed === "object" && Array.isArray(parsed.projects)) {
+    const incoming = parseWhiteRoomConfig(parsed, "request body");
+    const merged = incoming.projects.map((project) => applyProfileDefaults(current, project));
+    const next = ensureHostAndUser(
+      { version: 1, activeProjectId: incoming.activeProjectId, projects: merged },
+      options,
+    );
+    assertProtectedSources(current, next);
+    assertNoDuplicateRoots(next, context.projectRoot);
+    return next;
+  }
   const currentActive = activeProjectOf(current);
-  const incoming = incomingActiveProject(parsed, currentActive);
-  const nextActive =
-    incoming.profile !== currentActive.profile
-      ? { ...profileOverlay(incoming.profile), id: currentActive.id }
-      : incoming;
+  const incoming = parseProject({ ...currentActive, ...parsed, id: currentActive.id }, "request body");
+  const nextActive = applyProfileDefaults(current, incoming);
+  return ensureHostAndUser(
+    {
+      version: 1,
+      activeProjectId: current.activeProjectId,
+      projects: current.projects.map((project) =>
+        project.id === current.activeProjectId ? nextActive : project,
+      ),
+    },
+    options,
+  );
+}
+
+function addLinkedSource(current, addLinked, hostRoot, options) {
+  const host = current.projects.find((project) => project.kind === "host") ?? current.projects[0];
+  const label =
+    typeof addLinked.label === "string" && addLinked.label ? addLinked.label : undefined;
+  const root = addLinked.root;
+  const profile = addLinked.profile ?? host.profile;
+  const overlay = overlayForKind("linked", profile);
+  const id = uniqueLinkedId(current, label, root);
+  const project = parseProject(
+    {
+      id,
+      kind: "linked",
+      label: label ?? "",
+      profile,
+      root,
+      ...overlay,
+    },
+    "addLinked",
+  );
+  const next = ensureHostAndUser(
+    { version: 1, activeProjectId: current.activeProjectId, projects: [...current.projects, project] },
+    options,
+  );
+  assertNoDuplicateRoots(next, hostRoot);
+  return next;
+}
+
+function uniqueLinkedId(current, label, root) {
+  const base = `linked-${(label || (typeof root === "string" ? path.basename(root) : "clone")).replace(/\s+/g, "-")}`;
+  const ids = new Set(current.projects.map((project) => project.id));
+  if (!ids.has(base) && base !== "host" && base !== "user") {
+    return base;
+  }
+  let index = 2;
+  while (ids.has(`${base}-${index}`)) {
+    index += 1;
+  }
+  return `${base}-${index}`;
+}
+
+function applyProfileDefaults(current, incoming) {
+  const previous = current.projects.find((project) => project.id === incoming.id);
+  if (!previous || previous.profile === incoming.profile) {
+    return incoming;
+  }
+  const overlay = overlayForKind(incoming.kind, incoming.profile);
   return {
-    version: 1,
-    activeProjectId: current.activeProjectId,
-    projects: current.projects.map((project) =>
-      project.id === current.activeProjectId ? nextActive : project,
-    ),
+    ...incoming,
+    ...overlay,
+    id: incoming.id,
+    kind: incoming.kind,
+    label: incoming.label,
+    root: incoming.root,
   };
 }
 
-function incomingActiveProject(parsed, currentActive) {
-  if (parsed && typeof parsed === "object" && Array.isArray(parsed.projects)) {
-    return activeProjectOf(parseWhiteRoomConfig(parsed, "request body"));
+function assertProtectedSources(current, next) {
+  if (!next.projects.some((project) => project.kind === "host")) {
+    throw new Error("Cannot delete host");
   }
-  return parseProject({ ...currentActive, ...parsed, id: currentActive.id }, "request body");
+  if (!next.projects.some((project) => project.kind === "user")) {
+    throw new Error("Cannot delete user");
+  }
+  if (current.projects.some((project) => project.kind === "host") && !next.projects.some((project) => project.id === "host")) {
+    throw new Error("Cannot delete host");
+  }
+  if (current.projects.some((project) => project.kind === "user") && !next.projects.some((project) => project.id === "user")) {
+    throw new Error("Cannot delete user");
+  }
+}
+
+function assertNoDuplicateRoots(config, hostRoot) {
+  const seen = new Map();
+  for (const project of config.projects) {
+    const diskRoot = resolveDiskRoot(diskRootFor(project, hostRoot));
+    const owner = seen.get(diskRoot);
+    if (owner) {
+      throw new Error(`Duplicate source root: ${diskRoot}`);
+    }
+    seen.set(diskRoot, project.id);
+  }
+}
+
+function resolveDiskRoot(diskRoot) {
+  try {
+    if (existsSync(diskRoot)) {
+      return realpathSync(diskRoot);
+    }
+  } catch {
+    /* missing is allowed */
+  }
+  return path.resolve(diskRoot);
+}
+
+function assertSourcesLockfiles(current, next, hostRoot) {
+  const previous = new Map(current.projects.map((project) => [project.id, project]));
+  const edited = next.projects.filter((project) => {
+    const before = previous.get(project.id);
+    if (!before) {
+      return true;
+    }
+    return sourceSignature(before) !== sourceSignature(project);
+  });
+  for (const project of edited) {
+    const diskRoot = diskRootFor(project, hostRoot);
+    try {
+      assertProfileMatchesLockfile(diskRoot, project.profile);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Lockfile mismatch";
+      if (message.startsWith("Invalid harness lockfile")) {
+        throw new HttpError(500, message);
+      }
+      throw new HttpError(409, message);
+    }
+  }
+}
+
+function sourceSignature(project) {
+  return [
+    project.profile,
+    project.skillsRoot,
+    project.rulesRoot,
+    project.docsRoot,
+    project.skillsLayout,
+    project.root ?? "",
+  ].join("\0");
 }
 
 function readRequestBody(request) {
@@ -226,20 +435,16 @@ function readProjectName(projectRoot) {
   return fallback;
 }
 
-function sendHarnessFile(response, projectRoot, requestedPath) {
-  const prefixes = filePrefixes(projectRoot);
+function sendHarnessFile(response, context, requestedPath) {
+  const active = activeProjectOf(loadConfig(context));
+  const prefixes = [active.skillsRoot, active.rulesRoot, active.docsRoot];
   sendRootFile(
     response,
-    projectRoot,
+    diskRootFor(active, context.projectRoot),
     requestedPath,
     (posixPath) => isAllowedHarnessPath(posixPath, prefixes),
     () => TEXT_PLAIN,
   );
-}
-
-function filePrefixes(projectRoot) {
-  const overlay = activeProjectOf(loadWhiteRoomConfig(projectRoot));
-  return [overlay.skillsRoot, overlay.rulesRoot, overlay.docsRoot];
 }
 
 function sendStudioStatic(response, studioRoot, pathname) {

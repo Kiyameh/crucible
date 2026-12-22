@@ -1,10 +1,15 @@
+import os from "node:os";
+import path from "node:path";
 import { createClackWizard } from "./clack-wizard.ts";
 import {
   assertProfileMatchesLockfile,
-  profileOverlay,
+  defaultConfig,
+  ensureHostAndUser,
+  hostProject,
   readResolvableLockfileAgent,
   readWhiteRoomConfigFile,
   writeWhiteRoomConfig,
+  type WhiteRoomConfig,
 } from "./config.ts";
 import { installWhiteRoom } from "./install-white-room.ts";
 import type { AgentTarget } from "./parse-args.ts";
@@ -36,6 +41,7 @@ export interface RunWhiteRoomCliInput {
   stdout: { write(chunk: string): void };
   isTTY?: boolean;
   wizard?: WhiteRoomWizard;
+  homedir?: string;
 }
 
 export async function runCli(input: RunWhiteRoomCliInput): Promise<void> {
@@ -46,37 +52,63 @@ export async function runCli(input: RunWhiteRoomCliInput): Promise<void> {
   }
   const isTTY = input.isTTY ?? process.stdin.isTTY === true;
   const wizard = input.wizard ?? createClackWizard();
-  const overlay = await resolveOverlay({
-    target: args.target,
+  const homedir = input.homedir ?? os.homedir();
+  const hostLabel = path.basename(path.resolve(args.target));
+  const existing = readWhiteRoomConfigFile(args.target);
+  const profile = await resolveHostProfile({
+    existing,
     agent: args.agent,
     isTTY,
     wizard,
+    target: args.target,
   });
-  assertProfileMatchesLockfile(args.target, overlay.profile);
+  assertProfileMatchesLockfile(args.target, profile);
   installWhiteRoom({ packageRoot: input.packageRoot, target: args.target });
-  writeWhiteRoomConfig(args.target, {
-    version: 1,
-    activeProjectId: "local",
-    projects: [overlay],
-  });
+  writeWhiteRoomConfig(args.target, nextInstallConfig(existing, profile, args.agent, { homedir, hostLabel }));
 }
 
-async function resolveOverlay(input: {
-  target: string;
+function nextInstallConfig(
+  existing: WhiteRoomConfig | undefined,
+  profile: AgentTarget,
+  agent: AgentTarget | undefined,
+  options: { homedir: string; hostLabel: string },
+): WhiteRoomConfig {
+  if (!existing) {
+    return defaultConfig(profile, options);
+  }
+  const preserved = ensureHostAndUser(existing, options);
+  if (agent === undefined) {
+    return preserved;
+  }
+  const currentHost = preserved.projects.find((project) => project.kind === "host");
+  if (!currentHost) {
+    throw new Error("Invalid White Room config: host project is missing");
+  }
+  const host = hostProject(agent, currentHost.label);
+  return {
+    version: 1,
+    activeProjectId: preserved.activeProjectId,
+    projects: [host, ...preserved.projects.slice(1)],
+  };
+}
+
+async function resolveHostProfile(input: {
+  existing: WhiteRoomConfig | undefined;
   agent: AgentTarget | undefined;
   isTTY: boolean;
   wizard: WhiteRoomWizard;
-}) {
+  target: string;
+}): Promise<AgentTarget> {
   if (input.agent !== undefined) {
-    return profileOverlay(input.agent);
+    return input.agent;
   }
-  const existing = readWhiteRoomConfigFile(input.target);
-  if (existing) {
-    const active = existing.projects.find((project) => project.id === existing.activeProjectId);
-    if (!active) {
-      throw new Error(`Invalid White Room config: active project ${existing.activeProjectId} is missing`);
+  if (input.existing) {
+    const host =
+      input.existing.projects.find((project) => project.kind === "host") ?? input.existing.projects[0];
+    if (!host) {
+      throw new Error("Invalid White Room config: host project is missing");
     }
-    return active;
+    return host.profile;
   }
   if (!input.isTTY) {
     throw new Error(NON_TTY_AGENT);
@@ -88,5 +120,5 @@ async function resolveOverlay(input: {
   if (choice.cancelled) {
     throw new WizardCancelled();
   }
-  return profileOverlay(choice.value);
+  return choice.value;
 }

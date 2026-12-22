@@ -28,6 +28,7 @@ node .crucible/serve.mjs --target /path/to/project
 - `GET /docs.html` — Docs chrome
 - `GET /settings.html` — layout overlay editor
 - `GET /api/project` — `{ "name" }` from package.json or the project folder basename
-- `GET /api/inventory` — installed harness inventory
-- `GET /api/config` — White Room layout overlay (`PUT`/`PATCH` to save)
-- `GET /api/file?path=` — raw file under the active project's skills, rules, and docs roots (other paths are forbidden)
+- `GET /api/projects` — `{ activeProjectId, projects: [{ id, kind, label }] }` (`PATCH` `{ activeProjectId }` to switch)
+- `GET /api/inventory` — inventory for the active source only
+- `GET /api/config` — White Room sources and overlay (`PUT`/`PATCH` to save)
+- `GET /api/file?path=` — raw file under the active source's skills, rules, and docs roots (other paths are forbidden)

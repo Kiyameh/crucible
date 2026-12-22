@@ -289,19 +289,24 @@ filterAutoBtn.addEventListener("click", () => {
   renderAll();
 });
 
-fetch("/api/inventory")
-  .then((response) => {
-    if (!response.ok) {
-      throw new Error(String(response.status));
-    }
-    return response.json();
-  })
-  .then((payload) => {
-    rules = payload.rules ?? [];
-    selectedFilename = null;
-    renderAll();
-  })
-  .catch(() => {
-    rules = [];
-    renderAll();
-  });
+function loadInventory() {
+  fetch("/api/inventory")
+    .then((response) => {
+      if (!response.ok) {
+        throw new Error(String(response.status));
+      }
+      return response.json();
+    })
+    .then((payload) => {
+      rules = payload.rules ?? [];
+      selectedFilename = null;
+      renderAll();
+    })
+    .catch(() => {
+      rules = [];
+      renderAll();
+    });
+}
+
+loadInventory();
+document.addEventListener("crucible-source-change", loadInventory);

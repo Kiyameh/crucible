@@ -537,27 +537,32 @@ docModal.addEventListener("click", (event) => {
   }
 });
 
-fetch("/api/inventory")
-  .then((response) => {
-    if (!response.ok) {
-      throw new Error(String(response.status));
-    }
-    return response.json();
-  })
-  .then(async (payload) => {
-    docs = payload.docs ?? { glossary: null, specs: [], context: [], adr: [] };
-    if (docs.glossary?.path) {
-      try {
-        glossaryMarkdown = await loadFile(docs.glossary.path);
-      } catch {
-        glossaryMarkdown = "";
+function loadInventory() {
+  fetch("/api/inventory")
+    .then((response) => {
+      if (!response.ok) {
+        throw new Error(String(response.status));
       }
-    }
-    selectedPath = null;
-    renderAll();
-  })
-  .catch(() => {
-    docs = { glossary: null, specs: [], context: [], adr: [] };
-    glossaryMarkdown = "";
-    renderAll();
-  });
+      return response.json();
+    })
+    .then(async (payload) => {
+      docs = payload.docs ?? { glossary: null, specs: [], context: [], adr: [] };
+      if (docs.glossary?.path) {
+        try {
+          glossaryMarkdown = await loadFile(docs.glossary.path);
+        } catch {
+          glossaryMarkdown = "";
+        }
+      }
+      selectedPath = null;
+      renderAll();
+    })
+    .catch(() => {
+      docs = { glossary: null, specs: [], context: [], adr: [] };
+      glossaryMarkdown = "";
+      renderAll();
+    });
+}
+
+loadInventory();
+document.addEventListener("crucible-source-change", loadInventory);
