@@ -70,8 +70,36 @@ test("parseArgs treats --rules and --docs as a non-interactive install", () => {
   assert.deepEqual(parsed.docs, ["ecosystem/repository", "styling/theme"]);
 });
 
-test("parseArgs rejects unknown commands including update, remove, and propose", () => {
-  for (const command of ["update", "remove", "propose", "bogus"]) {
+test("parseArgs selects update and remove from the first positional command", () => {
+  assert.equal(parseArgs(["update"]).command, "update");
+  assert.equal(parseArgs(["update"]).interactive, true);
+  assert.equal(parseArgs(["update"]).all, false);
+  assert.equal(parseArgs(["remove", "--target", "/tmp/project"]).command, "remove");
+  assert.equal(parseArgs(["remove"]).interactive, true);
+});
+
+test("parseArgs treats update/remove selection flags as non-interactive", () => {
+  const named = parseArgs(["update", "--skills", "conceptualize", "--rules", "clean-code"]);
+  assert.equal(named.command, "update");
+  assert.equal(named.interactive, false);
+  assert.deepEqual(named.skills, ["conceptualize"]);
+  assert.deepEqual(named.rules, ["clean-code"]);
+
+  const all = parseArgs(["remove", "--all", "--yes"]);
+  assert.equal(all.command, "remove");
+  assert.equal(all.interactive, false);
+  assert.equal(all.all, true);
+  assert.equal(all.yes, true);
+});
+
+test("parseArgs does not treat --all without a command as install", () => {
+  const parsed = parseArgs(["--all"]);
+  assert.equal(parsed.command, undefined);
+  assert.equal(parsed.all, true);
+});
+
+test("parseArgs rejects unknown commands including propose", () => {
+  for (const command of ["propose", "bogus"]) {
     assert.throws(
       () => parseArgs([command]),
       (error: unknown) => {
@@ -86,6 +114,7 @@ test("parseArgs rejects unknown commands including update, remove, and propose",
 test("parseArgs does not treat help as an unknown command", () => {
   assert.equal(parseArgs(["update", "--help"]).help, true);
   assert.equal(parseArgs(["--help", "remove"]).help, true);
+  assert.equal(parseArgs(["propose", "--help"]).help, true);
 });
 
 test("parseArgs sets yes for --yes", () => {

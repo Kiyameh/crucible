@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: done
 Category: chore
 Spec: ../spec.md
 
@@ -29,3 +29,5 @@ Document `update` and `remove` in `--help`, setup-harness, and README.
 - Help tests in `run-cli.test.ts` if they snapshot usage text.
 
 ## Comments
+
+- 2026-12-22: `--help`, setup-harness (both copies), and README document `update`/`remove` and `--all`. `propose` is still undocumented as a command.

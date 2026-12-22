@@ -1,6 +1,8 @@
 import { splitCsv } from "./split-csv.ts";
 
-export type CliCommand = "install";
+export type CliCommand = "install" | "update" | "remove";
+
+const CLI_COMMANDS = new Set<CliCommand>(["install", "update", "remove"]);
 
 export class UnknownCommandError extends Error {
   readonly command: string;
@@ -20,6 +22,7 @@ export interface ParsedCliArgs {
   docs: string[];
   interactive: boolean;
   yes: boolean;
+  all: boolean;
   help: boolean;
   target: string;
   source?: string;
@@ -34,18 +37,22 @@ export function parseArgs(argv: readonly string[]): ParsedCliArgs {
   const technologies = splitCsv(flags.technologies);
   const rules = splitCsv(flags.rules);
   const docs = splitCsv(flags.docs);
-  const hasSelectionFlags =
+  const hasInstallSelectionFlags =
     flags.skills !== undefined ||
     flags.technologies !== undefined ||
     flags.rules !== undefined ||
     flags.docs !== undefined;
+  const hasMutationSelectionFlags =
+    flags.skills !== undefined || flags.rules !== undefined || flags.all !== undefined;
   const parsed: ParsedCliArgs = {
     skills,
     technologies,
     rules,
     docs,
-    interactive: !hasSelectionFlags,
+    interactive:
+      command === "update" || command === "remove" ? !hasMutationSelectionFlags : !hasInstallSelectionFlags,
     yes: flags.yes !== undefined,
+    all: flags.all !== undefined,
     help,
     target: flags.target ?? process.cwd(),
   };
@@ -66,12 +73,13 @@ function resolveCommand(
   flags: Record<string, string | undefined>,
   help: boolean,
 ): CliCommand | undefined {
-  const unknown = positionals.find((token) => token !== "install");
+  const unknown = positionals.find((token) => !CLI_COMMANDS.has(token as CliCommand));
   if (unknown && !help) {
     throw new UnknownCommandError(unknown);
   }
-  if (positionals.includes("install")) {
-    return "install";
+  const command = positionals.find((token) => CLI_COMMANDS.has(token as CliCommand));
+  if (command) {
+    return command as CliCommand;
   }
   if (
     flags.skills !== undefined ||

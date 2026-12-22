@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: done
 Category: enhancement
 Spec: ../spec.md
 
@@ -38,3 +38,5 @@ Add `crucible-cli update` that refreshes managed skills and rules through the in
 - Fake source root via `--source` in tests.
 
 ## Comments
+
+- 2026-12-22: Implemented `update` via `run-update` + `updateHarness`. Reuses install collect/write/preview; classifies lockfile `contentHash` vs this CLI's remote tree. Docs untouched; routers included.

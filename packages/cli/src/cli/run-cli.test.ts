@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { formatInteractiveSummary, runCli } from "./run-cli.ts";
+import { formatInteractiveSummary, formatRemoveSummary, formatUpdateSummary, runCli } from "./run-cli.ts";
 import type { CrucibleCatalog } from "../catalog/types.ts";
 import type { InstallHarnessResult, ThirdPartyFetcher } from "../install/types.ts";
 import type { RunSetupInput } from "./run-setup.ts";
@@ -81,14 +81,15 @@ test("runCli --help prints usage and does not install", async () => {
   assert.equal(installed, false);
   assert.match(stdout, /crucible-cli/);
   assert.match(stdout, /install/);
+  assert.match(stdout, /update/);
+  assert.match(stdout, /remove/);
   assert.match(stdout, /command menu/i);
-  assert.equal(stdout.includes("update"), false);
-  assert.equal(stdout.includes("remove"), false);
   assert.equal(stdout.includes("propose"), false);
   assert.match(stdout, /--skills/);
   assert.match(stdout, /--technologies/);
   assert.match(stdout, /--rules/);
   assert.match(stdout, /--docs/);
+  assert.match(stdout, /--all/);
   assert.match(stdout, /--yes/);
   assert.equal(stdout.includes("--studio"), false);
   assert.match(stdout, /TTY/);
@@ -310,7 +311,7 @@ test("runCli swallows a cancelled setup", async () => {
   });
 });
 
-test("runCli TTY with no command opens a menu whose only action is install", async () => {
+test("runCli TTY with no command opens a menu with install, update, and remove", async () => {
   let menuOptions: readonly { value: string }[] | undefined;
   let ranSetup = false;
   await runCli({
@@ -339,7 +340,7 @@ test("runCli TTY with no command opens a menu whose only action is install", asy
   });
   assert.deepEqual(
     menuOptions?.map((option) => option.value),
-    ["install"],
+    ["install", "update", "remove"],
   );
   assert.equal(ranSetup, true);
 });
@@ -410,6 +411,8 @@ test("runCli non-TTY with no command and no selection flags errors", async () =>
     (error: unknown) => {
       const message = error instanceof Error ? error.message : "";
       assert.match(message, /install/);
+      assert.match(message, /update/);
+      assert.match(message, /remove/);
       assert.match(message, /--skills/);
       assert.match(message, /--technologies/);
       return true;
@@ -422,7 +425,7 @@ test("runCli unknown command errors with usage", async () => {
   await assert.rejects(
     () =>
       runCli({
-        argv: ["update"],
+        argv: ["propose"],
         packageRoot: "/tmp/crucible-cli",
         isTty: false,
         stdout: { write() {} },
@@ -441,10 +444,11 @@ test("runCli unknown command errors with usage", async () => {
       }),
     (error: unknown) => {
       const message = error instanceof Error ? error.message : "";
-      assert.match(message, /Unknown command: update/);
+      assert.match(message, /Unknown command: propose/);
       assert.match(message, /crucible-cli/);
       assert.match(message, /install/);
-      assert.equal(message.includes("propose"), false);
+      assert.match(message, /update/);
+      assert.match(message, /remove/);
       return true;
     },
   );
@@ -473,6 +477,111 @@ test("runCli --skills without a subcommand still runs install", async () => {
   assert.deepEqual(received?.skills, ["conceptualize"]);
 });
 
+test("runCli dispatches update and prints lockfile JSON when non-interactive", async () => {
+  let stdout = "";
+  let ranUpdate = false;
+  await runCli({
+    argv: ["update", "--all", "--yes"],
+    packageRoot: "/tmp/crucible-cli",
+    isTty: false,
+    stdout: {
+      write(chunk: string) {
+        stdout += chunk;
+      },
+    },
+    defaultCatalogUrl: "https://example.test/catalog.json",
+    loadCatalog: async () => emptyCatalog,
+    runSetup: async () => {
+      throw new Error("install should not run");
+    },
+    runUpdate: async () => {
+      ranUpdate = true;
+      return { lockfile: emptyResult.lockfile, applied: 2 };
+    },
+    createFetcher: () => unusedFetcher,
+    wizard: unusedWizard(),
+    warn: () => undefined,
+    ensureGit: () => undefined,
+    cloneSource: () => "/tmp/template",
+  });
+  assert.equal(ranUpdate, true);
+  assert.match(stdout, /catalogVersion/);
+});
+
+test("runCli dispatches remove without cloning source", async () => {
+  let stdout = "";
+  let ranRemove = false;
+  let cloned = false;
+  await runCli({
+    argv: ["remove", "--skills", "conceptualize", "--yes"],
+    packageRoot: "/tmp/crucible-cli",
+    isTty: false,
+    stdout: {
+      write(chunk: string) {
+        stdout += chunk;
+      },
+    },
+    defaultCatalogUrl: "https://example.test/catalog.json",
+    loadCatalog: async () => emptyCatalog,
+    runSetup: async () => {
+      throw new Error("install should not run");
+    },
+    runRemove: async (input) => {
+      ranRemove = true;
+      assert.deepEqual(input.skills, ["conceptualize"]);
+      assert.equal(input.yes, true);
+      return { lockfile: emptyResult.lockfile, removed: 1 };
+    },
+    createFetcher: () => unusedFetcher,
+    wizard: unusedWizard(),
+    warn: () => undefined,
+    ensureGit: () => {
+      throw new Error("git should not run for remove");
+    },
+    cloneSource: () => {
+      cloned = true;
+      throw new Error("clone should not run for remove");
+    },
+  });
+  assert.equal(ranRemove, true);
+  assert.equal(cloned, false);
+  assert.match(stdout, /catalogVersion/);
+});
+
+test("runCli interactive update prints a short summary instead of JSON", async () => {
+  let stdout = "";
+  let finished: string | undefined;
+  await runCli({
+    argv: ["update"],
+    packageRoot: "/tmp/crucible-cli",
+    isTty: true,
+    stdout: {
+      write(chunk: string) {
+        stdout += chunk;
+      },
+    },
+    defaultCatalogUrl: "https://example.test/catalog.json",
+    loadCatalog: async () => emptyCatalog,
+    runSetup: async () => {
+      throw new Error("install should not run");
+    },
+    runUpdate: async () => ({ lockfile: emptyResult.lockfile, applied: 1 }),
+    createFetcher: () => unusedFetcher,
+    wizard: {
+      ...unusedWizard(),
+      finish(message) {
+        finished = message;
+      },
+    },
+    warn: () => undefined,
+    ensureGit: () => undefined,
+    cloneSource: () => "/tmp/template",
+  });
+  assert.equal(stdout, "");
+  assert.match(finished ?? "", /Updated 1 item/);
+  assert.match(finished ?? "", /crucible-lock.json/);
+});
+
 test("formatInteractiveSummary mentions failed fetches", () => {
   const summary = formatInteractiveSummary(
     {
@@ -494,4 +603,11 @@ test("formatInteractiveSummary mentions failed fetches", () => {
   assert.match(summary, /1 failed fetch/);
   assert.match(summary, /\/tmp\/project\/crucible-lock.json/);
   assert.equal(summary.includes("Studio"), false);
+});
+
+test("formatUpdateSummary and formatRemoveSummary count applied items", () => {
+  const lockfile = { catalogVersion: "1", installed: [], failed: [] };
+  assert.match(formatUpdateSummary(lockfile, "/tmp/project", 2), /Updated 2 items/);
+  assert.match(formatRemoveSummary(lockfile, "/tmp/project", 1), /Removed 1 item/);
+  assert.match(formatRemoveSummary(lockfile, "/tmp/project", 1), /crucible-lock.json/);
 });

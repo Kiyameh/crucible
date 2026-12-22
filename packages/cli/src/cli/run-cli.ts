@@ -6,7 +6,10 @@ import type { CrucibleLockfile, InstallHarnessResult, ThirdPartyFetcher } from "
 import type { InstallProgress } from "./install-progress.ts";
 import { parseArgs, UnknownCommandError, type CliCommand } from "./parse-args.ts";
 import { resolveSourceRoot } from "./resolve-source-root.ts";
+import { runRemove as defaultRunRemove, type RunRemoveInput, type RemoveHarnessResult } from "./run-remove.ts";
 import type { RunSetupInput } from "./run-setup.ts";
+import { runUpdate as defaultRunUpdate, type RunUpdateInput } from "./run-update.ts";
+import type { UpdateHarnessResult } from "../install/update-harness.ts";
 import { isSetupCancelled, type WizardUi } from "./wizard-ui.ts";
 
 export const USAGE = `Usage: crucible-cli [command] [options]
@@ -15,26 +18,39 @@ Crucible CLI installs the Crucible agent harness into a project.
 
 Commands:
   install                 Install the harness into a project
+  update                  Refresh installed skills and rules
+  remove                  Remove installed skills and optional rules
 
-With a TTY and no command, a command menu lists install. Choosing install
-runs the same flow as crucible-cli install.
+With a TTY and no command, a command menu lists install, update, and remove.
 
-With a TTY and no selection flags, an interactive menu (arrows, space, enter)
-asks for skills by phase (including config, tools, documentation, and core),
-optional rules (clean-code, clean-workflow), and each docs/context file.
+install: with a TTY and no selection flags, an interactive menu (arrows, space,
+enter) asks for skills by phase (including config, tools, documentation, and
+core), optional rules (clean-code, clean-workflow), and each docs/context file.
 Selected skills install with their dependencies. Routers (project-context,
 style-context) always install. Always-on skill categories do not. Unselected
 context files are absent. Existing skills and rules preview before overwrite.
 
-Without a TTY, pass at least one of --skills, --technologies, --rules, or
---docs. --yes overwrites existing skills/rules and is valid only without a TTY.
+update: refreshes managed skills and rules from this CLI's Harness SHA and
+catalog pins. Docs are not updated. Routers can be updated. TTY preselects
+hash mismatches and reuses the install preview. Non-TTY requires --skills
+and/or --rules and/or --all plus --yes. --all is every skill/rule with a
+remote hash mismatch, not unchanged items.
+
+remove: deletes selected managed skills and optional rules. Context routers
+cannot be removed. Docs are not removed. TTY preselects nothing. Non-TTY
+requires --skills and/or --rules and/or --all plus --yes. --all is every
+removable item except routers.
+
+Without a TTY, pass a command and its flags. --yes applies without preview
+and is valid only without a TTY.
 
 Options:
   --skills <csv>          Comma-separated skill names
-  --technologies <csv>    Comma-separated technology ids
+  --technologies <csv>    Comma-separated technology ids (install)
   --rules <csv>           Optional rules: clean-code, clean-workflow
-  --docs <csv>            Context docs as domain/filename (no .md)
-  --yes                   Non-TTY only: overwrite existing skills/rules
+  --docs <csv>            Context docs as domain/filename (no .md) (install)
+  --all                   update: all hash mismatches; remove: all removable except routers
+  --yes                   Non-TTY only: apply without preview
   --target <dir>          Destination project directory
   --source <dir>          Local Harness package root
   --catalog <path-or-url> Catalog JSON path or URL
@@ -52,6 +68,8 @@ export interface RunCliInput {
   defaultCatalogUrl: string;
   loadCatalog: (source: string) => Promise<CrucibleCatalog>;
   runSetup: (input: RunSetupInput) => Promise<InstallHarnessResult>;
+  runUpdate?: (input: RunUpdateInput) => Promise<UpdateHarnessResult>;
+  runRemove?: (input: RunRemoveInput) => Promise<RemoveHarnessResult>;
   createFetcher: () => ThirdPartyFetcher;
   wizard: WizardUi;
   warn: (message: string) => void;
@@ -84,35 +102,64 @@ export async function runCli(input: RunCliInput): Promise<void> {
     return;
   }
 
-  input.ensureGit();
-
-  const bundledCatalog = path.join(input.packageRoot, "catalog", "crucible-catalog.json");
-  const catalogSource =
-    args.catalog ?? (existsSync(bundledCatalog) ? bundledCatalog : input.defaultCatalogUrl);
-  const resolvedSource = resolveSourceRoot(args.source, input.packageRoot, input.env);
-  const progress = args.interactive && input.isTty ? input.progress : undefined;
-  const sourceRoot = resolvedSource ?? cloneWithProgress(input.cloneSource, progress);
-  const installerVersion = readPackageVersion(input.packageRoot);
-  const sourceRevision = readSourceRevision(sourceRoot);
   let result: InstallHarnessResult;
+  let summary: string;
   try {
-    result = await input.runSetup({
-      cwd: args.target,
-      skills: args.skills,
-      technologies: args.technologies,
-      rules: args.rules,
-      docs: args.docs,
-      interactive: args.interactive,
-      isTty: input.isTty,
-      ...(args.yes ? { yes: true } : {}),
-      loadCatalog: () => input.loadCatalog(catalogSource),
-      sourceRoot,
-      fetcher: wrapFetcher(input.createFetcher(), progress),
-      wizard: input.wizard,
-      warn: input.warn,
-      ...(installerVersion !== undefined ? { installerVersion } : {}),
-      ...(sourceRevision !== undefined ? { sourceRevision } : {}),
-    });
+    if (command === "remove") {
+      const removed = await (input.runRemove ?? defaultRunRemove)({
+        cwd: args.target,
+        skills: args.skills,
+        rules: args.rules,
+        all: args.all,
+        interactive: args.interactive,
+        isTty: input.isTty,
+        ...(args.yes ? { yes: true } : {}),
+        wizard: input.wizard,
+        warn: input.warn,
+      });
+      result = { lockfile: removed.lockfile };
+      summary = formatRemoveSummary(removed.lockfile, args.target, removed.removed);
+    } else {
+      input.ensureGit();
+      const bundledCatalog = path.join(input.packageRoot, "catalog", "crucible-catalog.json");
+      const catalogSource =
+        args.catalog ?? (existsSync(bundledCatalog) ? bundledCatalog : input.defaultCatalogUrl);
+      const resolvedSource = resolveSourceRoot(args.source, input.packageRoot, input.env);
+      const progress = args.interactive && input.isTty ? input.progress : undefined;
+      const sourceRoot = resolvedSource ?? cloneWithProgress(input.cloneSource, progress);
+      const installerVersion = readPackageVersion(input.packageRoot);
+      const sourceRevision = readSourceRevision(sourceRoot);
+      const shared = {
+        cwd: args.target,
+        skills: args.skills,
+        rules: args.rules,
+        interactive: args.interactive,
+        isTty: input.isTty,
+        ...(args.yes ? { yes: true } : {}),
+        loadCatalog: () => input.loadCatalog(catalogSource),
+        sourceRoot,
+        fetcher: wrapFetcher(input.createFetcher(), progress),
+        wizard: input.wizard,
+        warn: input.warn,
+        ...(installerVersion !== undefined ? { installerVersion } : {}),
+        ...(sourceRevision !== undefined ? { sourceRevision } : {}),
+      };
+      if (command === "update") {
+        const updated = await (input.runUpdate ?? defaultRunUpdate)({
+          ...shared,
+          ...(args.all ? { all: true } : {}),
+        });
+        result = { lockfile: updated.lockfile };
+        summary = formatUpdateSummary(updated.lockfile, args.target, updated.applied);
+      } else {
+        result = await input.runSetup({
+          ...shared,
+          technologies: args.technologies,
+          docs: args.docs,
+        });
+        summary = formatInteractiveSummary(result.lockfile, args.target);
+      }
+    }
   } catch (error) {
     if (isSetupCancelled(error)) {
       return;
@@ -120,9 +167,7 @@ export async function runCli(input: RunCliInput): Promise<void> {
     throw error;
   }
   if (args.interactive) {
-    input.wizard.finish?.(
-      formatInteractiveSummary(result.lockfile, args.target),
-    );
+    input.wizard.finish?.(summary);
     return;
   }
   input.stdout.write(`${JSON.stringify(result.lockfile, null, 2)}\n`);
@@ -131,7 +176,7 @@ export async function runCli(input: RunCliInput): Promise<void> {
 async function promptCommand(input: RunCliInput): Promise<CliCommand | undefined> {
   if (!input.isTty) {
     throw new Error(
-      "Pass install and/or --skills, --technologies, --rules, and/or --docs, or run in a TTY.",
+      "Pass install, update, or remove, and/or --skills, --technologies, --rules, and/or --docs, or run in a TTY.",
     );
   }
   const selectCommand = input.wizard.selectCommand;
@@ -140,23 +185,43 @@ async function promptCommand(input: RunCliInput): Promise<CliCommand | undefined
   }
   const choice = await selectCommand([
     { value: "install", label: "install", hint: "Install the Crucible harness" },
+    { value: "update", label: "update", hint: "Refresh installed skills and rules" },
+    { value: "remove", label: "remove", hint: "Remove installed skills and optional rules" },
   ]);
   if (choice.cancelled) {
     return undefined;
   }
-  if (choice.value !== "install") {
+  if (choice.value !== "install" && choice.value !== "update" && choice.value !== "remove") {
     throw new Error(`Unknown command: ${choice.value}\n${USAGE}`);
   }
-  return "install";
+  return choice.value;
 }
 
 export function formatInteractiveSummary(lockfile: CrucibleLockfile, target: string): string {
+  return formatCountSummary("Installed", lockfile.installed.length, lockfile, target);
+}
+
+export function formatUpdateSummary(lockfile: CrucibleLockfile, target: string, applied: number): string {
+  return formatCountSummary("Updated", applied, lockfile, target);
+}
+
+export function formatRemoveSummary(lockfile: CrucibleLockfile, target: string, removed: number): string {
   const lockfilePath = path.join(target, "crucible-lock.json");
-  const installed = lockfile.installed.length;
+  const removedPart = `${removed} item${removed === 1 ? "" : "s"}`;
+  return `Removed ${removedPart}. Lockfile: ${lockfilePath}`;
+}
+
+function formatCountSummary(
+  verb: "Installed" | "Updated",
+  count: number,
+  lockfile: CrucibleLockfile,
+  target: string,
+): string {
+  const lockfilePath = path.join(target, "crucible-lock.json");
+  const countPart = `${count} item${count === 1 ? "" : "s"}`;
   const failed = lockfile.failed.length;
-  const installedPart = `${installed} item${installed === 1 ? "" : "s"}`;
   const failedPart = failed === 0 ? "no failed fetches" : `${failed} failed fetch${failed === 1 ? "" : "es"}`;
-  return `Installed ${installedPart}, ${failedPart}. Lockfile: ${lockfilePath}`;
+  return `${verb} ${countPart}, ${failedPart}. Lockfile: ${lockfilePath}`;
 }
 
 function cloneWithProgress(cloneSource: () => string, progress: InstallProgress | undefined): string {

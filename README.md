@@ -16,7 +16,7 @@ npx --yes @kiyameh/crucible-cli
 
 Crucible CLI no incluye el arnés en el tarball. Lee un `harnessRef` (remoto, SHA de commit y ruta `packages/harness`) y hace sparse-checkout de ese commit. En este checkout, usa el paquete hermano `packages/harness` sin red. `--source` apunta a la raíz del Harness (el directorio que contiene `agents/skills`).
 
-No hay categorías always-on de skills. En un terminal real, sin subcomando ni flags de selección, abre un menú de comandos (solo `install` en esta versión). Elegir `install` es lo mismo que `crucible-cli install`. Luego el menú por fases (flechas, espacio, enter; Stack se puede filtrar), incluidas config, tools, documentation y core. Rules opcionales: `clean-code` y `clean-workflow`. Docs: una lista filtrable de archivos en `docs/context` (`dominio/archivo`). Las fases vacías se omiten. Recap (elegidas vs dependencias) y confirmación antes de escribir.
+No hay categorías always-on de skills. En un terminal real, sin subcomando ni flags de selección, abre un menú de comandos (`install`, `update`, `remove`). Elegir `install` es lo mismo que `crucible-cli install`. Luego el menú por fases (flechas, espacio, enter; Stack se puede filtrar), incluidas config, tools, documentation y core. Rules opcionales: `clean-code` y `clean-workflow`. Docs: una lista filtrable de archivos en `docs/context` (`dominio/archivo`). Las fases vacías se omiten. Recap (elegidas vs dependencias) y confirmación antes de escribir.
 
 Los routers `project-context` y `style-context` se instalan siempre. Un archivo de `docs/context` que no elijas no se crea. GLOSSARY, adr y specs no entran en este picker. Crucible CLI no crea, reemplaza ni borra `.crucible/`.
 
@@ -30,7 +30,25 @@ Sin TTY (agente, CI, pipe) hay que pasar al menos uno de `--skills`, `--technolo
 npx --yes @kiyameh/crucible-cli --skills conceptualize,implement --technologies react,css --rules clean-code --docs ecosystem/repository,styling/theme
 ```
 
-Flags: `--target` (por defecto el directorio actual), `--skills`, `--technologies`, `--rules`, `--docs`, `--yes`, `--help`. `--source` y `--catalog` son opcionales y solo para uso local/dev. No hay `--studio`. Esos flags de selección sin subcomando equivalen a `install`. Este comando no es `update`, `remove` ni `propose`.
+Flags: `--target` (por defecto el directorio actual), `--skills`, `--technologies`, `--rules`, `--docs`, `--all`, `--yes`, `--help`. `--source` y `--catalog` son opcionales y solo para uso local/dev. No hay `--studio`. Esos flags de selección sin subcomando equivalen a `install`.
+
+Para refrescar skills y rules ya instaladas (sin tocar docs), desde el proyecto destino:
+
+```bash
+npx --yes @kiyameh/crucible-cli update --all --yes
+npx --yes @kiyameh/crucible-cli update --skills conceptualize --rules clean-code --yes
+```
+
+`--all` en `update` son los skills/rules cuyo hash no coincide con el árbol de este CLI, no los que no han cambiado. En un TTY, `update` preselecciona esos diffs y usa el mismo preview que `install`. `--yes` solo vale sin TTY.
+
+Para borrar skills y rules opcionales (nunca los routers `project-context` y `style-context`, nunca docs):
+
+```bash
+npx --yes @kiyameh/crucible-cli remove --skills conceptualize --yes
+npx --yes @kiyameh/crucible-cli remove --all --yes
+```
+
+`--all` en `remove` son todos los ítems borrables excepto los dos routers. En un TTY no hay nada preseleccionado; confirma las rutas antes de borrar.
 
 Éxito: exit 0 y `crucible-lock.json` en la raíz del destino. En modo no interactivo, ese JSON va por stdout. En el menú TTY, un resumen corto.
 
@@ -65,7 +83,7 @@ node .crucible/serve.mjs
 
 ### setup-harness
 
-Usa `/setup-harness` al iniciar un proyecto. En un terminal real, el comando sin subcomando abre el menú. Un agente pasa `--skills`, `--technologies`, `--rules` y/o `--docs`, y `--yes` si hay que pisar skills o rules. Si piden el dashboard, usa el comando White Room.
+Usa `/setup-harness` al iniciar un proyecto. En un terminal real, el comando sin subcomando abre el menú (`install`, `update`, `remove`). Un agente pasa `--skills`, `--technologies`, `--rules` y/o `--docs`, y `--yes` si hay que pisar skills o rules. Para refrescar: `update --all --yes` o nombres con `--skills`/`--rules`. Para borrar: `remove --skills` / `--rules` / `--all` más `--yes`. Si piden el dashboard, usa el comando White Room.
 
 ### validate-harness
 

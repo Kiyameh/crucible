@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: done
 Category: enhancement
 Spec: ../spec.md
 
@@ -36,3 +36,5 @@ Add `crucible-cli remove` that deletes selected managed skills and optional rule
 - Unknown `--skills` names: warn and skip (story #29).
 
 ## Comments
+
+- 2026-12-22: Implemented `remove` via `run-remove`. Routers omitted from `--all` and skipped with a warning when named. Docs never deleted.

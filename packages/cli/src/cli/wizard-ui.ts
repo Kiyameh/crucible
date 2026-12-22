@@ -17,6 +17,12 @@ export interface WizardCommandOption {
   hint?: string;
 }
 
+export interface RemovableItem {
+  kind: "skill" | "rule";
+  name: string;
+  dest: string;
+}
+
 export interface WizardUi {
   selectCommand?(options: readonly WizardCommandOption[]): Promise<WizardChoice<string>>;
   selectSkills(
@@ -36,6 +42,11 @@ export interface WizardUi {
   confirm(recap: WizardRecap): Promise<WizardChoice<boolean>>;
   reviewPlan?(items: readonly PreviewPlanItem[]): Promise<WizardChoice<PreviewDecision>>;
   adoptOrphans?(orphans: readonly OrphanItem[]): Promise<WizardChoice<"adopt" | "leave">>;
+  selectRemovable?(
+    items: readonly RemovableItem[],
+    initial?: readonly string[],
+  ): Promise<WizardChoice<string[]>>;
+  confirmRemove?(dests: readonly string[]): Promise<WizardChoice<boolean>>;
   start?: () => void;
   finish?: (message: string) => void;
 }

@@ -1,7 +1,7 @@
 import * as p from "@clack/prompts";
 import type { OrphanItem, PreviewPlanItem } from "../install/types.ts";
 import type { WizardSkill, WizardTechnology } from "./wizard-model.ts";
-import type { WizardChoice, WizardRecap, WizardUi } from "./wizard-ui.ts";
+import type { RemovableItem, WizardChoice, WizardRecap, WizardUi } from "./wizard-ui.ts";
 
 export function createClackWizard(): WizardUi {
   return {
@@ -87,14 +87,18 @@ export function createClackWizard(): WizardUi {
           p.log.message(item.diff);
         }
       }
-      const changed = items.filter((item) => item.status === "changed");
+      const selectable = items.filter((item) => item.status === "changed" || item.status === "unchanged");
       let selected: string[] = [];
-      if (changed.length > 0) {
+      if (selectable.length > 0) {
         const marked = await p.multiselect({
           message: "Overwrite existing skills and rules",
-          options: changed.map((item) => ({ value: item.dest, label: item.name, hint: item.dest })),
+          options: selectable.map((item) => ({
+            value: item.dest,
+            label: item.name,
+            hint: `${item.status} ${item.dest}`,
+          })),
           required: false,
-          initialValues: changed.map((item) => item.dest),
+          initialValues: selectable.filter((item) => item.status === "changed").map((item) => item.dest),
         });
         if (p.isCancel(marked) || typeof marked === "symbol") {
           p.cancel("Setup cancelled");
@@ -111,6 +115,41 @@ export function createClackWizard(): WizardUi {
         return { cancelled: true };
       }
       return { cancelled: false, value: { accepted, selected } };
+    },
+    async selectRemovable(items: readonly RemovableItem[], initial = []) {
+      const mode = await p.select({
+        message: "Remove harness items",
+        options: [
+          { value: "choose", label: "Choose items" },
+          { value: "all", label: "All removable (keeps context routers)" },
+        ],
+      });
+      if (p.isCancel(mode) || typeof mode === "symbol") {
+        p.cancel("Setup cancelled");
+        return { cancelled: true };
+      }
+      if (mode === "all") {
+        return { cancelled: false, value: items.map((item) => item.dest) };
+      }
+      return unwrapList(
+        await p.multiselect({
+          message: "Items to remove",
+          options: items.map((item) => ({ value: item.dest, label: item.name, hint: item.dest })),
+          required: false,
+          initialValues: [...initial],
+        }),
+      );
+    },
+    async confirmRemove(dests) {
+      const value = await p.confirm({
+        message: `Delete these paths?\n${dests.length > 0 ? dests.join("\n") : "(none)"}`,
+        initialValue: false,
+      });
+      if (p.isCancel(value)) {
+        p.cancel("Setup cancelled");
+        return { cancelled: true };
+      }
+      return { cancelled: false, value };
     },
     async adoptOrphans(orphans: readonly OrphanItem[]) {
       const value = await p.select({

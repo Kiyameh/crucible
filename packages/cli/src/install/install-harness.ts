@@ -1,42 +1,27 @@
-import { randomBytes } from "node:crypto";
-import {
-  cpSync,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, readFileSync, statSync, cpSync } from "node:fs";
 import path from "node:path";
 import { resolveSkillNames } from "../catalog/resolve-skills.ts";
 import type { CatalogSkill } from "../catalog/types.ts";
 import { SetupCancelled } from "../cli/wizard-ui.ts";
-import {
-  CURSOR_RULES,
-  CURSOR_SKILLS,
-  PROJECT_DOCS,
-  TEMPLATE_RULES,
-  TEMPLATE_SKILLS,
-} from "../template-layout.ts";
-import {
-  contentHashForFileMap,
-  contentHashForPath,
-  listRelativeFiles,
-  posixPath,
-} from "./content-hash.ts";
+import { PROJECT_DOCS } from "../template-layout.ts";
+import { contentHashForPath, posixPath } from "./content-hash.ts";
 import { isOptionalRuleName, OPTIONAL_RULE_NAMES, ROUTER_RULE_NAMES } from "./harness-items.ts";
+import {
+  classifyRule,
+  classifySkill,
+  collectRuleOps,
+  collectSkillOps,
+  writePlannedItem,
+} from "./harness-ops.ts";
 import { readLockfile, writeLockfile } from "./lockfile.ts";
+import { resolveInsideRoot } from "./paths.ts";
 import type {
   CrucibleLockfile,
-  FailedThirdPartyRecord,
   InstallHarnessInput,
   InstallHarnessResult,
   InstalledItem,
   PreviewPlanItem,
 } from "./types.ts";
-import { unifiedDiff, unifiedDiffForTrees } from "./unified-diff.ts";
 
 export async function installHarness(input: InstallHarnessInput): Promise<InstallHarnessResult> {
   warnUnknownSelections(input);
@@ -48,81 +33,20 @@ export async function installHarness(input: InstallHarnessInput): Promise<Instal
   const previousLockfile = input.previousLockfile === undefined ? readLockfile(input.cwd) : input.previousLockfile;
   const previous = mergeByDest(previousLockfile?.installed ?? []);
 
-  const skillOps: PendingSkill[] = [];
-  const failed: FailedThirdPartyRecord[] = [];
-
-  for (const skill of selectedSkills) {
-    const destRel = skillDest(skill);
-    if (unmanaged.has(destRel)) {
-      continue;
-    }
-    if (skill.origin.kind === "third_party") {
-      try {
-        resolveInsideRoot(input.cwd, destRel);
-        const tree = await input.fetcher.fetchSkill({
-          name: skill.name,
-          remote: skill.origin.remote,
-          pin: skill.origin.pin,
-          remotePath: skill.origin.remotePath,
-        });
-        const destAbs = path.resolve(input.cwd, destRel);
-        for (const relativePath of Object.keys(tree.files)) {
-          resolveInsideRoot(destAbs, relativePath);
-        }
-        skillOps.push({
-          kind: "skill",
-          name: skill.name,
-          origin: "third_party",
-          destRel,
-          pin: skill.origin.pin,
-          source: { type: "tree", files: tree.files },
-        });
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        input.warn?.(`Skipping third-party skill ${skill.name}: ${message}`);
-        failed.push({
-          name: skill.name,
-          remote: skill.origin.remote,
-          pin: skill.origin.pin,
-          dest: skill.origin.dest,
-          error: message,
-        });
-      }
-      continue;
-    }
-    const sourceDir = path.join(input.sourceRoot, TEMPLATE_SKILLS, skill.origin.path);
-    if (!existsSync(sourceDir) || !statSync(sourceDir).isDirectory()) {
-      throw new Error(`Skill source is not a directory: ${sourceDir}`);
-    }
-    skillOps.push({
-      kind: "skill",
-      name: skill.name,
-      origin: skill.origin.kind,
-      destRel,
-      pin,
-      source: { type: "dir", abs: sourceDir },
-    });
-  }
-
-  const ruleOps: PendingRule[] = selectedRules.flatMap((name) => {
-    const destRel = posixPath(path.join(CURSOR_RULES, `${name}.mdc`));
-    if (unmanaged.has(destRel)) {
-      return [];
-    }
-    const sourceAbs = path.join(input.sourceRoot, TEMPLATE_RULES, `${name}.mdc`);
-    if (!existsSync(sourceAbs)) {
-      throw new Error(`Rule source is missing: ${sourceAbs}`);
-    }
-    return [
-      {
-        kind: "rule",
-        name,
-        origin: "own" as const,
-        destRel,
-        pin,
-        sourceAbs,
-      },
-    ];
+  const { ops: skillOps, failed } = await collectSkillOps({
+    cwd: input.cwd,
+    sourceRoot: input.sourceRoot,
+    skills: selectedSkills,
+    fetcher: input.fetcher,
+    unmanagedDests: unmanaged,
+    pin,
+    ...(input.warn ? { warn: input.warn } : {}),
+  });
+  const ruleOps = collectRuleOps({
+    sourceRoot: input.sourceRoot,
+    names: selectedRules,
+    unmanagedDests: unmanaged,
+    pin,
   });
 
   const plannedSkills = skillOps.map((op) => classifySkill(input.cwd, op));
@@ -142,17 +66,13 @@ export async function installHarness(input: InstallHarnessInput): Promise<Instal
     return approvedDests.has(item.plan.dest);
   });
 
-  for (const item of writes) {
-    if (item.kind === "skill") {
-      writeSkill(input.cwd, item.op);
-    } else {
-      writeRule(input.cwd, item.op);
-    }
-  }
-
   const thisRun: InstalledItem[] = [];
   for (const item of [...plannedSkills, ...plannedRules]) {
-    if (item.status === "changed" && !writes.includes(item)) {
+    if (writes.includes(item)) {
+      thisRun.push(writePlannedItem(input.cwd, item));
+      continue;
+    }
+    if (item.status === "changed") {
       const previousItem = previous.get(item.plan.dest);
       if (previousItem) {
         thisRun.push(previousItem);
@@ -219,8 +139,8 @@ export async function installHarness(input: InstallHarnessInput): Promise<Instal
   return { lockfile };
 }
 
-async function approveExisting(
-  input: InstallHarnessInput,
+export async function approveExisting(
+  input: Pick<InstallHarnessInput, "yes" | "isTty" | "preview">,
   existingPlans: PreviewPlanItem[],
 ): Promise<Set<string>> {
   const changed = existingPlans.filter((item) => item.status === "changed");
@@ -244,126 +164,6 @@ async function approveExisting(
     throw new SetupCancelled("declined");
   }
   return new Set(choice.value.selected);
-}
-
-function classifySkill(cwd: string, op: PendingSkill): PlannedSkill {
-  const destAbs = path.join(cwd, op.destRel);
-  const sourceHash = op.source.type === "tree" ? contentHashForFileMap(op.source.files) : contentHashForPath(op.source.abs);
-  if (!existsSync(destAbs)) {
-    return {
-      kind: "skill",
-      status: "new",
-      origin: op.origin,
-      pin: op.pin,
-      op,
-      plan: { kind: "skill", name: op.name, dest: op.destRel, status: "new" },
-    };
-  }
-  const destHash = contentHashForPath(destAbs);
-  if (destHash === sourceHash) {
-    return {
-      kind: "skill",
-      status: "unchanged",
-      origin: op.origin,
-      pin: op.pin,
-      op,
-      plan: { kind: "skill", name: op.name, dest: op.destRel, status: "unchanged" },
-    };
-  }
-  return {
-    kind: "skill",
-    status: "changed",
-    origin: op.origin,
-    pin: op.pin,
-    op,
-    plan: {
-      kind: "skill",
-      name: op.name,
-      dest: op.destRel,
-      status: "changed",
-      diff: skillDiff(destAbs, op),
-    },
-  };
-}
-
-function classifyRule(cwd: string, op: PendingRule): PlannedRule {
-  const destAbs = path.join(cwd, op.destRel);
-  const sourceHash = contentHashForPath(op.sourceAbs);
-  if (!existsSync(destAbs)) {
-    return {
-      kind: "rule",
-      status: "new",
-      origin: op.origin,
-      pin: op.pin,
-      op,
-      plan: { kind: "rule", name: op.name, dest: op.destRel, status: "new" },
-    };
-  }
-  const destHash = contentHashForPath(destAbs);
-  if (destHash === sourceHash) {
-    return {
-      kind: "rule",
-      status: "unchanged",
-      origin: op.origin,
-      pin: op.pin,
-      op,
-      plan: { kind: "rule", name: op.name, dest: op.destRel, status: "unchanged" },
-    };
-  }
-  return {
-    kind: "rule",
-    status: "changed",
-    origin: op.origin,
-    pin: op.pin,
-    op,
-    plan: {
-      kind: "rule",
-      name: op.name,
-      dest: op.destRel,
-      status: "changed",
-      diff: unifiedDiff(op.destRel, op.destRel, readFileSync(destAbs, "utf8"), readFileSync(op.sourceAbs, "utf8")),
-    },
-  };
-}
-
-function skillDiff(destAbs: string, op: PendingSkill): string {
-  const destFiles = Object.fromEntries(
-    listRelativeFiles(destAbs).map((relativePath) => [
-      posixPath(relativePath),
-      readFileSync(path.join(destAbs, relativePath), "utf8"),
-    ]),
-  );
-  const source = op.source;
-  const sourceFiles =
-    source.type === "tree"
-      ? Object.fromEntries(
-          Object.entries(source.files).map(([relativePath, contents]) => [
-            posixPath(relativePath),
-            typeof contents === "string" ? contents : contents.toString("utf8"),
-          ]),
-        )
-      : Object.fromEntries(
-          listRelativeFiles(source.abs).map((relativePath) => [
-            posixPath(relativePath),
-            readFileSync(path.join(source.abs, relativePath), "utf8"),
-          ]),
-        );
-  return unifiedDiffForTrees(op.destRel, op.destRel, destFiles, sourceFiles);
-}
-
-function writeSkill(cwd: string, op: PendingSkill): void {
-  const destAbs = resolveInsideRoot(cwd, op.destRel);
-  if (op.source.type === "tree") {
-    writeFetchedTree(destAbs, op.source.files);
-    return;
-  }
-  copySkillDirectory(op.source.abs, destAbs);
-}
-
-function writeRule(cwd: string, op: PendingRule): void {
-  const destAbs = resolveInsideRoot(cwd, op.destRel);
-  mkdirSync(path.dirname(destAbs), { recursive: true });
-  cpSync(op.sourceAbs, destAbs);
 }
 
 function warnUnknownSelections(input: InstallHarnessInput): void {
@@ -425,13 +225,6 @@ function resolveSelectedDocs(input: InstallHarnessInput): string[] {
   return [...new Set(input.docs ?? [])];
 }
 
-function skillDest(skill: CatalogSkill): string {
-  if (skill.origin.kind === "third_party") {
-    return posixPath(skill.origin.dest);
-  }
-  return posixPath(path.join(CURSOR_SKILLS, skill.origin.path));
-}
-
 function mergeByDest(items: readonly InstalledItem[]): Map<string, InstalledItem> {
   const map = new Map<string, InstalledItem>();
   for (const item of items) {
@@ -453,107 +246,4 @@ function isEmptyFile(absPath: string): boolean {
     return true;
   }
   return readFileSync(absPath, "utf8").trim() === "";
-}
-
-function copySkillDirectory(fromDir: string, toDir: string): void {
-  if (!existsSync(fromDir) || !statSync(fromDir).isDirectory()) {
-    throw new Error(`Skill source is not a directory: ${fromDir}`);
-  }
-  mkdirSync(path.dirname(toDir), { recursive: true });
-  const stagingDir = uniqueSibling(toDir, "staging");
-  cpSync(fromDir, stagingDir, { recursive: true });
-  try {
-    replaceDirectory(stagingDir, toDir);
-  } catch (error) {
-    rmSync(stagingDir, { recursive: true, force: true });
-    throw error;
-  }
-}
-
-function replaceDirectory(stagingDir: string, toDir: string): void {
-  const backupDir = existsSync(toDir) ? uniqueSibling(toDir, "bak") : undefined;
-  if (backupDir !== undefined) {
-    renameSync(toDir, backupDir);
-  }
-  try {
-    renameSync(stagingDir, toDir);
-  } catch (error) {
-    if (backupDir !== undefined && existsSync(backupDir) && !existsSync(toDir)) {
-      renameSync(backupDir, toDir);
-    }
-    throw error;
-  }
-  if (backupDir !== undefined) {
-    rmSync(backupDir, { recursive: true, force: true });
-  }
-}
-
-function uniqueSibling(targetDir: string, label: string): string {
-  return `${targetDir}.${label}-${randomBytes(8).toString("hex")}`;
-}
-
-function writeFetchedTree(destDir: string, files: Record<string, string | Buffer>): void {
-  const targets: Array<{ targetPath: string; contents: string | Buffer }> = [];
-  for (const [relativePath, contents] of Object.entries(files)) {
-    targets.push({ targetPath: resolveInsideRoot(destDir, relativePath), contents });
-  }
-  if (existsSync(destDir)) {
-    rmSync(destDir, { recursive: true, force: true });
-  }
-  for (const { targetPath, contents } of targets) {
-    mkdirSync(path.dirname(targetPath), { recursive: true });
-    writeFileSync(targetPath, contents);
-  }
-}
-
-function resolveInsideRoot(root: string, relativePath: string): string {
-  if (path.isAbsolute(relativePath)) {
-    throw new Error(`Path escapes destination: ${relativePath}`);
-  }
-  const rootDir = path.resolve(root);
-  const resolved = path.resolve(rootDir, relativePath);
-  const relative = path.relative(rootDir, resolved);
-  if (relative === "") {
-    return resolved;
-  }
-  if (relative.startsWith("..") || path.isAbsolute(relative)) {
-    throw new Error(`Path escapes destination: ${relativePath}`);
-  }
-  return resolved;
-}
-
-interface PendingSkill {
-  kind: "skill";
-  name: string;
-  origin: InstalledItem["origin"];
-  destRel: string;
-  pin: string | null;
-  source: { type: "dir"; abs: string } | { type: "tree"; files: Record<string, string | Buffer> };
-}
-
-interface PendingRule {
-  kind: "rule";
-  name: string;
-  origin: InstalledItem["origin"];
-  destRel: string;
-  pin: string | null;
-  sourceAbs: string;
-}
-
-interface PlannedSkill {
-  kind: "skill";
-  status: "new" | "changed" | "unchanged";
-  origin: InstalledItem["origin"];
-  pin: string | null;
-  op: PendingSkill;
-  plan: PreviewPlanItem;
-}
-
-interface PlannedRule {
-  kind: "rule";
-  status: "new" | "changed" | "unchanged";
-  origin: InstalledItem["origin"];
-  pin: string | null;
-  op: PendingRule;
-  plan: PreviewPlanItem;
 }
