@@ -2,52 +2,68 @@
 
 Crucible es el arnés de agente. Incluye rules, skills y la estructura de `docs/` que un proyecto necesita para trabajar con contexto estable.
 
-El remoto canónico es [github.com/Kiyameh/crucible](https://github.com/Kiyameh/crucible). El paquete del CLI es privado: no se publica en npm.
+El remoto canónico es [github.com/Kiyameh/crucible](https://github.com/Kiyameh/crucible). Este repo es un workspace privado con tres paquetes: Client (`@kiyameh/crucible`), Harness (`packages/harness`, no se publica) y White Room (`@kiyameh/crucible-white-room`). La raíz no es un producto npx.
 
-`cli/` instala el arnés en un proyecto. Specs: `docs/specs/`. Convenciones de este repo: `docs/context/`.
+Specs: `docs/specs/`. Convenciones de este repo: `docs/context/`.
 
 ## Instalar el arnés en otro proyecto
 
 Desde la raíz del proyecto destino, con Node 20+ y git:
 
 ```bash
-npx --yes github:Kiyameh/crucible#path:cli
+npx --yes @kiyameh/crucible
 ```
 
-npx instala el `package.json` de la raíz del repo. npm no lee un subdirectorio git (`#path:cli` no cambia el paquete); el bin es el CLI. El paquete incluye `template/` (`agents/skills`, `agents/rules`, `docs`, `.crucible/`). En un checkout local el CLI lee ese `template/` al lado de `cli/`. Si no está, hace un sparse-checkout. No clones el repo a mano ni instales desde npm.
+El Client no incluye el arnés en el tarball. Lee un `harnessRef` (remoto, ref y ruta `packages/harness`) y hace sparse-checkout. En este checkout, usa el paquete hermano `packages/harness` sin red. `--source` apunta a la raíz del Harness (el directorio que contiene `agents/skills`).
 
-Instala siempre las categorías `config`, `tools`, `documentation`, `core`, más `.cursor/rules/` y `docs/`. En un terminal real, sin `--skills` ni `--technologies`, abre un menú por fases (flechas, espacio, enter; Stack se puede filtrar). Concept, Design, Development, Stack, Content, Validation, Distribution. Las fases vacías se omiten. Recap y confirmación antes de escribir; `--yes` se salta el confirm de skills, no instala Studio. Después del recap pregunta si copiar Crucible a `.crucible/` (por defecto no). Si dices que sí, pisa esa carpeta entera.
+Instala siempre las categorías `config`, `tools`, `documentation`, `core`, más `.cursor/rules/` y `docs/`. En un terminal real, sin `--skills` ni `--technologies`, abre un menú por fases (flechas, espacio, enter; Stack se puede filtrar). Concept, Design, Development, Stack, Content, Validation, Distribution. Las fases vacías se omiten. Recap y confirmación antes de escribir.
 
-Las skills existentes se sustituyen. Si un rule o un archivo de `docs/` ya existe, no se pisa.
+Las skills existentes se sustituyen. Si un rule o un archivo de `docs/` ya existe, no se pisa. El Client no crea, reemplaza ni borra `.crucible/`.
 
 Las skills de terceros salen del remoto oficial en el pin del catálogo (SHA, no una rama). Si un fetch falla, queda en `crucible-lock.json` bajo `failed` y el CLI sigue.
 
 Sin TTY (agente, CI, pipe) hay que pasar `--skills` y/o `--technologies`. No intentes manejar el menú. Si faltan esos flags, el CLI sale con error:
 
 ```bash
-npx --yes github:Kiyameh/crucible#path:cli --skills conceptualize,implement --technologies react,css
+npx --yes @kiyameh/crucible --skills conceptualize,implement --technologies react,css
 ```
 
-Con Studio, añade `--studio`. Sin ese flag, un run sin TTY no toca `.crucible/`.
+Flags: `--target` (por defecto el directorio actual), `--skills`, `--technologies`, `--yes`, `--help`. `--source` y `--catalog` son opcionales y solo para uso local/dev. No hay `--studio`.
 
-Flags: `--target` (por defecto el directorio actual), `--skills`, `--technologies`, `--yes`, `--studio`, `--help`. `--source` y `--catalog` son opcionales y solo para uso local/dev.
-
-Éxito: exit 0 y `crucible-lock.json` en la raíz del destino. En modo no interactivo, ese JSON va por stdout (sin campo de Studio). En el menú TTY, un resumen corto (conteos, si Studio se instaló u omitió, y ruta del lockfile).
+Éxito: exit 0 y `crucible-lock.json` en la raíz del destino. En modo no interactivo, ese JSON va por stdout. En el menú TTY, un resumen corto.
 
 En un checkout local de Crucible:
 
 ```bash
-cd cli
+cd packages/client
 npx tsx src/cli.ts --target /ruta/al/proyecto
 ```
+
+Git (rama o SHA sin publicar): `npx --yes github:Kiyameh/crucible#path:packages/client`. No uses `#path:cli` ni el repo raíz como bin.
 
 Desde Cursor, `/setup-harness` lanza el mismo CLI. El agente lee `crucible-lock.json` y resume skills instaladas, orígenes, pins y fetches fallidos.
 
 Valida el arnés con la skill `config`. Invócala por su nombre.
 
+## Instalar White Room (dashboard local)
+
+Comando aparte. Copia el árbol del dashboard a `<destino>/.crucible/` y lo reemplaza entero si ya existía. No escribe lockfile. No arranca el servidor.
+
+```bash
+npx --yes @kiyameh/crucible-white-room
+```
+
+Checkout local: `cd packages/white-room` y `npx tsx src/cli.ts --target /ruta/al/proyecto`. Git: `npx --yes github:Kiyameh/crucible#path:packages/white-room`.
+
+Arranque:
+
+```bash
+node .crucible/serve.mjs
+```
+
 ### setup-harness
 
-Usa `/setup-harness` al iniciar un proyecto. En un terminal real, el comando sin `--skills` abre el menú. Un agente pasa `--skills` y/o `--technologies`.
+Usa `/setup-harness` al iniciar un proyecto. En un terminal real, el comando sin `--skills` abre el menú. Un agente pasa `--skills` y/o `--technologies`. Si piden el dashboard, usa el comando White Room.
 
 ### validate-harness
 

@@ -1,0 +1,32 @@
+{
+  "name": "@kiyameh/crucible-white-room",
+  "version": "0.1.0",
+  "description": "Install the local Crucible dashboard into a project.",
+  "type": "module",
+  "bin": {
+    "crucible-white-room": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "tree"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "tsx --test 'src/**/*.test.ts'",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "prepare": "npm run build",
+    "start": "tsx src/cli.ts"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^24.10.1",
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.3"
+  }
+}

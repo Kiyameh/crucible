@@ -76,3 +76,7 @@ The installer offers Studio. In a TTY it asks after the skill recap. Without a T
 - Seams: parse args, setup (wizard port), install harness. Clack is the process-edge adapter for the new confirm only.
 - Trade-off: opt-in is stricter than `--yes` meaning “accept everything.” That keeps existing unattended TTY/`npx --yes` runs from planting a dashboard folder.
 - Presence of `.crucible/` is the only install record for Studio. Later serve/UI phases consume that folder; this phase only delivers it.
+
+## Comments
+
+- 2026-12-22: Client Studio copy is superseded by `docs/specs/split-three-products/`. White Room installs `.crucible/`. This spec stays historical.

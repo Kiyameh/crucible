@@ -1,0 +1,474 @@
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { parseServeArgs, startStudioServer } from "../../tree/serve.mjs";
+
+const LOOPBACK = "127.0.0.1";
+const DEFAULT_PORT = 4320;
+
+test("parseServeArgs defaults to port 4320", () => {
+  assert.equal(parseServeArgs([], {}).port, DEFAULT_PORT);
+});
+
+test("parseServeArgs uses --port over CRUCIBLE_STUDIO_PORT", () => {
+  assert.equal(parseServeArgs(["--port", "4500"], { CRUCIBLE_STUDIO_PORT: "4400" }).port, 4500);
+});
+
+test("parseServeArgs uses CRUCIBLE_STUDIO_PORT when --port is absent", () => {
+  assert.equal(parseServeArgs([], { CRUCIBLE_STUDIO_PORT: "4400" }).port, 4400);
+});
+
+test("parseServeArgs reads --target", () => {
+  assert.equal(parseServeArgs(["--target", "/tmp/fixture"], {}).target, "/tmp/fixture");
+});
+
+test("parseServeArgs throws on an invalid --port", () => {
+  assert.throws(() => parseServeArgs(["--port", "nope"], {}), /port/i);
+});
+
+test("parseServeArgs throws on an invalid CRUCIBLE_STUDIO_PORT", () => {
+  assert.throws(() => parseServeArgs([], { CRUCIBLE_STUDIO_PORT: "0" }), /port/i);
+});
+
+test("startStudioServer fails when the port is taken", async () => {
+  const blocker = createServer();
+  await new Promise((resolve, reject) => {
+    blocker.once("error", reject);
+    blocker.listen({ host: LOOPBACK, port: 0 }, resolve);
+  });
+  const occupiedPort = (blocker.address() as { port: number }).port;
+  try {
+    await assert.rejects(
+      () =>
+        startStudioServer({
+          port: occupiedPort,
+          projectRoot: "/tmp",
+          studioRoot: "/tmp",
+        }),
+      (error: unknown) => {
+        assert.match(String(error), new RegExp(String(occupiedPort)));
+        return true;
+      },
+    );
+  } finally {
+    await new Promise<void>((resolve, reject) => {
+      blocker.close((error) => (error ? reject(error) : resolve()));
+    });
+  }
+});
+
+test("startStudioServer listens on IPv4 loopback", async () => {
+  const started = await startStudioServer({
+    port: 0,
+    projectRoot: "/tmp",
+    studioRoot: "/tmp",
+  });
+  try {
+    assert.equal(started.host, LOOPBACK);
+    assert.notEqual(started.port, 0);
+  } finally {
+    await started.close();
+  }
+});
+
+function writeFile(root: string, relativePath: string, contents: string): void {
+  const fullPath = path.join(root, relativePath);
+  mkdirSync(path.dirname(fullPath), { recursive: true });
+  writeFileSync(fullPath, contents);
+}
+
+async function studioRequest(
+  projectRoot: string,
+  studioRoot: string,
+  urlPath: string,
+  init?: RequestInit,
+): Promise<{ status: number; contentType: string | null; body: string }> {
+  const started = await startStudioServer({ port: 0, projectRoot, studioRoot });
+  try {
+    const response = await fetch(`http://${started.host}:${started.port}${urlPath}`, init);
+    return {
+      status: response.status,
+      contentType: response.headers.get("content-type"),
+      body: await response.text(),
+    };
+  } finally {
+    await started.close();
+  }
+}
+
+test("GET /api/inventory returns the disk inventory JSON", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "crucible-studio-"));
+  try {
+    writeFile(
+      project,
+      ".cursor/skills/config/setup-harness/SKILL.md",
+      "---\nname: setup-harness\ndescription: always-on\n---\n# Skill\n",
+    );
+    writeFile(project, "docs/GLOSSARY.md", "# Glossary\n");
+    const response = await studioRequest(project, project, "/api/inventory");
+    assert.equal(response.status, 200);
+    assert.match(response.contentType ?? "", /json/);
+    assert.deepEqual(JSON.parse(response.body), {
+      skills: [
+        {
+          name: "setup-harness",
+          description: "always-on",
+          phase: "config",
+          technology: null,
+          dependencies: [],
+          path: ".cursor/skills/config/setup-harness",
+        },
+      ],
+      rules: [],
+      docs: {
+        glossary: { path: "docs/GLOSSARY.md" },
+        specs: [],
+        context: [],
+        adr: [],
+      },
+      failed: [],
+    });
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("GET /api/file returns an allowed skill file", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "crucible-studio-"));
+  try {
+    writeFile(project, ".cursor/skills/config/setup-harness/SKILL.md", "skill-body\n");
+    const response = await studioRequest(
+      project,
+      project,
+      `/api/file?path=${encodeURIComponent(".cursor/skills/config/setup-harness/SKILL.md")}`,
+    );
+    assert.equal(response.status, 200);
+    assert.equal(response.body, "skill-body\n");
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("GET /api/file forbids a file outside skills, rules, and docs", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "crucible-studio-"));
+  try {
+    writeFile(project, "secret.txt", "nope\n");
+    const response = await studioRequest(
+      project,
+      project,
+      `/api/file?path=${encodeURIComponent("secret.txt")}`,
+    );
+    assert.equal(response.status, 403);
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("GET /api/file forbids a path that escapes the project", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "crucible-studio-"));
+  try {
+    const response = await studioRequest(
+      project,
+      project,
+      `/api/file?path=${encodeURIComponent("../secret.txt")}`,
+    );
+    assert.equal(response.status, 403);
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("GET /api/file forbids an absolute path", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "crucible-studio-"));
+  try {
+    const response = await studioRequest(
+      project,
+      project,
+      `/api/file?path=${encodeURIComponent("/etc/passwd")}`,
+    );
+    assert.equal(response.status, 403);
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("GET /api/file returns 404 for a missing allowed path", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "crucible-studio-"));
+  try {
+    writeFile(project, "docs/GLOSSARY.md", "glossary-body\n");
+    const response = await studioRequest(
+      project,
+      project,
+      `/api/file?path=${encodeURIComponent("docs/missing.md")}`,
+    );
+    assert.equal(response.status, 404);
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("GET /api/file forbids a missing path query", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "crucible-studio-"));
+  try {
+    const response = await studioRequest(project, project, "/api/file");
+    assert.equal(response.status, 403);
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("GET /api/file forbids a symlink that leaves the allowed trees", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "crucible-studio-"));
+  try {
+    writeFile(project, "secret.txt", "nope\n");
+    mkdirSync(path.join(project, "docs"), { recursive: true });
+    symlinkSync(path.join(project, "secret.txt"), path.join(project, "docs/leak.md"));
+    const response = await studioRequest(
+      project,
+      project,
+      `/api/file?path=${encodeURIComponent("docs/leak.md")}`,
+    );
+    assert.equal(response.status, 403);
+    assert.equal(response.body.includes("nope"), false);
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("non-GET requests are rejected", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "crucible-studio-"));
+  try {
+    const response = await studioRequest(project, project, "/api/inventory", { method: "POST" });
+    assert.equal(response.status, 405);
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("GET / returns the studio HTML page", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "crucible-studio-"));
+  const parent = mkdtempSync(path.join(tmpdir(), "crucible-studio-static-"));
+  const studio = path.join(parent, ".crucible");
+  try {
+    writeFile(
+      studio,
+      "index.html",
+      "<!doctype html><title>Crucible</title><pre id=\"inventory\"></pre>\n",
+    );
+    const response = await studioRequest(project, studio, "/");
+    assert.equal(response.status, 200);
+    assert.match(response.contentType ?? "", /html/);
+    assert.match(response.body, /Crucible/);
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+    rmSync(parent, { recursive: true, force: true });
+  }
+});
+
+test("GET serves a file inside the studio directory", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "crucible-studio-"));
+  const parent = mkdtempSync(path.join(tmpdir(), "crucible-studio-static-"));
+  const studio = path.join(parent, ".crucible");
+  try {
+    writeFile(studio, "marker.txt", "studio-static\n");
+    const response = await studioRequest(project, studio, "/marker.txt");
+    assert.equal(response.status, 200);
+    assert.equal(response.body, "studio-static\n");
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+    rmSync(parent, { recursive: true, force: true });
+  }
+});
+
+test("GET forbids a static path that leaves the studio directory", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "crucible-studio-"));
+  const parent = mkdtempSync(path.join(tmpdir(), "crucible-studio-static-"));
+  const studio = path.join(parent, ".crucible");
+  try {
+    writeFile(studio, "index.html", "<!doctype html><title>Crucible</title>\n");
+    writeFile(parent, "outside.txt", "outside\n");
+    const response = await studioRequest(project, studio, `/${encodeURIComponent("../outside.txt")}`);
+    assert.equal(response.status, 403);
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+    rmSync(parent, { recursive: true, force: true });
+  }
+});
+
+test("shipped README documents start flags and API routes", () => {
+  const readme = readFileSync(
+    path.join(path.dirname(fileURLToPath(import.meta.url)), "../../tree/README.md"),
+    "utf8",
+  );
+  assert.match(readme, /node \.crucible\/serve\.mjs/);
+  assert.match(readme, /--port/);
+  assert.match(readme, /CRUCIBLE_STUDIO_PORT/);
+  assert.match(readme, /--target/);
+  assert.match(readme, /\/api\/inventory/);
+  assert.match(readme, /\/api\/file/);
+  assert.match(readme, /\/api\/project/);
+  assert.match(readme, /\/rules\.html/);
+  assert.match(readme, /White Room/);
+  assert.equal(readme.includes("--studio"), false);
+});
+
+const shippedStudio = path.join(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "../../tree",
+);
+
+test("GET /api/project uses package.json name", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "crucible-studio-"));
+  try {
+    writeFile(project, "package.json", JSON.stringify({ name: "@acme/app" }));
+    const response = await studioRequest(project, project, "/api/project");
+    assert.equal(response.status, 200);
+    assert.deepEqual(JSON.parse(response.body), { name: "@acme/app" });
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("GET /api/project uses the directory basename without package.json", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "crucible-studio-"));
+  try {
+    const response = await studioRequest(project, project, "/api/project");
+    assert.equal(response.status, 200);
+    assert.deepEqual(JSON.parse(response.body), { name: path.basename(project) });
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("GET /api/project falls back to basename when package.json is invalid", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "crucible-studio-"));
+  try {
+    writeFile(project, "package.json", "{");
+    const response = await studioRequest(project, project, "/api/project");
+    assert.equal(response.status, 200);
+    assert.deepEqual(JSON.parse(response.body), { name: path.basename(project) });
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+function currentNav(href: string): RegExp {
+  if (href === "/") {
+    return /href="\/"(?:\s|>)[^>]*aria-current="page"/;
+  }
+  return new RegExp(`href="${href}"[^>]*aria-current="page"`);
+}
+
+function assertChrome(body: string, currentHref: string): void {
+  assert.match(body, /Crucible/);
+  assert.match(body, /href="\/"/);
+  assert.match(body, /href="\/rules\.html"/);
+  assert.match(body, /href="\/docs\.html"/);
+  assert.match(body, currentNav(currentHref));
+  assert.match(body, /studio-logotipo/);
+  assert.equal(body.includes('id="studio-host"'), false);
+  assert.match(body, /id="studio-project"/);
+  assert.match(body, /id="appearance-cycle"/);
+  assert.equal(body.includes('id="appearance-light"'), false);
+  assert.match(body, /harness_studio_appearance/);
+  assert.match(body, /prefers-color-scheme/);
+  assert.match(body, /Appearance: System/);
+  assert.match(body, /border-primary/);
+  assert.equal(body.includes("<select"), false);
+}
+
+test("GET / is the Skills map chrome", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "crucible-studio-"));
+  try {
+    const response = await studioRequest(project, shippedStudio, "/");
+    assert.equal(response.status, 200);
+    assertChrome(response.body, "/");
+    assert.match(response.body, /id="skill-search"/);
+    assert.match(response.body, /id="phases-grid"/);
+    assert.match(response.body, /id="transversal-grid"/);
+    assert.match(response.body, /id="stack-grid"/);
+    assert.match(response.body, /id="dependency-svg"/);
+    assert.match(response.body, /Search skills/);
+    assert.match(response.body, /Depends on/);
+    assert.match(response.body, /id="tt-confirm-btn"/);
+    assert.match(response.body, /id="tt-cancel-btn"/);
+    assert.match(response.body, /id="tt-remove-last-btn"/);
+    assert.match(response.body, />Confirm</);
+    assert.match(response.body, />Cancel</);
+    assert.match(response.body, /Remove last/);
+    assert.match(response.body, /fill="var\(--edge-depends\)"/);
+    assert.equal(response.body.includes("#AC3400"), false);
+    assert.equal(response.body.includes("Skills map will appear here."), false);
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("GET /rules.html is the Rules chrome", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "crucible-studio-"));
+  try {
+    const response = await studioRequest(project, shippedStudio, "/rules.html");
+    assert.equal(response.status, 200);
+    assertChrome(response.body, "/rules.html");
+    assert.match(response.body, /id="rule-search"/);
+    assert.match(response.body, /id="filter-auto-btn"/);
+    assert.match(response.body, /id="rules-cards-container"/);
+    assert.match(response.body, /id="inspector-title"/);
+    assert.match(response.body, /id="sidebar-rule-files"/);
+    assert.match(response.body, /Search rules or globs/);
+    assert.match(response.body, /Auto-invoked only/);
+    assert.equal(response.body.includes("Rules viewer will appear here."), false);
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("GET /docs.html is the Docs chrome", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "crucible-studio-"));
+  try {
+    const response = await studioRequest(project, shippedStudio, "/docs.html");
+    assert.equal(response.status, 200);
+    assertChrome(response.body, "/docs.html");
+    assert.match(response.body, /id="doc-search"/);
+    assert.match(response.body, /id="sidebar-dir-list"/);
+    assert.match(response.body, /id="glossary-section"/);
+    assert.match(response.body, /id="preview-title"/);
+    assert.match(response.body, /id="expand-doc-btn"/);
+    assert.match(response.body, /id="doc-modal"/);
+    assert.match(response.body, /Search docs/);
+    assert.match(response.body, /Expand/);
+    assert.match(response.body, /View all/);
+    assert.equal(response.body.includes("Docs viewer will appear here."), false);
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+test("GET serves vendored svg and font MIME types", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "crucible-studio-"));
+  try {
+    const svg = await studioRequest(project, shippedStudio, "/icons/heart.svg");
+    assert.equal(svg.status, 200);
+    assert.match(svg.contentType ?? "", /svg/);
+    for (const name of ["sun.svg", "moon.svg", "device-desktop.svg", "logotipo.svg", "imagotipo.svg"]) {
+      const icon = await studioRequest(project, shippedStudio, `/icons/${name}`);
+      assert.equal(icon.status, 200);
+      assert.match(icon.contentType ?? "", /svg/);
+    }
+    const css = await studioRequest(project, shippedStudio, "/chrome.css");
+    assert.equal(css.status, 200);
+    assert.match(css.body, /mask-size/);
+    assert.match(css.body, /html\.dark/);
+    const font = await studioRequest(project, shippedStudio, "/fonts/geist-400.woff2");
+    assert.equal(font.status, 200);
+    assert.match(font.contentType ?? "", /woff2/);
+    const moduleFile = await studioRequest(project, shippedStudio, "/skills-map-model.mjs");
+    assert.equal(moduleFile.status, 200);
+    assert.match(moduleFile.contentType ?? "", /javascript/);
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});

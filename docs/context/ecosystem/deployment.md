@@ -1,3 +1,3 @@
-**Distribution:** Ship by pushing `main` to GitHub. npx clones that repo. Do not `npm publish`.
+**Distribution:** Ship by publishing the two CLIs to the public npm scope `@kiyameh`. Do not `npm publish` the workspace root or the Harness package. Git still hosts source; npx git `#path:packages/client` / `#path:packages/white-room` is fallback, not the default.
 
-**Install payload:** Root package `files` include `cli/dist`, `cli/catalog`, and `template/`. `prepare` runs `npm --prefix cli install` so the bin is compiled.
+**Install payload:** Client `files` are `dist` and `catalog`. White Room `files` are `dist` and `tree`. Client `harnessRef` names the git remote, ref, and `packages/harness`. Root `prepare` installs and builds both CLIs.
