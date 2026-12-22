@@ -1,175 +1,230 @@
 # Crucible
 
-El repositorio contiene tres productos. El Harness es el contenido. La CLI instala ese contenido en un proyecto. White Room es el dashboard.
+Crucible is an AI harness for projects, plus two tools to install it and inspect it.
 
-El Harness no se publica en npm. La CLI descarga el Harness en un SHA de git. La CLI no escribe `.crucible/`. White Room usa otro comando.
+- **The harness:** skills, rules, and docs the agent uses in your repo.
+- **Crucible CLI:** installs, updates, removes, and proposes changes to that harness.
+- **White Room:** a local dashboard to explore it.
 
-## Crucible Harness
+You need **Node 20+** and **git**. `propose` also needs authenticated **gh**.
 
-El Harness es lo que el agente lee: skills, rules y docs de contexto. El árbol vive en `packages/harness`. La CLI copia ese árbol al proyecto destino. El Harness no es un runtime.
+---
 
-```
-packages/harness/
-  agents/skills/     fases (concept, design, stack/react, …)
-  agents/rules/      routers + clean-code / clean-workflow
-  docs/context/      plantillas por tema
-```
+## The harness
 
-El destino de skills y rules depende de `--agent`. Los docs de contexto van siempre a `docs/context/`. Si un archivo de contexto falta o está vacío, el proyecto no define esa convención. El agente no inventa una.
+It is not an app. It is files the agent reads.
+
+After install, the project gets:
+
+| What | Where (Cursor) | Where (Claude Code) | Where (other) |
+| --- | --- | --- | --- |
+| Skills | `.cursor/skills/` | `.claude/skills/` | `.agents/skills/` |
+| Rules | `.cursor/rules/` | `.claude/rules/` | `.agents/rules/` |
+| Docs | `docs/` | `docs/` | `docs/` |
+| Inventory | `crucible-lock.json` | same | same |
+
+Pick the destination with `--agent cursor|claude|other`. Default is Cursor. Claude and Other also write a block into `CLAUDE.md` or `AGENTS.md`.
+
+The lockfile records installer version, harness SHA, agent target, and a hash per item. White Room does not touch it.
 
 ### Skills
 
-Cada skill es un directorio con `SKILL.md`. Ese archivo declara propósito, disparadores y dependencias. El directorio puede incluir scripts y referencias.
+Each skill is a procedure (`SKILL.md`, sometimes plus references). You pick what you want; they install with their dependencies.
 
-Si el usuario selecciona una skill, la CLI instala también sus dependencias.
+They follow **project phases**, in this order:
 
-Orígenes:
+| Phase | What it is for | Examples |
+| --- | --- | --- |
+| 1. **concept** | Conceptualize: clarify the idea and capture it in docs | `conceptualize`, `research`, `to-spec`, `to-context`, `to-knowledge` |
+| 2. **design** | Design the project: domain and interface | `domain-modeling`, `design-interface` |
+| 3. **config** | Bootstrap the project and its configuration | `setup-harness`, `validate-harness` |
+| 4. **development** | Implement: the coding workflow | `implement`, `diagnose`, `code-review`, `triage`, `retro` |
+| 5. **validation** | Validate code and quality | code quality, tests, accessibility |
+| 6. **distribution** | Ship and store the code | commit, branches, patch/minor, `update-npm` |
 
-- `own`: contenido de Crucible
-- `inspired_by`: adaptación de un origen externo
-- `third_party`: copia clavada a un SHA, no a `main`
+The rest are **transversal**: they are not sequential; you use them at any time.
 
-El catálogo agrupa skills por fase. El menú de `install` recorre las fases. La CLI omite fases vacías.
+| Category | What it is for | Examples |
+| --- | --- | --- |
+| **core** | Baseline conventions | naming, tests, a11y, web design |
+| **documentation** | Where each kind of doc lives | `context-store`, `knowledge-store`, `specs-store`, `handoff` |
+| **tools** | One-off helpers | `grill-me`, web research, writing styles |
+| **stack** | Technology skills | pick by stack, not one by one |
 
-En la fase `stack` el usuario selecciona tecnologías, no skills sueltas.
-
-- Propias: `react`, `astro`, `css`, `typescript`
-- Terceros: `firebase`, `next`, `tailwind`, `vercel`, `mongodb`
-
-| Fase | Función |
-| --- | --- |
-| config | Instalar y validar el Harness (`setup-harness`, `validate-harness`) |
-| tools | Entrevistar, investigar APIs, redactar para humanos, agents o devs |
-| documentation | Contrato de context-store, knowledge-store y specs-store |
-| core | Nombres, a11y, tests, TDD |
-| concept | De idea a claridad, research y volcado a docs |
-| design | Dominio e interfaz |
-| development | Implementar, diagnosticar, review, triage, retro |
-| stack | Convenciones del stack elegido |
-| validation | Auditoría de calidad, tests y a11y |
-| distribution | Git, commits, deploys, publicar npm |
-
-Los skills de documentation no escriben un README. Definen tres almacenes:
-
-- `docs/context/`: convenciones de este proyecto. Los routers apuntan aquí.
-- `docs/GLOSSARY.md` y `docs/adr/`: vocabulario y decisiones. La CLI no crea estos paths. Los skills de knowledge sí.
-- `docs/specs/`: specs e issues. Estos paths no aparecen en el picker de `install`.
-
-Si el cambio debe publicarse a otros proyectos, edite `packages/harness`. No use el `.cursor/` de este checkout como fuente.
+Catalog stacks: Astro, CSS, Firebase, MongoDB, Next, React, Tailwind, TypeScript, Vercel.
 
 ### Rules
 
-El Harness define cuatro rules. La CLI instala siempre los dos routers.
+Two **routers** always install:
 
-- `project-context` y `style-context`: leen `docs/context/` antes de planificar o generar UI. Si el archivo falta o está vacío, no hay convención.
-- `clean-code` y `clean-workflow`: opcionales. Código limpio y protocolo del agente.
+- `project-context` — sends the agent to `docs/context/` (ecosystem, logic, interface, DX).
+- `style-context` — sends it to `docs/context/styling/` (theme, layout, components, content).
 
-En `cursor` las rules son `.mdc` con YAML. En `claude` y `other` la CLI copia el cuerpo Markdown a `.md`. Un bloque en `CLAUDE.md` o `AGENTS.md` lista las cuatro.
+If a context file is missing or empty, the agent does not invent rules: it continues with what exists.
+
+Optional:
+
+- `clean-code` — clean-code principles.
+- `clean-workflow` — how the agent should work (read first, small edits, do not assume).
+
+Routers cannot be removed with `remove`.
+
+### Docs
+
+Three stores. The CLI only copies **context** files you select; glossary, ADRs, and specs are created by the agent when needed.
+
+**Context** (`docs/context/`): conventions for *this* project. Fixed files:
+
+- `ecosystem/` — repo, commands, stack, folders, render, deploy, environment
+- `logic/` — model, fetching, auth, errors
+- `interface/` — design system, assets, routing, i18n, responsive, performance
+- `dx/` — validation, tests, observability, the harness itself
+- `styling/` — theme, layout, components, content
+
+Unselected files are not copied. If a `.md` already has content, the installer **does not overwrite it**.
+
+**Knowledge** (`docs/GLOSSARY.md`, `docs/adr/`): domain vocabulary and architecture decisions.
+
+**Specs** (`docs/specs/`): one folder per feature (`spec.md` + numbered issues). `_inbox/` holds unassigned tickets.
+
+---
 
 ## Crucible CLI
 
-La CLI instala el Harness en un proyecto. No exige clonar este repositorio.
-
-Requisitos:
-
-- Node 20+
-- git
-- `gh` autenticado, solo para `propose`
-
-En la raíz del proyecto destino:
+Installs the harness into a project.
 
 ```bash
 npx --yes @kiyameh/crucible-cli
 ```
 
-Si stdin es un TTY y no hay subcomando, la CLI muestra el menú: `install`, `update`, `remove`, `propose`.
+On an interactive TTY with no subcommand, you get a menu: install, update, remove, propose.
 
-### Destino (`--agent`)
+In CI or without a TTY, pass a command and flags. `--yes` is valid **only** without a TTY (applies with no preview).
 
-`install` pide el agente primero. Ese valor fija las rutas. Queda en el lockfile como `agentTarget`.
+### install
 
-PRECAUCIÓN: Si `--agent` no coincide con `agentTarget` del lockfile, la CLI aborta. No mezcla layouts.
+Pick agent, skills by phase, stacks, optional rules, and each context file.
 
-| Target | Skills | Rules | Índice |
-| --- | --- | --- | --- |
-| `cursor` | `.cursor/skills/<fase>/…` | `.cursor/rules/*.mdc` | — |
-| `claude` | `.claude/skills/<nombre>/` (plano) | `.claude/rules/*.md` | bloque en `CLAUDE.md` |
-| `other` | `.agents/skills/<fase>/…` | `.agents/rules/*.md` | bloque en `AGENTS.md` |
-
-Si el lockfile omite `agentTarget`, el valor es `cursor`.
-
-Los docs de contexto no cambian de ruta. El árbol git del Harness usa paths Cursor. Al copiar, la CLI reescribe punteros `.cursor/…` al destino del consumidor.
-
-Si no hay TTY y el lockfile no tiene `agentTarget`, `--agent` es obligatorio.
-
-### `install`
-
-El asistente pide skills por fase. En `stack` pide tecnologías. Pide rules opcionales y cada archivo de `docs/context` (`dominio/archivo`).
-
-La CLI no instala una skill salvo selección o dependencia. La CLI instala siempre los routers.
-
-Si una skill o rule ya existe, la CLI muestra plan (`new` / `changed` / `unchanged`), diff y confirmación. Si un doc de contexto tiene texto, la CLI no lo sobrescribe. Si falta o está vacío, la CLI lo rellena.
-
-Un segundo `install` preselecciona el inventario del lockfile. Desmarcar un item no lo elimina. Use `remove`.
-
-Si el disco tiene árboles de Harness y no hay lockfile fiable, esos paths son huérfanos. El usuario adopta (pasan a inventario) o los deja sin gestionar.
-
-Al terminar, la CLI escribe `crucible-lock.json` en la raíz:
-
-- `installerVersion`
-- `sourceRevision` (SHA del Harness)
-- `agentTarget`
-- cada item: origen, destino, pin, `contentHash`
-
-Si un fetch de terceros falla, la CLI continúa. El fallo queda en `failed`.
-
-### `update`
-
-`update` refresca skills y rules con el SHA y los pines de la CLI en ejecución. No actualiza docs. Sí puede actualizar routers.
-
-En TTY, la CLI premarca items cuyo hash no coincide. Sin TTY, `--all` selecciona solo mismatches. No incluye items iguales.
-
-### `remove`
-
-`remove` elimina skills y rules opcionales seleccionadas. No elimina routers ni `CLAUDE.md` / `AGENTS.md`. No elimina docs. `--all` cubre todo lo removable.
-
-### `propose`
-
-`propose` abre un PR en [github.com/Kiyameh/crucible](https://github.com/Kiyameh/crucible). Incluye skills y rules `own` o `inspired_by` del proyecto. Excluye docs y terceros.
-
-Requiere `gh` en PATH y sesión autenticada. No requiere un clone local de Crucible. En TTY marca items modificados. El éxito imprime la URL del PR.
-
-### Sin TTY
-
-Pase comando, flags de selección y `--yes`.
-
-ADVERTENCIA: `--yes` en un TTY produce error. El preview es obligatorio en sesión interactiva.
-
-Si falta TTY y faltan flags de selección, `install` no abre el menú. Falla.
+- Routers always install.
+- There are no always-on skill categories: unmarked skills are not installed.
+- Selected skills + dependencies.
+- Existing skills and rules: preview before overwrite.
+- Context files with content: not overwritten.
 
 ```bash
-npx --yes @kiyameh/crucible-cli install --agent cursor --skills conceptualize --technologies react --yes
-npx --yes @kiyameh/crucible-cli update --all --yes
-npx --yes @kiyameh/crucible-cli remove --skills conceptualize --yes
+npx --yes @kiyameh/crucible-cli install --target ./my-project
+
+# Without a TTY
+npx --yes @kiyameh/crucible-cli install \
+  --agent cursor \
+  --skills implement,research \
+  --technologies react,typescript \
+  --rules clean-code,clean-workflow \
+  --docs ecosystem/tech-stack,styling/theme \
+  --yes \
+  --target ./my-project
+```
+
+`--docs` uses `domain/filename` with no `.md` (for example `logic/fetching`).
+
+Other options: `--source` (local harness tree), `--catalog` (local JSON or URL).
+
+### update
+
+Refreshes installed skills and rules against the SHA and catalog pins. **Does not touch docs.** Routers can be updated.
+
+On a TTY, hash mismatches are preselected. Without a TTY: `--skills` and/or `--rules` and/or `--all`, plus `--yes`. `--all` is only outdated items, not the whole inventory.
+
+```bash
+npx --yes @kiyameh/crucible-cli update --target ./my-project
+npx --yes @kiyameh/crucible-cli update --all --yes --target ./my-project
+```
+
+### remove
+
+Deletes managed skills and optional rules. Does not remove routers or docs.
+
+Without a TTY: `--skills` and/or `--rules` and/or `--all`, plus `--yes`. `--all` is every removable item except routers.
+
+```bash
+npx --yes @kiyameh/crucible-cli remove --skills grill-me --yes --target ./my-project
+```
+
+### propose
+
+If you edited **own** or **inspired** skills in the project, this copies those changes onto the canonical harness tree and opens **one** PR against `main`. Out of scope: docs and third-party skills.
+
+Requires `gh` on PATH and an authenticated session.
+
+```bash
+npx --yes @kiyameh/crucible-cli propose --target ./my-project
 npx --yes @kiyameh/crucible-cli propose --skills conceptualize --yes
 ```
 
-- `--target`: directorio destino. Por defecto, cwd.
-- `--docs`: CSV `dominio/archivo` sin `.md`
-- `--source` y `--catalog`: overrides de desarrollo
-- `--help`: resto de flags
+`--help` lists flags and the finer points.
 
-Si hay TTY, el éxito imprime un resumen. Si no hay TTY, `install`, `update` y `remove` imprimen el lockfile JSON. `propose` imprime la URL.
+---
 
-Desde este checkout:
+## White Room
 
-1. Entre en `packages/cli`.
-2. Ejecute `npx tsx src/cli.ts --target /ruta/al/proyecto`.
-
-SHA no publicado:
+A static dashboard in `.crucible/`. The harness CLI **does not** install it.
 
 ```bash
-npx --yes github:Kiyameh/crucible#path:packages/cli
+npx --yes @kiyameh/crucible-white-room
+npx --yes @kiyameh/crucible-white-room --target ./my-project --agent cursor
 ```
 
-## Crucible White Room
+Reinstall replaces the whole `.crucible/` folder and rewrites `config.json`. A valid existing config is kept; `--agent` can reset the host profile.
+
+This **does not** start the server:
+
+```bash
+node .crucible/serve.mjs
+```
+
+It binds `127.0.0.1` only. Default port: **4320**.
+
+```bash
+node .crucible/serve.mjs --port 4500
+node .crucible/serve.mjs --target /path/to/project
+```
+
+`--port` wins over `CRUCIBLE_STUDIO_PORT`. If the port is taken, the process exits; it does not pick another.
+
+### What you see
+
+A **source** selector (top left). Each source has its own inventory; they are not merged.
+
+- **host** — the repo that contains this `.crucible/`. Cannot be removed.
+- **user** — personal skills (`~/.cursor`, `~/.claude`, or `~/.agents` by profile). You can change the path. Cannot be removed.
+- **linked** — other local clones. Add and remove them in Settings.
+
+Panels:
+
+- **Skills** — map by phase / transversal / stack, dependencies, search, local votes.
+- **Rules** — files, mode (always / glob / manual), and full text.
+- **Docs** — glossary, context, specs, and ADRs.
+- **Settings** — sources, profile (Cursor / Claude / Other), skills/rules/docs roots, nested or flat layout.
+
+Light / dark / system theme. All of this lives in `.crucible/config.json`.
+
+---
+
+## This repo
+
+Monorepo: `packages/cli`, `packages/harness`, `packages/white-room`.
+
+The shipped harness lives in `packages/harness`. `.cursor/` in this checkout is the local install, not the source of truth for publishing.
+
+```bash
+npm test
+npm run typecheck
+```
+
+Local CLI:
+
+```bash
+npx tsx src/cli.ts --target <project>   # from packages/cli or packages/white-room
+```
+
+Packages: `@kiyameh/crucible-cli` and `@kiyameh/crucible-white-room` (MIT).
