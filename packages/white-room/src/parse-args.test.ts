@@ -15,3 +15,8 @@ test("parseArgs sets help for --help and -h", () => {
   assert.equal(parseArgs(["--help"]).help, true);
   assert.equal(parseArgs(["-h"]).help, true);
 });
+
+test("parseArgs reads --agent", () => {
+  assert.equal(parseArgs(["--agent", "claude"]).agent, "claude");
+  assert.throws(() => parseArgs(["--agent", "windsurf"]), /--agent/);
+});

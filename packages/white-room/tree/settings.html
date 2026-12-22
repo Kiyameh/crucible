@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Settings · Crucible</title>
+    <link rel="stylesheet" href="/fonts.css" />
+    <link rel="stylesheet" href="/chrome.css" />
+    <link rel="icon" href="/icons/imagotipo.svg" type="image/svg+xml" />
+    <script>
+      (function () {
+        var key = "harness_studio_appearance";
+        var raw = "";
+        try {
+          raw = localStorage.getItem(key) || "";
+        } catch (error) {}
+        var preference =
+          raw === "light" || raw === "dark" || raw === "system" ? raw : "system";
+        var prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var theme = preference === "system" ? (prefersDark ? "dark" : "light") : preference;
+        document.documentElement.classList.toggle("dark", theme === "dark");
+      })();
+    </script>
+  </head>
+  <body class="bg-surface text-on-surface font-body antialiased">
+    <div class="min-h-screen flex bg-surface">
+      <aside class="w-64 shrink-0 min-h-screen bg-surface-container-low border-r border-outline-variant p-gutter-lg flex flex-col gap-gutter-xl">
+        <div class="flex flex-col gap-gutter-sm">
+          <h1 class="m-0 text-on-surface">
+            <span class="sr-only">Crucible</span>
+            <svg id="studio-logotipo" class="studio-logotipo" viewBox="0 0 1833.315 525.292" aria-hidden="true" focusable="false">
+              <use href="/icons/logotipo.svg#Layer_2" />
+            </svg>
+          </h1>
+          <p id="studio-project" class="font-mono text-mono-sm text-on-surface-variant"></p>
+        </div>
+        <nav aria-label="Panels" class="flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-sm text-on-surface-variant uppercase tracking-wider mb-0.5">Panels</span>
+          <a href="/" class="w-full flex items-center gap-gutter-sm px-gutter-md py-gutter-xs rounded-full text-on-surface-variant hover:bg-surface-container"><span class="studio-icon" style="width:16px;height:16px;-webkit-mask-image:url(/icons/affiliate.svg);mask-image:url(/icons/affiliate.svg)" aria-hidden="true"></span><span class="font-label text-label-md">Skills</span></a>
+          <a href="/rules.html" class="w-full flex items-center gap-gutter-sm px-gutter-md py-gutter-xs rounded-full text-on-surface-variant hover:bg-surface-container"><span class="studio-icon" style="width:16px;height:16px;-webkit-mask-image:url(/icons/gavel.svg);mask-image:url(/icons/gavel.svg)" aria-hidden="true"></span><span class="font-label text-label-md">Rules</span></a>
+          <a href="/docs.html" class="w-full flex items-center gap-gutter-sm px-gutter-md py-gutter-xs rounded-full text-on-surface-variant hover:bg-surface-container"><span class="studio-icon" style="width:16px;height:16px;-webkit-mask-image:url(/icons/book-2.svg);mask-image:url(/icons/book-2.svg)" aria-hidden="true"></span><span class="font-label text-label-md">Docs</span></a>
+          <a href="/settings.html" aria-current="page" class="w-full flex items-center gap-gutter-sm px-gutter-md py-gutter-xs rounded-full bg-primary text-on-primary"><span class="studio-icon" style="width:16px;height:16px;-webkit-mask-image:url(/icons/adjustments-horizontal.svg);mask-image:url(/icons/adjustments-horizontal.svg)" aria-hidden="true"></span><span class="font-label text-label-md">Settings</span></a>
+        </nav>
+      </aside>
+      <div class="flex-1 min-w-0 flex flex-col">
+        <header class="bg-surface border-b border-outline-variant px-gutter-xl py-gutter-lg flex flex-wrap items-center justify-between gap-gutter-lg sticky top-0 z-20">
+          <div>
+            <h2 class="font-headline text-headline-md text-on-surface">Settings</h2>
+            <p class="font-body text-body-sm text-on-surface-variant">Edit the active layout overlay stored in .crucible/config.json.</p>
+          </div>
+          <div class="flex items-center gap-gutter-md flex-wrap">
+            <button id="appearance-cycle" type="button" aria-label="Appearance: System" class="inline-flex items-center justify-center w-9 h-9 rounded-full border border-primary bg-surface-container-lowest text-on-surface hover:bg-surface-container">
+              <span id="appearance-cycle-icon" class="studio-icon" style="width:18px;height:18px;-webkit-mask-image:url(/icons/device-desktop.svg);mask-image:url(/icons/device-desktop.svg)" aria-hidden="true"></span>
+            </button>
+          </div>
+        </header>
+        <main class="studio-main flex-1 p-gutter-xl">
+          <form id="settings-form" class="max-w-xl flex flex-col gap-gutter-lg rounded-md bg-surface-container-lowest border border-outline-variant p-gutter-xl">
+            <div class="flex flex-col gap-gutter-xs">
+              <label for="profile" class="font-label text-label-sm text-on-surface-variant">Agent profile</label>
+              <select id="profile" name="profile" class="px-gutter-md py-gutter-xs rounded-full bg-surface border border-outline-variant font-body text-body-sm">
+                <option value="cursor">Cursor</option>
+                <option value="claude">Claude Code</option>
+                <option value="other">Other</option>
+              </select>
+            </div>
+            <div class="flex flex-col gap-gutter-xs">
+              <label for="skillsRoot" class="font-label text-label-sm text-on-surface-variant">Skills root</label>
+              <input id="skillsRoot" name="skillsRoot" type="text" autocomplete="off" class="px-gutter-md py-gutter-xs rounded-full bg-surface border border-outline-variant font-mono text-mono-sm" />
+            </div>
+            <div class="flex flex-col gap-gutter-xs">
+              <label for="rulesRoot" class="font-label text-label-sm text-on-surface-variant">Rules root</label>
+              <input id="rulesRoot" name="rulesRoot" type="text" autocomplete="off" class="px-gutter-md py-gutter-xs rounded-full bg-surface border border-outline-variant font-mono text-mono-sm" />
+            </div>
+            <div class="flex flex-col gap-gutter-xs">
+              <label for="docsRoot" class="font-label text-label-sm text-on-surface-variant">Docs root</label>
+              <input id="docsRoot" name="docsRoot" type="text" autocomplete="off" class="px-gutter-md py-gutter-xs rounded-full bg-surface border border-outline-variant font-mono text-mono-sm" />
+            </div>
+            <div class="flex flex-col gap-gutter-xs">
+              <label for="skillsLayout" class="font-label text-label-sm text-on-surface-variant">Skills layout</label>
+              <select id="skillsLayout" name="skillsLayout" class="px-gutter-md py-gutter-xs rounded-full bg-surface border border-outline-variant font-body text-body-sm">
+                <option value="nested">nested</option>
+                <option value="flat">flat</option>
+              </select>
+            </div>
+            <p class="font-body text-body-sm text-on-surface-variant">Index file: <span id="indexFile" class="font-mono text-mono-sm">none</span></p>
+            <p id="settings-status" class="font-body text-body-sm" role="status"></p>
+            <button type="submit" class="self-start inline-flex items-center px-gutter-md py-gutter-xs rounded-full bg-primary text-on-primary font-label text-label-md">Save</button>
+          </form>
+        </main>
+      </div>
+    </div>
+    <script src="/vendor/tailwind.js"></script>
+    <script src="/tailwind.config.js"></script>
+    <script type="module" src="/chrome.js"></script>
+    <script type="module" src="/settings.js"></script>
+  </body>
+</html>

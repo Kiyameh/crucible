@@ -1,31 +1,26 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
+import { activeProjectOf, loadWhiteRoomConfig } from "./config.mjs";
 
-const SKILLS_ROOT = path.join(".cursor", "skills");
 const SKILL_FILENAME = "SKILL.md";
 const STACK_PHASE = "stack";
 const UNKNOWN_PHASE = "unknown";
 const LOCKFILE_NAME = "crucible-lock.json";
-const RULES_ROOT = path.join(".cursor", "rules");
-const DOCS_ROOT = "docs";
-const GLOSSARY_FILE = path.join(DOCS_ROOT, "GLOSSARY.md");
-const SPECS_ROOT = path.join(DOCS_ROOT, "specs");
-const CONTEXT_ROOT = path.join(DOCS_ROOT, "context");
-const ADR_ROOT = path.join(DOCS_ROOT, "adr");
 
 export async function readInventory(projectRoot) {
+  const overlay = activeProjectOf(loadWhiteRoomConfig(projectRoot));
   const lockfile = readLockfile(projectRoot);
   return {
-    skills: joinLockfile(readSkills(projectRoot), lockfile),
-    rules: readRules(projectRoot),
-    docs: readDocs(projectRoot),
+    skills: joinLockfile(readSkills(projectRoot, overlay), lockfile),
+    rules: readRules(projectRoot, overlay),
+    docs: readDocs(projectRoot, overlay),
     failed: lockfile?.failed ?? [],
   };
 }
 
-function readRules(projectRoot) {
-  const rulesRoot = path.join(projectRoot, RULES_ROOT);
+function readRules(projectRoot, overlay) {
+  const rulesRoot = path.join(projectRoot, overlay.rulesRoot);
   if (!existsSync(rulesRoot) || !statSync(rulesRoot).isDirectory()) {
     return [];
   }
@@ -85,29 +80,39 @@ function extractHeadings(text) {
   return headings;
 }
 
-function readDocs(projectRoot) {
+function docsLayout(docsRoot) {
   return {
-    glossary: readGlossary(projectRoot),
-    specs: readSpecs(projectRoot),
-    context: readContext(projectRoot),
-    adr: readAdr(projectRoot),
+    glossary: posixPath(path.join(docsRoot, "GLOSSARY.md")),
+    specs: posixPath(path.join(docsRoot, "specs")),
+    context: posixPath(path.join(docsRoot, "context")),
+    adr: posixPath(path.join(docsRoot, "adr")),
   };
 }
 
-function readGlossary(projectRoot) {
-  const relativePath = posixPath(GLOSSARY_FILE);
-  if (!existsSync(path.join(projectRoot, GLOSSARY_FILE))) {
+function readDocs(projectRoot, overlay) {
+  return {
+    glossary: readGlossary(projectRoot, overlay),
+    specs: readSpecs(projectRoot, overlay),
+    context: readContext(projectRoot, overlay),
+    adr: readAdr(projectRoot, overlay),
+  };
+}
+
+function readGlossary(projectRoot, overlay) {
+  const relativePath = docsLayout(overlay.docsRoot).glossary;
+  if (!existsSync(path.join(projectRoot, relativePath))) {
     return null;
   }
   return withUpdated(
     projectRoot,
     { path: relativePath },
-    frontmatterUpdated(readFileSync(path.join(projectRoot, GLOSSARY_FILE), "utf8")),
+    frontmatterUpdated(readFileSync(path.join(projectRoot, relativePath), "utf8")),
   );
 }
 
-function readSpecs(projectRoot) {
-  const specsRoot = path.join(projectRoot, SPECS_ROOT);
+function readSpecs(projectRoot, overlay) {
+  const specsRootName = docsLayout(overlay.docsRoot).specs;
+  const specsRoot = path.join(projectRoot, specsRootName);
   if (!existsSync(specsRoot) || !statSync(specsRoot).isDirectory()) {
     return [];
   }
@@ -116,12 +121,12 @@ function readSpecs(projectRoot) {
     if (!entry.isDirectory()) {
       continue;
     }
-    const specRelative = posixPath(path.join(SPECS_ROOT, entry.name, "spec.md"));
+    const specRelative = posixPath(path.join(specsRootName, entry.name, "spec.md"));
     const specPath = path.join(projectRoot, specRelative);
     if (!existsSync(specPath) || !statSync(specPath).isFile()) {
       continue;
     }
-    const spec = { slug: entry.name, path: specRelative, issues: readSpecIssues(projectRoot, entry.name) };
+    const spec = { slug: entry.name, path: specRelative, issues: readSpecIssues(projectRoot, overlay, entry.name) };
     const status = readStatusLine(readFileSync(specPath, "utf8"));
     if (status) {
       spec.status = status;
@@ -134,8 +139,8 @@ function readSpecs(projectRoot) {
   return specs;
 }
 
-function readSpecIssues(projectRoot, featureSlug) {
-  const issuesRoot = path.join(projectRoot, SPECS_ROOT, featureSlug, "issues");
+function readSpecIssues(projectRoot, overlay, featureSlug) {
+  const issuesRoot = path.join(projectRoot, docsLayout(overlay.docsRoot).specs, featureSlug, "issues");
   if (!existsSync(issuesRoot) || !statSync(issuesRoot).isDirectory()) {
     return [];
   }
@@ -143,13 +148,13 @@ function readSpecIssues(projectRoot, featureSlug) {
     .filter((entry) => entry.isFile() && entry.name.endsWith(".md"))
     .map((entry) => ({
       filename: entry.name,
-      path: posixPath(path.join(SPECS_ROOT, featureSlug, "issues", entry.name)),
+      path: posixPath(path.join(docsLayout(overlay.docsRoot).specs, featureSlug, "issues", entry.name)),
     }))
     .sort((left, right) => left.filename.localeCompare(right.filename));
 }
 
-function readContext(projectRoot) {
-  const contextRoot = path.join(projectRoot, CONTEXT_ROOT);
+function readContext(projectRoot, overlay) {
+  const contextRoot = path.join(projectRoot, docsLayout(overlay.docsRoot).context);
   if (!existsSync(contextRoot) || !statSync(contextRoot).isDirectory()) {
     return [];
   }
@@ -165,8 +170,8 @@ function readContext(projectRoot) {
     .sort((left, right) => left.path.localeCompare(right.path));
 }
 
-function readAdr(projectRoot) {
-  const adrRoot = path.join(projectRoot, ADR_ROOT);
+function readAdr(projectRoot, overlay) {
+  const adrRoot = path.join(projectRoot, docsLayout(overlay.docsRoot).adr);
   if (!existsSync(adrRoot) || !statSync(adrRoot).isDirectory()) {
     return [];
   }
@@ -175,7 +180,7 @@ function readAdr(projectRoot) {
     if (!entry.isFile() || !entry.name.endsWith(".md")) {
       continue;
     }
-    const relativePath = posixPath(path.join(ADR_ROOT, entry.name));
+    const relativePath = posixPath(path.join(docsLayout(overlay.docsRoot).adr, entry.name));
     const body = readFileSync(path.join(projectRoot, relativePath), "utf8");
     const ref = { path: relativePath };
     const title = extractHeadings(markdownAfterFrontmatter(body))[0];
@@ -315,8 +320,8 @@ function isOriginKind(value) {
   return value === "own" || value === "inspired_by" || value === "third_party";
 }
 
-function readSkills(projectRoot) {
-  const skillsRoot = path.join(projectRoot, SKILLS_ROOT);
+function readSkills(projectRoot, overlay) {
+  const skillsRoot = path.join(projectRoot, overlay.skillsRoot);
   if (!existsSync(skillsRoot) || !statSync(skillsRoot).isDirectory()) {
     return [];
   }
@@ -327,16 +332,21 @@ function readSkills(projectRoot) {
       continue;
     }
     const parts = relativeDir.split("/");
-    const phase = parts[0] ?? UNKNOWN_PHASE;
-    const technology = phase === STACK_PHASE && parts[1] ? parts[1] : null;
     const frontmatter = parseFrontmatter(readFileSync(file, "utf8"));
+    const nestedPhase = parts[0] ?? UNKNOWN_PHASE;
+    const phase =
+      overlay.skillsLayout === "flat"
+        ? (frontmatter.category ?? UNKNOWN_PHASE)
+        : nestedPhase;
+    const technology =
+      overlay.skillsLayout === "nested" && nestedPhase === STACK_PHASE && parts[1] ? parts[1] : null;
     const skill = {
       name: frontmatter.name ?? path.basename(path.dirname(file)),
       description: frontmatter.description ?? "",
       phase,
       technology,
       dependencies: frontmatter.dependencies,
-      path: posixPath(path.join(SKILLS_ROOT, relativeDir)),
+      path: posixPath(path.join(overlay.skillsRoot, relativeDir)),
     };
     if (frontmatter.version) {
       skill.version = frontmatter.version;
@@ -395,6 +405,9 @@ function parseFrontmatter(text) {
   }
   if (fields.updated) {
     parsed.updated = fields.updated;
+  }
+  if (fields.category) {
+    parsed.category = fields.category;
   }
   return parsed;
 }

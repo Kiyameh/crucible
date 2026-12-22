@@ -260,3 +260,90 @@ test("readInventory lists glossary, feature specs, context, and adr paths", asyn
     rmSync(project, { recursive: true, force: true });
   }
 });
+
+test("readInventory uses metadata.category as phase on a flat Claude layout", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "crucible-inventory-"));
+  try {
+    writeFile(
+      project,
+      ".crucible/config.json",
+      `${JSON.stringify({
+        version: 1,
+        activeProjectId: "local",
+        projects: [
+          {
+            id: "local",
+            profile: "claude",
+            skillsRoot: ".claude/skills",
+            rulesRoot: ".claude/rules",
+            docsRoot: "docs",
+            skillsLayout: "flat",
+            indexFile: "CLAUDE.md",
+          },
+        ],
+      })}\n`,
+    );
+    writeFile(
+      project,
+      ".claude/skills/setup-harness/SKILL.md",
+      `---
+name: setup-harness
+description: Bootstrap a project harness.
+metadata:
+  category: config
+---
+`,
+    );
+    const inventory = await readInventory(project);
+    assert.equal(inventory.skills.length, 1);
+    assert.equal(inventory.skills[0]?.phase, "config");
+    assert.equal(inventory.skills[0]?.technology, null);
+    assert.equal(inventory.skills[0]?.path, ".claude/skills/setup-harness");
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("readInventory treats YAML-less rules as unscoped", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "crucible-inventory-"));
+  try {
+    writeFile(
+      project,
+      ".crucible/config.json",
+      `${JSON.stringify({
+        version: 1,
+        activeProjectId: "local",
+        projects: [
+          {
+            id: "local",
+            profile: "claude",
+            skillsRoot: ".claude/skills",
+            rulesRoot: ".claude/rules",
+            docsRoot: "docs",
+            skillsLayout: "flat",
+            indexFile: "CLAUDE.md",
+          },
+        ],
+      })}\n`,
+    );
+    writeFile(project, ".claude/rules/clean-code.md", "# Clean code\n\nKeep it simple.\n");
+    const inventory = await readInventory(project);
+    assert.equal(inventory.rules.length, 1);
+    assert.equal(inventory.rules[0]?.filename, "clean-code.md");
+    assert.equal(inventory.rules[0]?.scope, "unscoped");
+    assert.equal(inventory.rules[0]?.alwaysApply, false);
+    assert.deepEqual(inventory.rules[0]?.globs, []);
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("readInventory throws when config JSON is invalid", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "crucible-inventory-"));
+  try {
+    writeFile(project, ".crucible/config.json", "{not json");
+    await assert.rejects(() => readInventory(project), /config/i);
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});

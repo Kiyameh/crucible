@@ -1,14 +1,29 @@
+export const AGENT_TARGETS = ["cursor", "claude", "other"] as const;
+export type AgentTarget = (typeof AGENT_TARGETS)[number];
+
 export interface ParsedWhiteRoomArgs {
   help: boolean;
   target: string;
+  agent?: AgentTarget;
+}
+
+export function isAgentTarget(value: unknown): value is AgentTarget {
+  return typeof value === "string" && (AGENT_TARGETS as readonly string[]).includes(value);
 }
 
 export function parseArgs(argv: readonly string[]): ParsedWhiteRoomArgs {
   const flags = readFlags(argv);
-  return {
+  const parsed: ParsedWhiteRoomArgs = {
     help: flags.help !== undefined || flags.h !== undefined,
     target: flags.target ?? process.cwd(),
   };
+  if (flags.agent !== undefined) {
+    if (!isAgentTarget(flags.agent)) {
+      throw new Error(`Unknown --agent: ${flags.agent}. Use cursor, claude, or other.`);
+    }
+    parsed.agent = flags.agent;
+  }
+  return parsed;
 }
 
 function readFlags(argv: readonly string[]): Record<string, string | undefined> {

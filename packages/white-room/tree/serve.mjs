@@ -2,13 +2,22 @@ import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  activeProjectOf,
+  assertProfileMatchesLockfile,
+  loadWhiteRoomConfig,
+  parseProject,
+  parseWhiteRoomConfig,
+  profileOverlay,
+  writeWhiteRoomConfig,
+} from "./config.mjs";
 import { readInventory } from "./read-inventory.mjs";
 
 const LOOPBACK = "127.0.0.1";
 const DEFAULT_PORT = 4320;
 const MIN_PORT = 1;
 const MAX_PORT = 65535;
-const ALLOWED_FILE_PREFIXES = [".cursor/skills", ".cursor/rules", "docs"];
+const CONFIG_METHODS = new Set(["GET", "PUT", "PATCH"]);
 const TEXT_HTML = "text/html; charset=utf-8";
 const TEXT_PLAIN = "text/plain; charset=utf-8";
 const TEXT_CSS = "text/css; charset=utf-8";
@@ -78,12 +87,16 @@ export async function startStudioServer(options) {
 
 async function handleRequest(request, response, context) {
   try {
+    const url = new URL(request.url ?? "/", `http://${LOOPBACK}`);
+    if (url.pathname === "/api/config") {
+      await handleConfig(request, response, context.projectRoot);
+      return;
+    }
     if (request.method !== "GET") {
       response.setHeader("Allow", "GET");
       sendText(response, 405, TEXT_PLAIN, "Method not allowed");
       return;
     }
-    const url = new URL(request.url ?? "/", `http://${LOOPBACK}`);
     if (url.pathname === "/api/inventory") {
       await sendInventory(response, context.projectRoot);
       return;
@@ -98,13 +111,98 @@ async function handleRequest(request, response, context) {
     }
     sendStudioStatic(response, context.studioRoot, url.pathname);
   } catch (error) {
-    sendText(response, 500, TEXT_PLAIN, error instanceof Error ? error.message : "Internal error");
+    const status = error instanceof HttpError ? error.status : 500;
+    sendText(response, status, TEXT_PLAIN, error instanceof Error ? error.message : "Internal error");
+  }
+}
+
+class HttpError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+    this.name = "HttpError";
   }
 }
 
 async function sendInventory(response, projectRoot) {
   const inventory = await readInventory(projectRoot);
   sendText(response, 200, APPLICATION_JSON, `${JSON.stringify(inventory)}\n`);
+}
+
+async function handleConfig(request, response, projectRoot) {
+  const method = request.method ?? "GET";
+  if (!CONFIG_METHODS.has(method)) {
+    response.setHeader("Allow", "GET, PUT, PATCH");
+    sendText(response, 405, TEXT_PLAIN, "Method not allowed");
+    return;
+  }
+  if (method === "GET") {
+    const config = loadWhiteRoomConfig(projectRoot);
+    sendText(response, 200, APPLICATION_JSON, `${JSON.stringify(config)}\n`);
+    return;
+  }
+  const raw = await readRequestBody(request);
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    throw new HttpError(400, "Invalid JSON");
+  }
+  let next;
+  try {
+    next = nextConfigFromBody(projectRoot, parsed);
+  } catch (error) {
+    throw new HttpError(400, error instanceof Error ? error.message : "Invalid config");
+  }
+  const profile = activeProjectOf(next).profile;
+  try {
+    assertProfileMatchesLockfile(projectRoot, profile);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Lockfile mismatch";
+    if (message.startsWith("Invalid harness lockfile")) {
+      throw new HttpError(500, message);
+    }
+    throw new HttpError(409, message);
+  }
+  writeWhiteRoomConfig(projectRoot, next);
+  sendText(response, 200, APPLICATION_JSON, `${JSON.stringify(next)}\n`);
+}
+
+function nextConfigFromBody(projectRoot, parsed) {
+  const current = loadWhiteRoomConfig(projectRoot);
+  const currentActive = activeProjectOf(current);
+  const incoming = incomingActiveProject(parsed, currentActive);
+  const nextActive =
+    incoming.profile !== currentActive.profile
+      ? { ...profileOverlay(incoming.profile), id: currentActive.id }
+      : incoming;
+  return {
+    version: 1,
+    activeProjectId: current.activeProjectId,
+    projects: current.projects.map((project) =>
+      project.id === current.activeProjectId ? nextActive : project,
+    ),
+  };
+}
+
+function incomingActiveProject(parsed, currentActive) {
+  if (parsed && typeof parsed === "object" && Array.isArray(parsed.projects)) {
+    return activeProjectOf(parseWhiteRoomConfig(parsed, "request body"));
+  }
+  return parseProject({ ...currentActive, ...parsed, id: currentActive.id }, "request body");
+}
+
+function readRequestBody(request) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    request.on("data", (chunk) => {
+      chunks.push(chunk);
+    });
+    request.on("end", () => {
+      resolve(Buffer.concat(chunks).toString("utf8"));
+    });
+    request.on("error", reject);
+  });
 }
 
 function sendProject(response, projectRoot) {
@@ -129,7 +227,19 @@ function readProjectName(projectRoot) {
 }
 
 function sendHarnessFile(response, projectRoot, requestedPath) {
-  sendRootFile(response, projectRoot, requestedPath, isAllowedHarnessPath, () => TEXT_PLAIN);
+  const prefixes = filePrefixes(projectRoot);
+  sendRootFile(
+    response,
+    projectRoot,
+    requestedPath,
+    (posixPath) => isAllowedHarnessPath(posixPath, prefixes),
+    () => TEXT_PLAIN,
+  );
+}
+
+function filePrefixes(projectRoot) {
+  const overlay = activeProjectOf(loadWhiteRoomConfig(projectRoot));
+  return [overlay.skillsRoot, overlay.rulesRoot, overlay.docsRoot];
 }
 
 function sendStudioStatic(response, studioRoot, pathname) {
@@ -205,10 +315,8 @@ function toPosix(relative) {
   return relative.split(path.sep).join("/");
 }
 
-function isAllowedHarnessPath(posixPath) {
-  return ALLOWED_FILE_PREFIXES.some(
-    (prefix) => posixPath === prefix || posixPath.startsWith(`${prefix}/`),
-  );
+function isAllowedHarnessPath(posixPath, prefixes) {
+  return prefixes.some((prefix) => posixPath === prefix || posixPath.startsWith(`${prefix}/`));
 }
 
 function contentTypeFor(posixPath) {

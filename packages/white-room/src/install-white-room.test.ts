@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { installWhiteRoom } from "./install-white-room.ts";
 import { runCli } from "./run-cli.ts";
+import { WizardCancelled } from "./wizard-ui.ts";
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -44,9 +45,9 @@ test("installWhiteRoom succeeds when the target has no harness files", () => {
   }
 });
 
-test("runCli --help mentions --target and copy into .crucible/", () => {
+test("runCli --help mentions --target, --agent, copy, preserve, and does not start the server", async () => {
   let stdout = "";
-  runCli({
+  await runCli({
     argv: ["--help"],
     packageRoot,
     stdout: {
@@ -56,20 +57,345 @@ test("runCli --help mentions --target and copy into .crucible/", () => {
     },
   });
   assert.match(stdout, /--target/);
+  assert.match(stdout, /--agent/);
   assert.match(stdout, /\.crucible/);
+  assert.match(stdout, /preserve/i);
   assert.match(stdout, /does not start the server/);
 });
 
-test("runCli copies into --target without writing a lockfile", () => {
+test("runCli copies into --target without writing a lockfile", async () => {
   const dest = mkdtempSync(path.join(tmpdir(), "crucible-wr-"));
   try {
-    runCli({
-      argv: ["--target", dest],
+    await runCli({
+      argv: ["--target", dest, "--agent", "cursor"],
       packageRoot,
       stdout: { write() {} },
     });
     assert.equal(readFileSync(path.join(dest, ".crucible", "serve.mjs"), "utf8").length > 0, true);
     assert.equal(existsSync(path.join(dest, "crucible-lock.json")), false);
+  } finally {
+    rmSync(dest, { recursive: true, force: true });
+  }
+});
+
+test("runCli with fake selectAgent claude writes claude defaults", async () => {
+  const dest = mkdtempSync(path.join(tmpdir(), "crucible-wr-"));
+  try {
+    await runCli({
+      argv: ["--target", dest],
+      packageRoot,
+      stdout: { write() {} },
+      isTTY: true,
+      wizard: {
+        async selectAgent() {
+          return { cancelled: false, value: "claude" };
+        },
+      },
+    });
+    const config = JSON.parse(readFileSync(path.join(dest, ".crucible", "config.json"), "utf8"));
+    assert.equal(config.version, 1);
+    assert.equal(config.activeProjectId, "local");
+    assert.equal(config.projects.length, 1);
+    assert.deepEqual(config.projects[0], {
+      id: "local",
+      profile: "claude",
+      skillsRoot: ".claude/skills",
+      rulesRoot: ".claude/rules",
+      docsRoot: "docs",
+      skillsLayout: "flat",
+      indexFile: "CLAUDE.md",
+    });
+    assert.equal(existsSync(path.join(dest, ".crucible", "serve.mjs")), true);
+  } finally {
+    rmSync(dest, { recursive: true, force: true });
+  }
+});
+
+test("runCli with fake selectAgent cursor writes cursor defaults without indexFile", async () => {
+  const dest = mkdtempSync(path.join(tmpdir(), "crucible-wr-"));
+  try {
+    await runCli({
+      argv: ["--target", dest],
+      packageRoot,
+      stdout: { write() {} },
+      isTTY: true,
+      wizard: {
+        async selectAgent() {
+          return { cancelled: false, value: "cursor" };
+        },
+      },
+    });
+    const config = JSON.parse(readFileSync(path.join(dest, ".crucible", "config.json"), "utf8"));
+    assert.deepEqual(config.projects[0], {
+      id: "local",
+      profile: "cursor",
+      skillsRoot: ".cursor/skills",
+      rulesRoot: ".cursor/rules",
+      docsRoot: "docs",
+      skillsLayout: "nested",
+    });
+    assert.equal("indexFile" in config.projects[0], false);
+  } finally {
+    rmSync(dest, { recursive: true, force: true });
+  }
+});
+
+test("runCli reinstall without --agent preserves overlay and skips selectAgent", async () => {
+  const dest = mkdtempSync(path.join(tmpdir(), "crucible-wr-"));
+  try {
+    await runCli({
+      argv: ["--target", dest, "--agent", "claude"],
+      packageRoot,
+      stdout: { write() {} },
+      wizard: {
+        async selectAgent() {
+          throw new Error("selectAgent should not run");
+        },
+      },
+    });
+    const configPath = path.join(dest, ".crucible", "config.json");
+    const overlay = JSON.parse(readFileSync(configPath, "utf8"));
+    overlay.projects[0].skillsRoot = "skills-custom";
+    writeFileSync(configPath, `${JSON.stringify(overlay, null, 2)}\n`);
+    writeFileSync(path.join(dest, ".crucible", "stale.txt"), "leftover");
+    await runCli({
+      argv: ["--target", dest],
+      packageRoot,
+      stdout: { write() {} },
+      isTTY: true,
+      wizard: {
+        async selectAgent() {
+          throw new Error("selectAgent should not run");
+        },
+      },
+    });
+    assert.equal(existsSync(path.join(dest, ".crucible", "stale.txt")), false);
+    const restored = JSON.parse(readFileSync(configPath, "utf8"));
+    assert.equal(restored.projects[0].skillsRoot, "skills-custom");
+    assert.equal(restored.projects[0].profile, "claude");
+  } finally {
+    rmSync(dest, { recursive: true, force: true });
+  }
+});
+
+test("runCli --agent other on a cursor config resets other defaults", async () => {
+  const dest = mkdtempSync(path.join(tmpdir(), "crucible-wr-"));
+  try {
+    await runCli({
+      argv: ["--target", dest, "--agent", "cursor"],
+      packageRoot,
+      stdout: { write() {} },
+    });
+    const configPath = path.join(dest, ".crucible", "config.json");
+    const overlay = JSON.parse(readFileSync(configPath, "utf8"));
+    overlay.projects[0].skillsRoot = "skills-custom";
+    writeFileSync(configPath, `${JSON.stringify(overlay, null, 2)}\n`);
+    await runCli({
+      argv: ["--target", dest, "--agent", "other"],
+      packageRoot,
+      stdout: { write() {} },
+    });
+    const next = JSON.parse(readFileSync(configPath, "utf8"));
+    assert.deepEqual(next.projects[0], {
+      id: "local",
+      profile: "other",
+      skillsRoot: ".agents/skills",
+      rulesRoot: ".agents/rules",
+      docsRoot: "docs",
+      skillsLayout: "nested",
+      indexFile: "AGENTS.md",
+    });
+  } finally {
+    rmSync(dest, { recursive: true, force: true });
+  }
+});
+
+test("runCli cancel leaves dest without .crucible when it was absent", async () => {
+  const dest = mkdtempSync(path.join(tmpdir(), "crucible-wr-"));
+  try {
+    await assert.rejects(
+      () =>
+        runCli({
+          argv: ["--target", dest],
+          packageRoot,
+          stdout: { write() {} },
+          isTTY: true,
+          wizard: {
+            async selectAgent() {
+              return { cancelled: true };
+            },
+          },
+        }),
+      (error: unknown) => error instanceof WizardCancelled,
+    );
+    assert.equal(existsSync(path.join(dest, ".crucible")), false);
+  } finally {
+    rmSync(dest, { recursive: true, force: true });
+  }
+});
+
+test("runCli cancel leaves an existing .crucible unchanged", async () => {
+  const dest = mkdtempSync(path.join(tmpdir(), "crucible-wr-"));
+  try {
+    mkdirSync(path.join(dest, ".crucible"), { recursive: true });
+    writeFileSync(path.join(dest, ".crucible", "keep.txt"), "keep");
+    await assert.rejects(
+      () =>
+        runCli({
+          argv: ["--target", dest],
+          packageRoot,
+          stdout: { write() {} },
+          isTTY: true,
+          wizard: {
+            async selectAgent() {
+              return { cancelled: true };
+            },
+          },
+        }),
+      (error: unknown) => error instanceof WizardCancelled,
+    );
+    assert.equal(readFileSync(path.join(dest, ".crucible", "keep.txt"), "utf8"), "keep");
+  } finally {
+    rmSync(dest, { recursive: true, force: true });
+  }
+});
+
+test("runCli non-TTY without --agent and without config throws and leaves dest unchanged", async () => {
+  const dest = mkdtempSync(path.join(tmpdir(), "crucible-wr-"));
+  try {
+    await assert.rejects(
+      () =>
+        runCli({
+          argv: ["--target", dest],
+          packageRoot,
+          stdout: { write() {} },
+          isTTY: false,
+          wizard: {
+            async selectAgent() {
+              throw new Error("selectAgent should not run");
+            },
+          },
+        }),
+      /--agent/,
+    );
+    assert.equal(existsSync(path.join(dest, ".crucible")), false);
+  } finally {
+    rmSync(dest, { recursive: true, force: true });
+  }
+});
+
+test("runCli --agent claude with lockfile cursor aborts before copy", async () => {
+  const dest = mkdtempSync(path.join(tmpdir(), "crucible-wr-"));
+  try {
+    writeFileSync(
+      path.join(dest, "crucible-lock.json"),
+      `${JSON.stringify({ catalogVersion: "1", agentTarget: "cursor", installed: [], failed: [] })}\n`,
+    );
+    await assert.rejects(
+      () =>
+        runCli({
+          argv: ["--target", dest, "--agent", "claude"],
+          packageRoot,
+          stdout: { write() {} },
+        }),
+      /lockfile/,
+    );
+    assert.equal(existsSync(path.join(dest, ".crucible")), false);
+  } finally {
+    rmSync(dest, { recursive: true, force: true });
+  }
+});
+
+test("runCli --agent claude succeeds when there is no lockfile", async () => {
+  const dest = mkdtempSync(path.join(tmpdir(), "crucible-wr-"));
+  try {
+    await runCli({
+      argv: ["--target", dest, "--agent", "claude"],
+      packageRoot,
+      stdout: { write() {} },
+    });
+    const config = JSON.parse(readFileSync(path.join(dest, ".crucible", "config.json"), "utf8"));
+    assert.equal(config.projects[0].profile, "claude");
+    assert.equal(existsSync(path.join(dest, "crucible-lock.json")), false);
+  } finally {
+    rmSync(dest, { recursive: true, force: true });
+  }
+});
+
+test("runCli lockfile without agentTarget plus --agent claude throws", async () => {
+  const dest = mkdtempSync(path.join(tmpdir(), "crucible-wr-"));
+  try {
+    writeFileSync(
+      path.join(dest, "crucible-lock.json"),
+      `${JSON.stringify({ catalogVersion: "1", installed: [], failed: [] })}\n`,
+    );
+    await assert.rejects(
+      () =>
+        runCli({
+          argv: ["--target", dest, "--agent", "claude"],
+          packageRoot,
+          stdout: { write() {} },
+        }),
+      /lockfile/,
+    );
+    assert.equal(existsSync(path.join(dest, ".crucible")), false);
+  } finally {
+    rmSync(dest, { recursive: true, force: true });
+  }
+});
+
+test("runCli invalid config JSON throws on preserve before copy", async () => {
+  const dest = mkdtempSync(path.join(tmpdir(), "crucible-wr-"));
+  try {
+    mkdirSync(path.join(dest, ".crucible"), { recursive: true });
+    writeFileSync(path.join(dest, ".crucible", "config.json"), "{not json");
+    writeFileSync(path.join(dest, ".crucible", "keep.txt"), "keep");
+    await assert.rejects(
+      () =>
+        runCli({
+          argv: ["--target", dest],
+          packageRoot,
+          stdout: { write() {} },
+          isTTY: true,
+          wizard: {
+            async selectAgent() {
+              throw new Error("selectAgent should not run");
+            },
+          },
+        }),
+      /config/i,
+    );
+    assert.equal(readFileSync(path.join(dest, ".crucible", "keep.txt"), "utf8"), "keep");
+  } finally {
+    rmSync(dest, { recursive: true, force: true });
+  }
+});
+
+test("shipped tree does not include config.json", () => {
+  assert.equal(existsSync(path.join(packageRoot, "tree", "config.json")), false);
+});
+
+test("runCli TTY uses lockfile agentTarget as the selector initial value", async () => {
+  const dest = mkdtempSync(path.join(tmpdir(), "crucible-wr-"));
+  try {
+    writeFileSync(
+      path.join(dest, "crucible-lock.json"),
+      `${JSON.stringify({ catalogVersion: "1", agentTarget: "claude", installed: [], failed: [] })}\n`,
+    );
+    let initial: string | undefined;
+    await runCli({
+      argv: ["--target", dest],
+      packageRoot,
+      stdout: { write() {} },
+      isTTY: true,
+      wizard: {
+        async selectAgent(input) {
+          initial = input?.initial;
+          return { cancelled: false, value: "claude" };
+        },
+      },
+    });
+    assert.equal(initial, "claude");
   } finally {
     rmSync(dest, { recursive: true, force: true });
   }

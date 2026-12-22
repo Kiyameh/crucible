@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -310,8 +310,10 @@ test("shipped README documents start flags and API routes", () => {
   assert.match(readme, /--target/);
   assert.match(readme, /\/api\/inventory/);
   assert.match(readme, /\/api\/file/);
+  assert.match(readme, /\/api\/config/);
   assert.match(readme, /\/api\/project/);
   assert.match(readme, /\/rules\.html/);
+  assert.match(readme, /\/settings\.html/);
   assert.match(readme, /White Room/);
   assert.equal(readme.includes("--studio"), false);
 });
@@ -368,6 +370,7 @@ function assertChrome(body: string, currentHref: string): void {
   assert.match(body, /href="\/"/);
   assert.match(body, /href="\/rules\.html"/);
   assert.match(body, /href="\/docs\.html"/);
+  assert.match(body, /href="\/settings\.html"/);
   assert.match(body, currentNav(currentHref));
   assert.match(body, /studio-logotipo/);
   assert.equal(body.includes('id="studio-host"'), false);
@@ -468,6 +471,213 @@ test("GET serves vendored svg and font MIME types", async () => {
     const moduleFile = await studioRequest(project, shippedStudio, "/skills-map-model.mjs");
     assert.equal(moduleFile.status, 200);
     assert.match(moduleFile.contentType ?? "", /javascript/);
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+const claudeConfig = {
+  version: 1,
+  activeProjectId: "local",
+  projects: [
+    {
+      id: "local",
+      profile: "claude",
+      skillsRoot: ".claude/skills",
+      rulesRoot: ".claude/rules",
+      docsRoot: "docs",
+      skillsLayout: "flat",
+      indexFile: "CLAUDE.md",
+    },
+  ],
+};
+
+test("GET /api/file allows configured Claude skills and forbids unused Cursor roots", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "crucible-studio-"));
+  try {
+    writeFile(project, ".crucible/config.json", `${JSON.stringify(claudeConfig)}\n`);
+    writeFile(project, ".claude/skills/setup-harness/SKILL.md", "claude-body\n");
+    writeFile(project, ".cursor/skills/config/setup-harness/SKILL.md", "cursor-body\n");
+    const allowed = await studioRequest(
+      project,
+      project,
+      `/api/file?path=${encodeURIComponent(".claude/skills/setup-harness/SKILL.md")}`,
+    );
+    assert.equal(allowed.status, 200);
+    assert.equal(allowed.body, "claude-body\n");
+    const forbidden = await studioRequest(
+      project,
+      project,
+      `/api/file?path=${encodeURIComponent(".cursor/skills/config/setup-harness/SKILL.md")}`,
+    );
+    assert.equal(forbidden.status, 403);
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("GET /api/inventory is 500 when config JSON is invalid", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "crucible-studio-"));
+  try {
+    writeFile(project, ".crucible/config.json", "{not json");
+    const response = await studioRequest(project, project, "/api/inventory");
+    assert.equal(response.status, 500);
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("GET /api/config returns cursor defaults when the file is missing", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "crucible-studio-"));
+  try {
+    const response = await studioRequest(project, project, "/api/config");
+    assert.equal(response.status, 200);
+    const config = JSON.parse(response.body);
+    assert.equal(config.projects[0].profile, "cursor");
+    assert.equal(config.projects[0].skillsRoot, ".cursor/skills");
+    assert.equal(existsSync(path.join(project, ".crucible", "config.json")), false);
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("GET /api/config is 500 when config JSON is invalid", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "crucible-studio-"));
+  try {
+    writeFile(project, ".crucible/config.json", "{not json");
+    const response = await studioRequest(project, project, "/api/config");
+    assert.equal(response.status, 500);
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("PUT /api/config changing profile reapplies that profile defaults", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "crucible-studio-"));
+  try {
+    writeFile(
+      project,
+      ".crucible/config.json",
+      `${JSON.stringify({
+        version: 1,
+        activeProjectId: "local",
+        projects: [
+          {
+            id: "local",
+            profile: "cursor",
+            skillsRoot: "skills-custom",
+            rulesRoot: ".cursor/rules",
+            docsRoot: "docs",
+            skillsLayout: "nested",
+          },
+        ],
+      })}\n`,
+    );
+    const response = await studioRequest(project, project, "/api/config", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        version: 1,
+        activeProjectId: "local",
+        projects: [
+          {
+            id: "local",
+            profile: "claude",
+            skillsRoot: "ignored",
+            rulesRoot: "ignored",
+            docsRoot: "docs",
+            skillsLayout: "nested",
+          },
+        ],
+      }),
+    });
+    assert.equal(response.status, 200);
+    const saved = JSON.parse(readFileSync(path.join(project, ".crucible", "config.json"), "utf8"));
+    assert.equal(saved.projects[0].profile, "claude");
+    assert.equal(saved.projects[0].skillsRoot, ".claude/skills");
+    assert.equal(saved.projects[0].skillsLayout, "flat");
+    assert.equal(saved.projects[0].indexFile, "CLAUDE.md");
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("PUT /api/config rejects a profile that disagrees with lockfile.agentTarget", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "crucible-studio-"));
+  try {
+    writeFile(
+      project,
+      "crucible-lock.json",
+      `${JSON.stringify({ catalogVersion: "1", agentTarget: "cursor", installed: [], failed: [] })}\n`,
+    );
+    const response = await studioRequest(project, project, "/api/config", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(claudeConfig),
+    });
+    assert.equal(response.status, 409);
+    assert.equal(existsSync(path.join(project, ".crucible", "config.json")), false);
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("PUT /api/config returns 500 when the lockfile is invalid", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "crucible-studio-"));
+  try {
+    writeFile(project, "crucible-lock.json", "{not-json");
+    const response = await studioRequest(project, project, "/api/config", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(claudeConfig),
+    });
+    assert.equal(response.status, 500);
+    assert.equal(existsSync(path.join(project, ".crucible", "config.json")), false);
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("PUT /api/config allows custom roots with the same profile", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "crucible-studio-"));
+  try {
+    const response = await studioRequest(project, project, "/api/config", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        version: 1,
+        activeProjectId: "local",
+        projects: [
+          {
+            id: "local",
+            profile: "cursor",
+            skillsRoot: "skills-custom",
+            rulesRoot: ".cursor/rules",
+            docsRoot: "docs",
+            skillsLayout: "nested",
+          },
+        ],
+      }),
+    });
+    assert.equal(response.status, 200);
+    const saved = JSON.parse(readFileSync(path.join(project, ".crucible", "config.json"), "utf8"));
+    assert.equal(saved.projects[0].skillsRoot, "skills-custom");
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("GET /settings.html is the Settings chrome", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "crucible-studio-"));
+  try {
+    const response = await studioRequest(project, shippedStudio, "/settings.html");
+    assert.equal(response.status, 200);
+    assert.match(response.body, /Crucible/);
+    assert.match(response.body, /href="\/settings\.html"/);
+    assert.match(response.body, currentNav("/settings.html"));
+    assert.match(response.body, /id="settings-form"/);
+    assert.match(response.body, /id="profile"/);
+    assert.match(response.body, /id="appearance-cycle"/);
   } finally {
     rmSync(project, { recursive: true, force: true });
   }
