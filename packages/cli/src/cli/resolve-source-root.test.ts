@@ -8,7 +8,7 @@ import { resolveSourceRoot } from "./resolve-source-root.ts";
 test("resolveSourceRoot prefers --source over a sibling harness", () => {
   const workspace = mkdtempSync(path.join(tmpdir(), "crucible-source-"));
   try {
-    const packageRoot = path.join(workspace, "client");
+    const packageRoot = path.join(workspace, "cli");
     mkdirSync(path.join(workspace, "harness", "agents", "skills"), { recursive: true });
     const explicit = path.join(workspace, "explicit");
     mkdirSync(explicit);
@@ -19,10 +19,10 @@ test("resolveSourceRoot prefers --source over a sibling harness", () => {
   }
 });
 
-test("resolveSourceRoot uses the sibling harness next to the client package", () => {
+test("resolveSourceRoot uses the sibling harness next to the CLI package", () => {
   const workspace = mkdtempSync(path.join(tmpdir(), "crucible-source-"));
   try {
-    const packageRoot = path.join(workspace, "client");
+    const packageRoot = path.join(workspace, "cli");
     mkdirSync(packageRoot, { recursive: true });
     mkdirSync(path.join(workspace, "harness", "agents", "skills"), { recursive: true });
     const resolved = resolveSourceRoot(undefined, packageRoot, {});
@@ -35,7 +35,7 @@ test("resolveSourceRoot uses the sibling harness next to the client package", ()
 test("resolveSourceRoot returns undefined when no local harness exists", () => {
   const workspace = mkdtempSync(path.join(tmpdir(), "crucible-source-"));
   try {
-    const packageRoot = path.join(workspace, "client");
+    const packageRoot = path.join(workspace, "cli");
     mkdirSync(packageRoot, { recursive: true });
     const resolved = resolveSourceRoot(undefined, packageRoot, {});
     assert.equal(resolved, undefined);

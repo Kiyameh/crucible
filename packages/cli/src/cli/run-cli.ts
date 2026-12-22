@@ -4,19 +4,25 @@ import path from "node:path";
 import type { CrucibleCatalog } from "../catalog/types.ts";
 import type { CrucibleLockfile, InstallHarnessResult, ThirdPartyFetcher } from "../install/types.ts";
 import type { InstallProgress } from "./install-progress.ts";
-import { parseArgs } from "./parse-args.ts";
+import { parseArgs, UnknownCommandError, type CliCommand } from "./parse-args.ts";
 import { resolveSourceRoot } from "./resolve-source-root.ts";
 import type { RunSetupInput } from "./run-setup.ts";
 import { isSetupCancelled, type WizardUi } from "./wizard-ui.ts";
 
-export const USAGE = `Usage: crucible [options]
+export const USAGE = `Usage: crucible-cli [command] [options]
 
-Install the Crucible agent harness into a project.
+Crucible CLI installs the Crucible agent harness into a project.
+
+Commands:
+  install                 Install the harness into a project
+
+With a TTY and no command, a command menu lists install. Choosing install
+runs the same flow as crucible-cli install.
 
 With a TTY and no selection flags, an interactive menu (arrows, space, enter)
 asks for optional skills by phase. Always-on categories install without asking.
 
-Without a TTY, pass --skills and/or --technologies.
+Without a TTY, pass install and/or --skills and/or --technologies.
 
 Options:
   --skills <csv>          Comma-separated skill names
@@ -48,9 +54,22 @@ export interface RunCliInput {
 }
 
 export async function runCli(input: RunCliInput): Promise<void> {
-  const args = parseArgs(input.argv);
+  let args;
+  try {
+    args = parseArgs(input.argv);
+  } catch (error) {
+    if (error instanceof UnknownCommandError) {
+      throw new Error(`${error.message}\n${USAGE}`);
+    }
+    throw error;
+  }
   if (args.help) {
     input.stdout.write(USAGE.endsWith("\n") ? USAGE : `${USAGE}\n`);
+    return;
+  }
+
+  const command = args.command ?? (await promptCommand(input));
+  if (command === undefined) {
     return;
   }
 
@@ -94,6 +113,28 @@ export async function runCli(input: RunCliInput): Promise<void> {
     return;
   }
   input.stdout.write(`${JSON.stringify(result.lockfile, null, 2)}\n`);
+}
+
+async function promptCommand(input: RunCliInput): Promise<CliCommand | undefined> {
+  if (!input.isTty) {
+    throw new Error(
+      "Pass install and/or --skills and/or --technologies, or run in a TTY.",
+    );
+  }
+  const selectCommand = input.wizard.selectCommand;
+  if (!selectCommand) {
+    throw new Error("Interactive command menu needs a wizard selectCommand.");
+  }
+  const choice = await selectCommand([
+    { value: "install", label: "install", hint: "Install the Crucible harness" },
+  ]);
+  if (choice.cancelled) {
+    return undefined;
+  }
+  if (choice.value !== "install") {
+    throw new Error(`Unknown command: ${choice.value}\n${USAGE}`);
+  }
+  return "install";
 }
 
 export function formatInteractiveSummary(lockfile: CrucibleLockfile, target: string): string {

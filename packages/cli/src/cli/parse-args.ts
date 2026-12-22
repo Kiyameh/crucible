@@ -1,6 +1,19 @@
 import { splitCsv } from "./split-csv.ts";
 
+export type CliCommand = "install";
+
+export class UnknownCommandError extends Error {
+  readonly command: string;
+
+  constructor(command: string) {
+    super(`Unknown command: ${command}`);
+    this.name = "UnknownCommandError";
+    this.command = command;
+  }
+}
+
 export interface ParsedCliArgs {
+  command?: CliCommand;
   skills: string[];
   technologies: string[];
   interactive: boolean;
@@ -12,7 +25,9 @@ export interface ParsedCliArgs {
 }
 
 export function parseArgs(argv: readonly string[]): ParsedCliArgs {
-  const flags = readFlags(argv);
+  const { flags, positionals } = tokenize(argv);
+  const help = flags.help !== undefined || flags.h !== undefined;
+  const command = resolveCommand(positionals, flags, help);
   const skills = splitCsv(flags.skills);
   const technologies = splitCsv(flags.technologies);
   const hasSelectionFlags = flags.skills !== undefined || flags.technologies !== undefined;
@@ -21,9 +36,12 @@ export function parseArgs(argv: readonly string[]): ParsedCliArgs {
     technologies,
     interactive: !hasSelectionFlags,
     yes: flags.yes !== undefined,
-    help: flags.help !== undefined || flags.h !== undefined,
+    help,
     target: flags.target ?? process.cwd(),
   };
+  if (command) {
+    parsed.command = command;
+  }
   if (flags.source) {
     parsed.source = flags.source;
   }
@@ -33,8 +51,30 @@ export function parseArgs(argv: readonly string[]): ParsedCliArgs {
   return parsed;
 }
 
-function readFlags(argv: readonly string[]): Record<string, string | undefined> {
+function resolveCommand(
+  positionals: readonly string[],
+  flags: Record<string, string | undefined>,
+  help: boolean,
+): CliCommand | undefined {
+  const unknown = positionals.find((token) => token !== "install");
+  if (unknown && !help) {
+    throw new UnknownCommandError(unknown);
+  }
+  if (positionals.includes("install")) {
+    return "install";
+  }
+  if (flags.skills !== undefined || flags.technologies !== undefined) {
+    return "install";
+  }
+  return undefined;
+}
+
+function tokenize(argv: readonly string[]): {
+  flags: Record<string, string | undefined>;
+  positionals: string[];
+} {
   const flags: Record<string, string | undefined> = {};
+  const positionals: string[] = [];
   for (let index = 0; index < argv.length; index += 1) {
     const token = argv[index];
     if (token === "-h") {
@@ -42,6 +82,9 @@ function readFlags(argv: readonly string[]): Record<string, string | undefined> 
       continue;
     }
     if (!token?.startsWith("--")) {
+      if (token) {
+        positionals.push(token);
+      }
       continue;
     }
     const key = token.slice(2);
@@ -53,5 +96,5 @@ function readFlags(argv: readonly string[]): Record<string, string | undefined> 
     }
     flags[key] = "";
   }
-  return flags;
+  return { flags, positionals };
 }

@@ -7,7 +7,14 @@ export interface WizardRecap {
 
 export type WizardChoice<T> = { cancelled: true } | { cancelled: false; value: T };
 
+export interface WizardCommandOption {
+  value: string;
+  label: string;
+  hint?: string;
+}
+
 export interface WizardUi {
+  selectCommand?(options: readonly WizardCommandOption[]): Promise<WizardChoice<string>>;
   selectSkills(
     phaseId: string,
     options: readonly WizardSkill[],

@@ -27,6 +27,9 @@ const unusedFetcher: ThirdPartyFetcher = {
 
 function unusedWizard(): WizardUi {
   return {
+    async selectCommand() {
+      throw new Error("wizard should not run");
+    },
     async selectSkills() {
       throw new Error("wizard should not run");
     },
@@ -70,6 +73,12 @@ test("runCli --help prints usage and does not install", async () => {
     },
   });
   assert.equal(installed, false);
+  assert.match(stdout, /crucible-cli/);
+  assert.match(stdout, /install/);
+  assert.match(stdout, /command menu/i);
+  assert.equal(stdout.includes("update"), false);
+  assert.equal(stdout.includes("remove"), false);
+  assert.equal(stdout.includes("propose"), false);
   assert.match(stdout, /--skills/);
   assert.match(stdout, /--technologies/);
   assert.match(stdout, /--yes/);
@@ -85,7 +94,7 @@ test("runCli --help prints usage and does not install", async () => {
 test("runCli --yes passes skipConfirm to setup", async () => {
   let received: RunSetupInput | undefined;
   await runCli({
-    argv: ["--yes"],
+    argv: ["install", "--yes"],
     packageRoot: "/tmp/crucible-cli",
     isTty: true,
     stdout: { write() {} },
@@ -108,7 +117,7 @@ test("runCli --yes passes skipConfirm to setup", async () => {
 
 test("runCli uses the sibling harness and passes package version to setup", async () => {
   const workspace = mkdtempSync(path.join(tmpdir(), "crucible-cli-"));
-  const packageRoot = path.join(workspace, "client");
+  const packageRoot = path.join(workspace, "cli");
   const harnessRoot = path.join(workspace, "harness");
   mkdirSync(path.join(harnessRoot, "agents", "skills"), { recursive: true });
   mkdirSync(packageRoot, { recursive: true });
@@ -178,7 +187,7 @@ test("runCli interactive success uses the wizard summary instead of stdout JSON"
   let stdout = "";
   let finished: string | undefined;
   await runCli({
-    argv: [],
+    argv: ["install"],
     packageRoot: "/tmp/crucible-cli",
     isTty: true,
     stdout: {
@@ -221,7 +230,7 @@ test("runCli interactive success uses the wizard summary instead of stdout JSON"
 
 test("runCli swallows a cancelled setup", async () => {
   await runCli({
-    argv: [],
+    argv: ["install"],
     packageRoot: "/tmp/crucible-cli",
     isTty: true,
     stdout: {
@@ -240,6 +249,169 @@ test("runCli swallows a cancelled setup", async () => {
     ensureGit: () => undefined,
     cloneSource: () => "/tmp/template",
   });
+});
+
+test("runCli TTY with no command opens a menu whose only action is install", async () => {
+  let menuOptions: readonly { value: string }[] | undefined;
+  let ranSetup = false;
+  await runCli({
+    argv: [],
+    packageRoot: "/tmp/crucible-cli",
+    isTty: true,
+    stdout: { write() {} },
+    defaultCatalogUrl: "https://example.test/catalog.json",
+    loadCatalog: async () => emptyCatalog,
+    runSetup: async () => {
+      ranSetup = true;
+      return emptyResult;
+    },
+    createFetcher: () => unusedFetcher,
+    wizard: {
+      ...unusedWizard(),
+      async selectCommand(options) {
+        menuOptions = options;
+        return { cancelled: false, value: "install" };
+      },
+      finish() {},
+    },
+    warn: () => undefined,
+    ensureGit: () => undefined,
+    cloneSource: () => "/tmp/template",
+  });
+  assert.deepEqual(
+    menuOptions?.map((option) => option.value),
+    ["install"],
+  );
+  assert.equal(ranSetup, true);
+});
+
+test("runCli TTY command-menu cancel does not install", async () => {
+  let ranSetup = false;
+  let cloned = false;
+  await runCli({
+    argv: [],
+    packageRoot: "/tmp/crucible-cli",
+    isTty: true,
+    stdout: {
+      write() {
+        throw new Error("stdout should not run");
+      },
+    },
+    defaultCatalogUrl: "https://example.test/catalog.json",
+    loadCatalog: async () => emptyCatalog,
+    runSetup: async () => {
+      ranSetup = true;
+      return emptyResult;
+    },
+    createFetcher: () => unusedFetcher,
+    wizard: {
+      ...unusedWizard(),
+      async selectCommand() {
+        return { cancelled: true };
+      },
+    },
+    warn: () => undefined,
+    ensureGit: () => {
+      throw new Error("git should not run after cancel");
+    },
+    cloneSource: () => {
+      cloned = true;
+      throw new Error("clone should not run after cancel");
+    },
+  });
+  assert.equal(ranSetup, false);
+  assert.equal(cloned, false);
+});
+
+test("runCli non-TTY with no command and no selection flags errors", async () => {
+  let ranSetup = false;
+  await assert.rejects(
+    () =>
+      runCli({
+        argv: [],
+        packageRoot: "/tmp/crucible-cli",
+        isTty: false,
+        stdout: { write() {} },
+        defaultCatalogUrl: "https://example.test/catalog.json",
+        loadCatalog: async () => emptyCatalog,
+        runSetup: async () => {
+          ranSetup = true;
+          return emptyResult;
+        },
+        createFetcher: () => unusedFetcher,
+        wizard: unusedWizard(),
+        warn: () => undefined,
+        ensureGit: () => {
+          throw new Error("git should not run when command is missing");
+        },
+        cloneSource: () => {
+          throw new Error("clone should not run when command is missing");
+        },
+      }),
+    (error: unknown) => {
+      const message = error instanceof Error ? error.message : "";
+      assert.match(message, /install/);
+      assert.match(message, /--skills/);
+      assert.match(message, /--technologies/);
+      return true;
+    },
+  );
+  assert.equal(ranSetup, false);
+});
+
+test("runCli unknown command errors with usage", async () => {
+  await assert.rejects(
+    () =>
+      runCli({
+        argv: ["update"],
+        packageRoot: "/tmp/crucible-cli",
+        isTty: false,
+        stdout: { write() {} },
+        defaultCatalogUrl: "https://example.test/catalog.json",
+        loadCatalog: async () => emptyCatalog,
+        runSetup: async () => emptyResult,
+        createFetcher: () => unusedFetcher,
+        wizard: unusedWizard(),
+        warn: () => undefined,
+        ensureGit: () => {
+          throw new Error("git should not run for an unknown command");
+        },
+        cloneSource: () => {
+          throw new Error("clone should not run for an unknown command");
+        },
+      }),
+    (error: unknown) => {
+      const message = error instanceof Error ? error.message : "";
+      assert.match(message, /Unknown command: update/);
+      assert.match(message, /crucible-cli/);
+      assert.match(message, /install/);
+      assert.equal(message.includes("propose"), false);
+      return true;
+    },
+  );
+});
+
+test("runCli --skills without a subcommand still runs install", async () => {
+  let received: RunSetupInput | undefined;
+  await runCli({
+    argv: ["--skills", "conceptualize"],
+    packageRoot: "/tmp/crucible-cli",
+    isTty: false,
+    stdout: { write() {} },
+    defaultCatalogUrl: "https://example.test/catalog.json",
+    loadCatalog: async () => emptyCatalog,
+    runSetup: async (input) => {
+      received = input;
+      return emptyResult;
+    },
+    createFetcher: () => unusedFetcher,
+    wizard: unusedWizard(),
+    warn: () => undefined,
+    ensureGit: () => undefined,
+    cloneSource: () => "/tmp/template",
+  });
+  assert.equal(received?.interactive, false);
+  assert.deepEqual(received?.skills, ["conceptualize"]);
 });
 
 test("formatInteractiveSummary mentions failed fetches", () => {

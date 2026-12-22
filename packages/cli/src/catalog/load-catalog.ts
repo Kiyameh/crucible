@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import type { CatalogSkill, CrucibleCatalog, SkillOrigin } from "./types.ts";
 
 export const DEFAULT_CATALOG_URL =
-  "https://raw.githubusercontent.com/Kiyameh/crucible/main/packages/client/catalog/crucible-catalog.json";
+  "https://raw.githubusercontent.com/Kiyameh/crucible/main/packages/cli/catalog/crucible-catalog.json";
 
 export async function loadCatalog(
   source: string,

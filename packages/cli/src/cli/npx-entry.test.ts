@@ -15,16 +15,17 @@ test("repo root package.json is a private workspace without a product bin", () =
   assert.equal(manifest.private, true);
   assert.equal(manifest.bin, undefined);
   assert.deepEqual(manifest.workspaces, [
-    "packages/client",
+    "packages/cli",
     "packages/harness",
     "packages/white-room",
   ]);
+  assert.equal(manifest.workspaces.includes("packages/client"), false);
   assert.equal(manifest.files, undefined);
 });
 
-test("Client package.json pins the Harness and does not ship harness files", () => {
-  const clientRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-  const manifest = JSON.parse(readFileSync(path.join(clientRoot, "package.json"), "utf8")) as {
+test("CLI package.json publishes as @kiyameh/crucible-cli with bin crucible-cli", () => {
+  const cliRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+  const manifest = JSON.parse(readFileSync(path.join(cliRoot, "package.json"), "utf8")) as {
     name?: string;
     private?: boolean;
     files?: string[];
@@ -32,9 +33,11 @@ test("Client package.json pins the Harness and does not ship harness files", () 
     publishConfig?: { access?: string };
     harnessRef?: { remote: string; ref: string; path: string };
   };
-  assert.equal(manifest.name, "@kiyameh/crucible");
+  assert.equal(manifest.name, "@kiyameh/crucible-cli");
+  assert.notEqual(manifest.name, "@kiyameh/crucible");
   assert.equal(manifest.private, undefined);
-  assert.equal(manifest.bin?.crucible, "./dist/cli.js");
+  assert.equal(manifest.bin?.["crucible-cli"], "./dist/cli.js");
+  assert.equal(manifest.bin?.crucible, undefined);
   assert.equal(manifest.publishConfig?.access, "public");
   assert.deepEqual(manifest.files, ["dist", "catalog"]);
   assert.equal(manifest.harnessRef?.path, "packages/harness");

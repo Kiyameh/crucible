@@ -1,9 +1,11 @@
-**`packages/client`:** Harness installer (TypeScript). Catalog, copy logic, and TUI live here. Public npm name `@kiyameh/crucible`, bin `crucible`. Does not ship harness files.
+**This repo:** Three packages under `packages/`. Root is the workspace only.
 
-**`packages/harness`:** What the Client fetches and installs (`agents/skills`, `agents/rules`, `docs`). Edit the harness here, not by treating `.cursor/` as the source of truth for shipping. Private; not published. No bin.
+**`packages/cli`:** Crucible CLI (TypeScript). Catalog, copy logic, TUI, and `harnessRef` live here. Public npm payload is `dist` + `catalog`. Does not ship harness files or the dashboard tree.
 
-**`packages/white-room`:** Dashboard CLI plus shipped tree under `tree/`. Public npm name `@kiyameh/crucible-white-room`, bin `crucible-white-room`. Copies `tree/` to `<target>/.crucible/`. Do not add an `app/` package.
+**`packages/harness`:** Shipped content: `agents/skills`, `agents/rules`, `docs`. Edit shipping skills here, not in this checkout’s `.cursor/`. Private; no bin.
 
-**Root `package.json`:** Private workspace (`@kiyameh/crucible-workspace`). No product bin. Not published.
+**`packages/white-room`:** Dashboard CLI plus shipped tree under `tree/`. Copies `tree/` onto `<target>/.crucible/`. Do not add an `app/` package.
 
-**`docs/specs/`:** Feature specs and issues for this repo. **`docs/context/`:** conventions for agents working *on* Crucible.
+**Consumer project after install:** Crucible CLI writes `.cursor/skills`, `.cursor/rules`, `docs/`, and `crucible-lock.json`. White Room writes only `.crucible/`. Inventory still reads `.cursor/*`, `docs`, and an optional lockfile.
+
+**`docs/specs/`:** Feature specs for this repo. **`docs/context/`:** conventions for agents working *on* Crucible.

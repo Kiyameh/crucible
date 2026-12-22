@@ -1,5 +1,5 @@
-**Runtime:** Node 20+ and git. ESM TypeScript (`strict`).
+**Runtime:** Node 20+ and git. ESM TypeScript (`strict`) in Crucible CLI and White Room. Harness is files, not a runtime.
 
-**CLI UI:** `@clack/prompts` for the TTY Client installer. Tests inject a wizard port; they must not load Clack.
+**CLI UI:** `@clack/prompts` for the TTY installer. Tests inject a wizard port; they must not load Clack.
 
-**White Room:** Copies `packages/white-room/tree` into `<target>/.crucible/`. Serve with `node .crucible/serve.mjs` (Node 20, no extra install). Do not add an `app/` package.
+**White Room runtime:** Copied static tree. Serve with `node .crucible/serve.mjs` (Node 20, no extra install, loopback). Chrome product label stays `Crucible`. Do not add an `app/` package or a frontend framework for the dashboard.

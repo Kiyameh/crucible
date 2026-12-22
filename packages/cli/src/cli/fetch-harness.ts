@@ -28,7 +28,7 @@ export function readHarnessRef(packageRoot: string): HarnessRef {
   const parsed = JSON.parse(readFileSync(manifestPath, "utf8")) as { harnessRef?: unknown };
   const raw = parsed.harnessRef;
   if (!isRecord(raw) || typeof raw.remote !== "string" || typeof raw.ref !== "string" || typeof raw.path !== "string") {
-    throw new Error("Client package.json is missing a valid harnessRef");
+    throw new Error("CLI package.json is missing a valid harnessRef");
   }
   return { remote: raw.remote, ref: raw.ref, path: raw.path };
 }

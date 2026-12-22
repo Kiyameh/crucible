@@ -114,6 +114,6 @@ test("loadCatalog throws when a skill has an unknown origin kind", async () => {
   }
 });
 
-test("DEFAULT_CATALOG_URL points at the Client catalog on main", () => {
-  assert.match(DEFAULT_CATALOG_URL, /\/packages\/client\/catalog\/crucible-catalog\.json$/);
+test("DEFAULT_CATALOG_URL points at the CLI catalog on main", () => {
+  assert.match(DEFAULT_CATALOG_URL, /\/packages\/cli\/catalog\/crucible-catalog\.json$/);
 });

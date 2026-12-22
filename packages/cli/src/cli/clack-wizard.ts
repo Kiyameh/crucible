@@ -11,6 +11,21 @@ export function createClackWizard(): WizardUi {
     finish(message: string) {
       p.outro(message);
     },
+    async selectCommand(options) {
+      const value = await p.select({
+        message: "Choose a command",
+        options: options.map((option) => ({
+          value: option.value,
+          label: option.label,
+          ...(option.hint ? { hint: option.hint } : {}),
+        })),
+      });
+      if (p.isCancel(value) || typeof value === "symbol") {
+        p.cancel("Setup cancelled");
+        return { cancelled: true };
+      }
+      return { cancelled: false, value };
+    },
     async selectSkills(phaseId, options) {
       return unwrapList(
         await p.multiselect({

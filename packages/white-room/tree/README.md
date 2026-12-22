@@ -1,6 +1,6 @@
 # Crucible
 
-This folder is Crucible. White Room installs it at `<project>/.crucible/` and replaces the entire directory on each reinstall. The harness Client does not copy this folder.
+This folder is Crucible. White Room installs it at `<project>/.crucible/` and replaces the entire directory on each reinstall. Crucible CLI does not copy this folder.
 
 ## Start
 

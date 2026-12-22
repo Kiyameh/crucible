@@ -61,7 +61,7 @@ test("fetchHarness throws when packages/harness/agents/skills is missing", () =>
   );
 });
 
-test("readHarnessRef reads remote, ref, and path from the Client package.json", () => {
+test("readHarnessRef reads remote, ref, and path from the CLI package.json", () => {
   const dir = mkdtempSync(path.join(tmpdir(), "crucible-ref-"));
   try {
     writeFileSync(
