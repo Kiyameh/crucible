@@ -1,11 +1,11 @@
 ---
 name: update-npm
-category: distribution
 description: Publish a Crucible CLI or White Room version to the public npm registry. Use when asked to publish, update npm, bump and release a package, or ship @kiyameh/crucible-cli or @kiyameh/crucible-white-room.
 metadata:
   version: "1.0.0"
   updated: "2026-12-22"
   dependencies: "git-commit"
+  category: distribution
 ---
 
 # Update npm

@@ -1,6 +1,5 @@
 ---
 name: research
-category: concept
 description: >
   Investigate a topic in depth across all relevant sources—project docs, codebase, web,
   and user-provided inputs—and synthesize cited findings. Use when a topic needs thorough
@@ -9,6 +8,7 @@ metadata:
   version: "1.0.0"
   updated: "2026-12-20"
   dependencies: "context-store, knowledge-store, specs-store, technical-web-research"
+  category: concept
 ---
 
 # Research

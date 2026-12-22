@@ -14,7 +14,7 @@ function writeSkill(root: string, relativeDir: string, name: string, body: strin
   const category = relativeDir.split("/")[0] ?? "unknown";
   writeFileSync(
     path.join(dir, "SKILL.md"),
-    `---\nname: ${name}\ncategory: ${category}\ndescription: ${body}\nmetadata:\n  dependencies: "${dependencies}"\n---\n\n${body}\n`,
+    `---\nname: ${name}\ndescription: ${body}\nmetadata:\n  dependencies: "${dependencies}"\n  category: ${category}\n---\n\n${body}\n`,
   );
 }
 

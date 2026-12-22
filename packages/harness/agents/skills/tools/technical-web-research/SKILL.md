@@ -1,11 +1,11 @@
 ---
 name: technical-web-research
-category: tools
 description: Verify library APIs, unfamiliar errors, breaking changes, or technical options against project versions. Use when external technical facts may be outdated or need exact confirmation.
 metadata:
   version: "1.0.1"
   updated: "2026-12-20"
   dependencies: ""
+  category: tools
 ---
 
 # Technical Web Research Protocol

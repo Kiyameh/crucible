@@ -1,11 +1,11 @@
 ---
 name: git-commit
-category: distribution
 description: "Create a semantic commit. Use when splitting commits or the user asks to commit."
 metadata:
   version: "1.0.0"
   updated: "2026-12-09"
   dependencies: ""
+  category: distribution
 ---
 
 # Semantic Commit

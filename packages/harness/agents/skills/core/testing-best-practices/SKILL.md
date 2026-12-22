@@ -1,11 +1,11 @@
 ---
 name: testing-best-practices
-category: core
 description: Write durable, high-signal tests at public seams. Use when writing, diagnosing, or reviewing tests, mocking dependencies, or choosing what a test should assert.
 metadata:
   version: "1.0.0"
   updated: "2026-12-20"
   dependencies: ""
+  category: core
 ---
 
 # Testing Best Practices

@@ -1,12 +1,12 @@
 ---
 name: to-spec
-category: concept
 description: "Turn the current conversation into a spec and publish it to the project spec docs: no interview, just synthesis of what you've already discussed."
 disable-model-invocation: true
 metadata:
   version: "1.0.0"
   updated: "2026-12-09"
   dependencies: "specs-store"
+  category: concept
 ---
 
 This skill executes a two-phase pipeline from the current conversation context and codebase understanding: first it synthesizes the feature `spec.md`, then it slices that spec into ordered, atomic implementation `issues`.

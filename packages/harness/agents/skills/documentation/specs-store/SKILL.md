@@ -1,11 +1,11 @@
 ---
 name: specs-store
-category: documentation
 description: "Repository storage adapter and conventions for reading, creating, and updating specs and issues under docs/specs/."
 metadata:
   version: "1.0.0"
   updated: "2026-12-20"
   dependencies: ""
+  category: documentation
 ---
 
 # Specs Store

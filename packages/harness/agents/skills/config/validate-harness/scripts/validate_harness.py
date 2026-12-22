@@ -63,11 +63,10 @@ MIN_DESCRIPTION_WORDS = 3
 ALLOWED_FRONTMATTER_KEYS = {
     "name",
     "description",
-    "category",
     "disable-model-invocation",
     "metadata",
 }
-REQUIRED_METADATA_KEYS = ("version", "updated", "dependencies")
+REQUIRED_METADATA_KEYS = ("version", "updated", "dependencies", "category")
 
 
 class Finding:
@@ -227,7 +226,7 @@ def validate_skills(project_root: Path, lockfile: Optional[Dict[str, object]]) -
         relative_path = str(skill_file.relative_to(project_root))
         text = skill_file.read_text(encoding="utf-8")
         _, top_level, metadata, parse_errors = parse_frontmatter_block(text)
-        category = top_level.get("category") or ""
+        category = metadata.get("category") or ""
         if not category:
             parts = Path(dest).parts
             if dest.startswith(".cursor/skills/") or dest.startswith(".agents/skills/"):

@@ -1,11 +1,11 @@
 ---
 name: write-for-humans
-category: tools
 description: "Rewrite or draft prose so it reads human, not like a chatbot. Use when humanizing, editing, or writing human-facing text in Spanish or English."
 metadata:
   version: "1.0.0"
   updated: "2026-12-09"
   dependencies: ""
+  category: tools
 ---
 
 Router for human-facing prose. Pick the reference that matches the **target language of the text**, then follow it. Do not mix the two banks of tells.

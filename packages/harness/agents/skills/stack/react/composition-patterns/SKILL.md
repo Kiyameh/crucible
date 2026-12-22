@@ -1,6 +1,5 @@
 ---
 name: composition-patterns
-category: stack
 description:
   React composition patterns that scale. Use when refactoring components with
   boolean prop proliferation, building flexible component libraries, or
@@ -11,6 +10,7 @@ license: MIT
 metadata:
   version: "1.0.0"
   updated: "2026-12-09"
+  category: stack
 ---
 > Upstream: https://github.com/vercel-labs/agent-skills/tree/main/skills/composition-patterns
 # React Composition Patterns

@@ -18,7 +18,7 @@ function writeSkill(
   const category = relativeDir.split("/")[0] ?? "unknown";
   writeFileSync(
     path.join(dir, "SKILL.md"),
-    `---\nname: ${name}\ncategory: ${category}\ndescription: ${description}\nmetadata:\n  dependencies: "${dependencies}"\n---\n\n# ${name}\n`,
+    `---\nname: ${name}\ndescription: ${description}\nmetadata:\n  dependencies: "${dependencies}"\n  category: ${category}\n---\n\n# ${name}\n`,
   );
 }
 
@@ -167,7 +167,7 @@ test("generateCatalog throws when category is missing or does not match the firs
 
     writeFileSync(
       path.join(dir, "SKILL.md"),
-      "---\nname: conceptualize\ncategory: core\ndescription: Turn an idea into a spec.\n---\n",
+      "---\nname: conceptualize\ndescription: Turn an idea into a spec.\nmetadata:\n  category: core\n---\n",
     );
     assert.throws(
       () => generateCatalog({ skillsRoot, inspiredPaths: [], thirdPartyStubs: [] }),

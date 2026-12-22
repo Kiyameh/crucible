@@ -1,11 +1,11 @@
 ---
 name: test-driven-development
-category: core
 description: "Execute strict vertical-slice Red -> Green TDD loops at public seams, consulting testing-best-practices and optional project stores when available."
 metadata:
   version: "1.1.0"
   updated: "2026-12-20"
   dependencies: "testing-best-practices, knowledge-store, context-store, specs-store"
+  category: core
 ---
 
 # Test-Driven Development

@@ -1,10 +1,10 @@
 ---
 name: testing-astro-pages
-category: stack
 description: Guía para testear páginas Astro completas (rutas en src/pages/**) usando renderAstro, Testing Library y mocks de infraestructura. Usar al escribir o revisar tests de páginas que representan vistas completas para el usuario.
 metadata:
   version: "1.0.0"
   updated: "2026-12-09"
+  category: stack
 ---
 
 # Testing de Páginas Astro (testing-astro-pages)

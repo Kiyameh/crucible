@@ -1,16 +1,16 @@
 ---
 name: validate-harness
-category: config
 description: Validate harness format for skills, docs, and rules. Use when checking a project harness, auditing skill metadata, or verifying docs and rules structure.
 metadata:
   version: "1.1.0"
   updated: "2026-12-20"
   dependencies: ""
+  category: config
 ---
 
 # Validate Harness
 
-Check that the current project harness matches the crucible format. Read `crucible-lock.json` and validate each `installed[].dest` for this `agentTarget` (missing field means cursor). Skip skills whose `category` / catalog phase is `stack`. A missing lockfile is an error.
+Check that the current project harness matches the crucible format. Read `crucible-lock.json` and validate each `installed[].dest` for this `agentTarget` (missing field means cursor). Skip skills whose `metadata.category` / catalog phase is `stack`. A missing lockfile is an error.
 
 Run from this skill folder:
 
@@ -26,7 +26,7 @@ For every non-stack skill, the script checks:
 
 - `name` is present, lowercase kebab-case, unique, and equal to the skill folder name
 - `description` is present, one paragraph, at least three words, and at most 320 characters
-- `metadata.version` is quoted semver, `metadata.updated` is `YYYY-MM-DD`, and `metadata.dependencies` is present
+- `metadata.version` is quoted semver, `metadata.updated` is `YYYY-MM-DD`, `metadata.dependencies` is present, and `metadata.category` is present
 - every declared dependency exists as an installed skill
 
 The script does not decide whether a skill mention is a real dependency.

@@ -1,11 +1,11 @@
 ---
 name: diagnose
-category: development
 description: Diagnosis loop for hard bugs and performance regressions. Use when the user says "diagnose"/"debug this", or reports something broken/throwing/failing/slow.
 metadata:
   version: "1.0.1"
   updated: "2026-12-20"
   dependencies: "knowledge-store, specs-store, context-store, testing-best-practices, test-driven-development"
+  category: development
 ---
 
 # Diagnosing Bugs

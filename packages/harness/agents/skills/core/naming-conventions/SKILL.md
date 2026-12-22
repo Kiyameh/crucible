@@ -1,11 +1,11 @@
 ---
 name: naming-conventions
-category: core
 description: Apply naming conventions for files, variables, components, URLs, and tests. Use when creating or renaming anything that needs a name.
 metadata:
   version: "1.0.1"
   updated: "2026-12-20"
   dependencies: ""
+  category: core
 ---
 
 # Naming Conventions

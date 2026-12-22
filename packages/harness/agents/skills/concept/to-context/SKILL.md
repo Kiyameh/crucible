@@ -1,12 +1,12 @@
 ---
 name: to-context
-category: concept
 description: Store settled project or styling conventions from the conversation into docs/context/ via context-store.
 disable-model-invocation: true
 metadata:
   version: "1.0.0"
   updated: "2026-12-20"
   dependencies: "context-store"
+  category: concept
 ---
 
 # To Context

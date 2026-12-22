@@ -1,6 +1,5 @@
 ---
 name: react-native-skills
-category: stack
 description:
   React Native and Expo best practices for building performant mobile apps. Use
   when building React Native components, optimizing list performance,
@@ -10,6 +9,7 @@ license: MIT
 metadata:
   version: "1.0.0"
   updated: "2026-12-09"
+  category: stack
 ---
 > Upstream: https://github.com/vercel-labs/agent-skills/tree/main/skills/react-native-skills
 # React Native Skills

@@ -1,12 +1,12 @@
 ---
 name: implement
-category: development
 description: "Implement a piece of work based on a spec or set of issues"
 disable-model-invocation: true
 metadata:
   version: "1.0.0"
   updated: "2026-12-09"
   dependencies: "specs-store, test-driven-development, code-review"
+  category: development
 ---
 
 Implement the work described by the user in the spec or issues.

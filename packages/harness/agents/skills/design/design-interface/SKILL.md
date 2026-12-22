@@ -1,11 +1,11 @@
 ---
 name: design-interface
-category: design
 description: Design or refine a user interface, applying web-design-guidelines for interaction quality and accessibility-guidelines for WCAG AA. Use when shaping screens, components, flows, or visual structure before implementation.
 metadata:
   version: "1.1.0"
   updated: "2026-12-20"
   dependencies: "web-design-guidelines, accessibility-guidelines, context-store"
+  category: design
 ---
 
 # Design Interface

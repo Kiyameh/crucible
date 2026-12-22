@@ -1,12 +1,12 @@
 ---
 name: git-create-branch
-category: distribution
 description: Create a new branch
 disable-model-invocation: true
 metadata:
   version: "1.0.0"
   updated: "2026-12-09"
   dependencies: ""
+  category: distribution
 ---
 
 # Create a branch

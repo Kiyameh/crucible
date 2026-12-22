@@ -1,10 +1,10 @@
 ---
 name: react-conventions
-category: stack
 description: Convenciones y buenas practicas para React
 metadata:
   version: "1.0.0"
   updated: "2026-12-09"
+  category: stack
 ---
 
 # React conventions

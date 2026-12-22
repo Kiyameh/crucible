@@ -1,10 +1,10 @@
 ---
 name: astro-component
-category: stack
 description: Explica cómo crear y estructurar un componente Astro en el monorepo. Usar cuando se añadan o refactoricen componentes `.astro`.
 metadata:
   version: "1.0.0"
   updated: "2026-12-09"
+  category: stack
 ---
 
 # Crear componente Astro

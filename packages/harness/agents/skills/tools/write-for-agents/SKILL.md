@@ -1,11 +1,11 @@
 ---
 name: write-for-agents
-category: tools
 description: Writing documents for agents. Use when creating any text that would be read by AI agents.
 metadata:
   version: "1.0.0"
   updated: "2026-12-09"
   dependencies: ""
+  category: tools
 ---
 
 Reference for writing any document an agent consumes: a skill, an `AGENTS.md` / `CLAUDE.md`, a doc reached by a pointer. The packaging differs; the writing does not: the same levers make each one predictable, since the agent takes the same _process_ every run rather than producing the same output.

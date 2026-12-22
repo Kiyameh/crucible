@@ -1,11 +1,11 @@
 ---
 name: setup-harness
-category: config
 description: Bootstrap a project harness from the public Crucible CLI. Use when starting a project, installing crucible skills, or running the harness setup wizard.
 metadata:
   version: "1.12.0"
   updated: "2026-12-22"
   dependencies: ""
+  category: config
 ---
 
 # Setup Harness

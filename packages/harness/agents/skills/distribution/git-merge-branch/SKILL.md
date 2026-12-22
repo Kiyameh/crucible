@@ -1,12 +1,12 @@
 ---
 name: git-merge-branch
-category: distribution
 description: Merge one branch into another
 disable-model-invocation: true
 metadata:
   version: "1.0.0"
   updated: "2026-12-09"
   dependencies: ""
+  category: distribution
 ---
 
 # Merge into Main

@@ -1,10 +1,10 @@
 ---
 name: astro-conventions
-category: stack
 description: Convenciones de código astro
 metadata:
   version: "1.0.0"
   updated: "2026-12-09"
+  category: stack
 ---
 
 # Convenciones de Código Astro

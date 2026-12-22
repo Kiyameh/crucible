@@ -1,10 +1,10 @@
 ---
 name: astro-page
-category: stack
 description: Explica cómo crear una página Astro en el monorepo usando layouts, meta y rutas. Usar cuando se añadan o modifiquen rutas `.astro` en `src/pages/**` de apps o paquetes.
 metadata:
   version: "1.0.0"
   updated: "2026-12-09"
+  category: stack
 ---
 
 # Crear página Astro

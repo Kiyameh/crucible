@@ -176,15 +176,18 @@ function parseFrontmatter(text: string): {
     return { dependencies: [] };
   }
 
-  const fields: Record<string, string> = {};
+  const topLevel: Record<string, string> = {};
+  const metadata: Record<string, string> = {};
   let pendingKey: string | null = null;
+  let pendingTarget: Record<string, string> = topLevel;
   const pendingLines: string[] = [];
+  let inMetadata = false;
 
   const flush = (): void => {
     if (pendingKey === null) {
       return;
     }
-    fields[pendingKey] = pendingLines.map((line) => line.trim()).filter(Boolean).join(" ");
+    pendingTarget[pendingKey] = pendingLines.map((line) => line.trim()).filter(Boolean).join(" ");
     pendingKey = null;
     pendingLines.length = 0;
   };
@@ -199,28 +202,40 @@ function parseFrontmatter(text: string): {
     if (!stripped || stripped.startsWith("#") || !stripped.includes(":")) {
       continue;
     }
+    const indented = rawLine.startsWith(" ") || rawLine.startsWith("\t");
     const colon = stripped.indexOf(":");
     const key = stripped.slice(0, colon).trim();
     const value = stripped.slice(colon + 1).trim();
+    if (!indented) {
+      inMetadata = key === "metadata";
+      pendingTarget = inMetadata ? metadata : topLevel;
+      if (key === "metadata") {
+        continue;
+      }
+    } else if (!inMetadata) {
+      continue;
+    } else {
+      pendingTarget = metadata;
+    }
     if (value === ">" || value === ">-" || value === "|" || value === "|-") {
       pendingKey = key;
       continue;
     }
-    fields[key] = unquote(value);
+    pendingTarget[key] = unquote(value);
   }
   flush();
 
   const parsed: { name?: string; description?: string; category?: string; dependencies: string[] } = {
-    dependencies: parseDependencies(fields.dependencies),
+    dependencies: parseDependencies(metadata.dependencies),
   };
-  if (fields.name) {
-    parsed.name = fields.name;
+  if (topLevel.name) {
+    parsed.name = topLevel.name;
   }
-  if (fields.description) {
-    parsed.description = fields.description;
+  if (topLevel.description) {
+    parsed.description = topLevel.description;
   }
-  if (fields.category) {
-    parsed.category = fields.category;
+  if (metadata.category) {
+    parsed.category = metadata.category;
   }
   return parsed;
 }

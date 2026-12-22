@@ -1,11 +1,11 @@
 ---
 name: deploy-patch
-category: distribution
 description: Release a patch version after quality checks and a clean tree, then commit and push. Use when asked to deploy, ship, or release a patch.
 metadata:
   version: "1.0.0"
   updated: "2026-12-20"
   dependencies: "validate-code-quality, git-commit"
+  category: distribution
 ---
 
 # Deploy Patch

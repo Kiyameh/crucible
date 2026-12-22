@@ -1,11 +1,11 @@
 ---
 name: git-split-in-commits
-category: distribution
 description: "Split uncommitted work into atomic commits. Use when closing a feature, organizing git history, or the user asks to split commits."
 metadata:
   version: "1.0.0"
   updated: "2026-12-09"
   dependencies: "git-commit"
+  category: distribution
 ---
 
 # Split changes into several commits

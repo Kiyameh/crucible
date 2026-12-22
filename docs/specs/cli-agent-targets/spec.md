@@ -16,7 +16,7 @@ This spec requires the install lockfile and apply/preview seams, plus `update`, 
 
 Optional rules stay optional: unselected `clean-code` / `clean-workflow` are absent on disk. The index block still names all four files and tells the agent that a missing file means no convention. Context routers still always install. `docs/context` dests do not change.
 
-Each first-party skill declares `category` in `SKILL.md` (the phase folder). Catalog generation fails if it disagrees with the first path segment. Third-party dests are computed at install from the target, not copied from a hardcoded `.cursor/` prefix. Copied skill and rule files have `.cursor/` pointers rewritten to the consumer dest. The Harness git tree keeps Cursor-shaped paths. `validate-harness` checks lockfile dests, not `.cursor/` literals.
+Each first-party skill declares `metadata.category` in `SKILL.md` (the phase folder). Catalog generation fails if it disagrees with the first path segment. Third-party dests are computed at install from the target, not copied from a hardcoded `.cursor/` prefix. Copied skill and rule files have `.cursor/` pointers rewritten to the consumer dest. The Harness git tree keeps Cursor-shaped paths. `validate-harness` checks lockfile dests, not `.cursor/` literals.
 
 `update` / `remove` / `propose` honor `agentTarget`. The index files behave as routers: always installed for `claude`/`other`, included in `update`, never removed. White Room is unchanged.
 
@@ -37,8 +37,8 @@ Each first-party skill declares `category` in `SKILL.md` (the phase folder). Cat
 13. As a project owner who already has `CLAUDE.md` or `AGENTS.md`, I want Crucible to inject or refresh a marked block and leave the rest of the file, so that my own instructions survive.
 14. As a project owner with no such file, I want install to create it containing only that block, so that greenfield stays small.
 15. As a project owner, I want `project-context` and `style-context` always installed as the target’s rule files, so that context routing still exists off Cursor.
-16. As a developer of the Harness, I want each first-party `SKILL.md` to declare `category` equal to its phase folder, so that a flattened Claude tree still has a phase.
-17. As a developer of the CLI, I want catalog generation to fail when `category` ≠ first path segment, so that metadata cannot drift from the tree.
+16. As a developer of the Harness, I want each first-party `SKILL.md` to declare `metadata.category` equal to its phase folder, so that a flattened Claude tree still has a phase.
+17. As a developer of the CLI, I want catalog generation to fail when `metadata.category` ≠ first path segment, so that metadata cannot drift from the tree.
 18. As a project owner, I want copied skills/rules to mention the consumer paths (`.claude/…` or `.agents/…`), not `.cursor/…`, so that routers and skill-to-skill pointers work.
 19. As a maintainer of the Harness, I want the git sources to keep `.cursor/` pointers where they already are, so that Cursor remains the canonical tree.
 20. As a project owner, I want `docs/context` never rewritten for agent paths, so that context docs stay target-agnostic.
@@ -73,7 +73,7 @@ Each first-party skill declares `category` in `SKILL.md` (the phase folder). Cat
 - Apply set for rules is unchanged: routers `project-context` and `style-context` always; `clean-code` and `clean-workflow` from the existing picker/flags.
 - Index item (claude → `CLAUDE.md`, other → `AGENTS.md`, repo root, posix). `kind: rule`. Names `CLAUDE.md` / `AGENTS.md`. Always in the install/update apply set for those targets. Never in `remove` (same refusal as context routers). Not created for `cursor`. `propose` excludes these names.
 - Index payload is a **marked block** bounded by `<!-- crucible-rules -->` and `<!-- /crucible-rules -->`. The block lists the four rule dests for the target and states: if a listed file is missing or empty, that convention does not apply (same semantics as empty context docs). If the file does not exist, create it with only the block plus a trailing newline. If it exists, replace the inner block when markers are present; if markers are absent and the file is **unmanaged**, leave the file and treat it as an orphan (adopt/leave). If unmanaged and the owner adopts, subsequent apply injects the block once (append) and then owns the block. If markers exist, `contentHash` is SHA-256 of the block contents (not the whole file). Preview `changed` is block-vs-block.
-- `category`: required YAML field on first-party `SKILL.md`. Must equal the first path segment under `agents/skills` (`concept`, `core`, `stack`, …). `generate-catalog` throws on missing or mismatched `category`. Catalog `phase` stays the wizard grouping key and equals `category`. Stack `technology` is unchanged (second segment). Third-party stubs do not need `category` on a SKILL.md the CLI does not author; catalog `phase` on the stub is enough.
+- `metadata.category`: required YAML field on first-party `SKILL.md`. Must equal the first path segment under `agents/skills` (`concept`, `core`, `stack`, …). `generate-catalog` throws on missing or mismatched `metadata.category`. Catalog `phase` stays the wizard grouping key and equals `category`. Stack `technology` is unchanged (second segment). Third-party stubs do not need `category` on a SKILL.md the CLI does not author; catalog `phase` on the stub is enough.
 - Pointer rewrite runs on copied skill directories (all UTF-8 text files) and on non-Cursor rule `.md` bodies, **after** YAML strip for rules. Harness sources on disk are not edited. `docs/context` is not rewritten. Hash lockfile entries **after** rewrite (and after YAML strip). Replace longer `.cursor/` paths first:
   - `.cursor/skills/<origin.path>` → that skill’s consumer dest (Claude: `.claude/skills/<name>`).
   - `.cursor/rules/<name>.mdc` → that rule’s consumer dest (`.md` on non-Cursor).
@@ -115,7 +115,7 @@ type CrucibleLockfile = {
 - Non-Cursor rule files have no `alwaysApply` YAML. Pointers inside copied `project-context` / skills use consumer dests; harness fixture sources still contain `.cursor/` where tests seed them.
 - `--agent` omitted on non-TTY install throws. `--agent claude` with lockfile `cursor` throws before writes. Legacy lockfile without `agentTarget` updates Cursor dests.
 - `update` rewrites dests for the locked target and refreshes the index block when it changed. `remove` cannot delete `CLAUDE.md` / `AGENTS.md` / routers. `propose` maps a flat Claude skill dest to `agents/skills/<origin.path>` and does not include `CLAUDE.md`.
-- Catalog generate throws on wrong `category`. `validate-harness` tests use a temp lockfile, not `.cursor/` presence.
+- Catalog generate throws on wrong `metadata.category`. `validate-harness` tests use a temp lockfile, not `.cursor/` presence.
 - Prior art: install apply/preview, `map-harness-paths`, `run-update`, `run-remove`, `run-propose`. No Clack. No real GitHub.
 
 ## Out of Scope
@@ -131,7 +131,7 @@ type CrucibleLockfile = {
 ## Further Notes
 
 - Seam: one `agentTarget` + dest/rewrite functions used by install, update, remove, propose, and catalog third-party dest. Preview/hash/lockfile stay shared.
-- Trade-off: Claude flattening drops category folders on disk; `category` on `SKILL.md` and catalog `phase` recover that for tools. Nested `.agents/skills` stays for Other because Codex/Cursor recurse.
+- Trade-off: Claude flattening drops category folders on disk; `metadata.category` on `SKILL.md` and catalog `phase` recover that for tools. Nested `.agents/skills` stays for Other because Codex/Cursor recurse.
 - Trade-off: a marked block in `AGENTS.md` avoids clobbering Codex project instructions; adopt-then-inject is required when markers are missing.
 - Assumption: first-party skill `name` values stay unique (catalog generate already throws on duplicates), so Claude flatten cannot collide.
 - Assumption: the four rule names remain `project-context`, `style-context`, `clean-code`, `clean-workflow`.

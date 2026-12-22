@@ -1,12 +1,12 @@
 ---
 name: handoff
-category: documentation
 description: Compact the current conversation into a handoff document for another agent to pick up.
 disable-model-invocation: true
 metadata:
   version: "1.0.0"
   updated: "2026-12-09"
   dependencies: "specs-store, knowledge-store, context-store"
+  category: documentation
 ---
 
 Write a handoff document summarising the current conversation so a fresh agent can continue the work. Save to the temporary directory of the user's OS (`$TMPDIR`, else `/tmp`; `%TEMP%` on Windows) — not the current workspace.

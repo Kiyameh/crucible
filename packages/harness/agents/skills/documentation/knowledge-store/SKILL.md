@@ -1,11 +1,11 @@
 ---
 name: knowledge-store
-category: documentation
 description: "Repository storage adapter and format conventions for reading, creating, and updating docs/GLOSSARY.md and docs/adr/."
 metadata:
   version: "1.0.0"
   updated: "2026-12-19"
   dependencies: ""
+  category: documentation
 ---
 
 # Knowledge Store

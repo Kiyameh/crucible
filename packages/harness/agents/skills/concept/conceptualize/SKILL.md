@@ -1,12 +1,12 @@
 ---
 name: conceptualize
-category: concept
 description: Turn a vague idea into shared clarity, descending from macro decisions to spec-level detail in conversation.
 disable-model-invocation: true
 metadata:
   version: "1.0.0"
   updated: "2026-12-20"
   dependencies: "grill-me"
+  category: concept
 ---
 
 # Conceptualize

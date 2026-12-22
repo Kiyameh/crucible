@@ -1,10 +1,10 @@
 ---
 name: testing-astro-components
-category: stack
 description: Guía para testear componentes Astro aislados usando Vitest, renderAstro y Testing Library con enfoque user-first y accesible. Usar al escribir o revisar tests de componentes `.astro` que no son páginas completas.
 metadata:
   version: "1.0.0"
   updated: "2026-12-09"
+  category: stack
 ---
 
 # Testing de Componentes Astro (testing-astro-components)

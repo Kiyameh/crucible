@@ -1,12 +1,12 @@
 ---
 name: audit-testing
-category: validation
 description: "Audit existing or newly written tests for fragility, anti-patterns, and missing seam coverage against testing-best-practices."
 disable-model-invocation: true
 metadata:
   version: "1.0.0"
   updated: "2026-12-20"
   dependencies: "testing-best-practices, context-store, specs-store, knowledge-store"
+  category: validation
 ---
 
 # Audit Testing

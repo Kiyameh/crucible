@@ -1,12 +1,12 @@
 ---
 name: to-knowledge
-category: concept
 description: Store domain vocabulary or architectural decisions from the conversation into docs/ via knowledge-store.
 disable-model-invocation: true
 metadata:
   version: "1.0.0"
   updated: "2026-12-20"
   dependencies: "knowledge-store"
+  category: concept
 ---
 
 # To Knowledge

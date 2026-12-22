@@ -1,11 +1,11 @@
 ---
 name: accessibility-guidelines
-category: core
 description: Lightweight guide for reviewing web accessibility (WCAG AA) during interface development. Use when designing or modifying components/pages, forms, navigation, modals, and any UI interaction
 metadata:
   version: "1.0.0"
   updated: "2026-12-09"
   dependencies: ""
+  category: core
 ---
 
 # Web Accessibility (A11y)
