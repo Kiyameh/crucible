@@ -1,6 +1,6 @@
 {
   "name": "@kiyameh/crucible-cli",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Crucible CLI — install the Crucible agent harness into a project.",
   "type": "module",
   "main": "./dist/index.js",
@@ -28,7 +28,7 @@
   "license": "MIT",
   "harnessRef": {
     "remote": "https://github.com/Kiyameh/crucible.git",
-    "ref": "08bb2e7574169a4125b0a68a22c68a2755735355",
+    "ref": "f0cfad2dba9fdf4ca9eaabdf3c47b203e152c03d",
     "path": "packages/harness"
   },
   "devDependencies": {
