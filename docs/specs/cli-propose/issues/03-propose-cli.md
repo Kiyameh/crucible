@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: done
 Category: enhancement
 Spec: ../spec.md
 
@@ -35,3 +35,5 @@ Expose `crucible-cli propose` as a wizard/flag command that confirms the snapsho
 - Unknown names warn and skip, same as update/remove.
 
 ## Comments
+
+- 2026-12-22: `crucible-cli propose` wired through parse-args, command menu, USAGE, setup-harness, README. TTY uses `selectPropose`/`confirmPropose`. Non-TTY `--skills`/`--rules` + `--yes`. Runner injected as `runPropose` / `openPullRequest`.

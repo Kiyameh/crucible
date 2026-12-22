@@ -2,7 +2,7 @@
 name: setup-harness
 description: Bootstrap a project harness from the public Crucible CLI. Use when starting a project, installing crucible skills, or running the harness setup wizard.
 metadata:
-  version: "1.9.0"
+  version: "1.10.0"
   updated: "2026-12-22"
   dependencies: ""
 ---
@@ -44,6 +44,12 @@ npx --yes @kiyameh/crucible-cli remove --skills conceptualize --yes --target <pr
 npx --yes @kiyameh/crucible-cli remove --all --yes --target <project-root>
 ```
 
+To open a GitHub pull request with local own or inspired skill/rule edits, run `propose`. Docs and third-party skills are excluded. Requires `gh` on PATH and an authenticated `gh` session. Non-TTY needs `--skills` and/or `--rules` plus `--yes`. `--yes` is invalid on a TTY. Success prints the PR URL.
+
+```bash
+npx --yes @kiyameh/crucible-cli propose --skills conceptualize --rules clean-code --yes --target <project-root>
+```
+
 If the person asked for White Room (the local dashboard), install it with a second command. It replaces `<target>/.crucible/` entirely and does not write a lockfile.
 
 ```bash
@@ -54,7 +60,7 @@ From a local checkout: `cd packages/white-room` then `npx tsx src/cli.ts --targe
 
 Unreleased git fallback (not the default): `npx --yes github:Kiyameh/crucible#path:packages/cli` and `npx --yes github:Kiyameh/crucible#path:packages/white-room`.
 
-Flags (Crucible CLI): `--target` (default cwd), `--skills`, `--technologies`, `--rules`, `--docs`, `--all` (`update`: hash mismatches; `remove`: removable except routers), `--yes` (non-TTY apply only), `--help`. `--source` and `--catalog` are optional local/dev overrides, not the default path. There is no `--studio`. `propose` is not this command.
+Flags (Crucible CLI): `--target` (default cwd), `--skills`, `--technologies`, `--rules`, `--docs`, `--all` (`update`: hash mismatches; `remove`: removable except routers), `--yes` (non-TTY apply only), `--help`. `--source` and `--catalog` are optional local/dev overrides, not the default path. There is no `--studio`. Commands: `install`, `update`, `remove`, `propose`.
 
 ## 1. Target
 
@@ -66,7 +72,7 @@ Done when the target project root is known.
 
 If the session is non-TTY, or the user already passed selection flags, run the non-interactive Crucible CLI command.
 
-Otherwise run `npx --yes @kiyameh/crucible-cli` in the target project's own terminal so the person can use the keyboard menu (arrows, space, enter). With no subcommand, the menu lists `install`, `update`, and `remove`. Install phases include config, tools, documentation, core, Concept, Design, Development, Stack (by technology, filterable), Content, Validation, Distribution. Empty phases are skipped. Optional rules: `clean-code` and `clean-workflow`. Context docs: one filterable list of `docs/context` files (`domain/filename`). Do not run that unflagged command from an agent session.
+Otherwise run `npx --yes @kiyameh/crucible-cli` in the target project's own terminal so the person can use the keyboard menu (arrows, space, enter). With no subcommand, the menu lists `install`, `update`, `remove`, and `propose`. Install phases include config, tools, documentation, core, Concept, Design, Development, Stack (by technology, filterable), Content, Validation, Distribution. Empty phases are skipped. Optional rules: `clean-code` and `clean-workflow`. Context docs: one filterable list of `docs/context` files (`domain/filename`). Do not run that unflagged command from an agent session.
 
 No skill installs unless selected or pulled as a dependency. Routers `project-context` and `style-context` always install. Unselected `docs/context` files are absent. GLOSSARY, adr, and specs are not part of this picker. Crucible CLI never creates, replaces, or deletes `.crucible/`.
 

@@ -70,12 +70,14 @@ test("parseArgs treats --rules and --docs as a non-interactive install", () => {
   assert.deepEqual(parsed.docs, ["ecosystem/repository", "styling/theme"]);
 });
 
-test("parseArgs selects update and remove from the first positional command", () => {
+test("parseArgs selects update, remove, and propose from the first positional command", () => {
   assert.equal(parseArgs(["update"]).command, "update");
   assert.equal(parseArgs(["update"]).interactive, true);
   assert.equal(parseArgs(["update"]).all, false);
   assert.equal(parseArgs(["remove", "--target", "/tmp/project"]).command, "remove");
   assert.equal(parseArgs(["remove"]).interactive, true);
+  assert.equal(parseArgs(["propose"]).command, "propose");
+  assert.equal(parseArgs(["propose"]).interactive, true);
 });
 
 test("parseArgs treats update/remove selection flags as non-interactive", () => {
@@ -90,6 +92,12 @@ test("parseArgs treats update/remove selection flags as non-interactive", () => 
   assert.equal(all.interactive, false);
   assert.equal(all.all, true);
   assert.equal(all.yes, true);
+
+  const propose = parseArgs(["propose", "--skills", "conceptualize", "--yes"]);
+  assert.equal(propose.command, "propose");
+  assert.equal(propose.interactive, false);
+  assert.equal(propose.yes, true);
+  assert.deepEqual(propose.skills, ["conceptualize"]);
 });
 
 test("parseArgs does not treat --all without a command as install", () => {
@@ -98,17 +106,15 @@ test("parseArgs does not treat --all without a command as install", () => {
   assert.equal(parsed.all, true);
 });
 
-test("parseArgs rejects unknown commands including propose", () => {
-  for (const command of ["propose", "bogus"]) {
-    assert.throws(
-      () => parseArgs([command]),
-      (error: unknown) => {
-        assert.equal(error instanceof UnknownCommandError, true);
-        assert.match(error instanceof Error ? error.message : "", new RegExp(command));
-        return true;
-      },
-    );
-  }
+test("parseArgs rejects unknown commands", () => {
+  assert.throws(
+    () => parseArgs(["bogus"]),
+    (error: unknown) => {
+      assert.equal(error instanceof UnknownCommandError, true);
+      assert.match(error instanceof Error ? error.message : "", /bogus/);
+      return true;
+    },
+  );
 });
 
 test("parseArgs does not treat help as an unknown command", () => {

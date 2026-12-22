@@ -1,8 +1,8 @@
 import { splitCsv } from "./split-csv.ts";
 
-export type CliCommand = "install" | "update" | "remove";
+export type CliCommand = "install" | "update" | "remove" | "propose";
 
-const CLI_COMMANDS = new Set<CliCommand>(["install", "update", "remove"]);
+const CLI_COMMANDS = new Set<CliCommand>(["install", "update", "remove", "propose"]);
 
 export class UnknownCommandError extends Error {
   readonly command: string;
@@ -50,7 +50,9 @@ export function parseArgs(argv: readonly string[]): ParsedCliArgs {
     rules,
     docs,
     interactive:
-      command === "update" || command === "remove" ? !hasMutationSelectionFlags : !hasInstallSelectionFlags,
+      command === "update" || command === "remove" || command === "propose"
+        ? !hasMutationSelectionFlags
+        : !hasInstallSelectionFlags,
     yes: flags.yes !== undefined,
     all: flags.all !== undefined,
     help,

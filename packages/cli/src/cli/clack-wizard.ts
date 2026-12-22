@@ -1,7 +1,7 @@
 import * as p from "@clack/prompts";
 import type { OrphanItem, PreviewPlanItem } from "../install/types.ts";
 import type { WizardSkill, WizardTechnology } from "./wizard-model.ts";
-import type { RemovableItem, WizardChoice, WizardRecap, WizardUi } from "./wizard-ui.ts";
+import type { ProposeWizardItem, RemovableItem, WizardChoice, WizardRecap, WizardUi } from "./wizard-ui.ts";
 
 export function createClackWizard(): WizardUi {
   return {
@@ -144,6 +144,31 @@ export function createClackWizard(): WizardUi {
       const value = await p.confirm({
         message: `Delete these paths?\n${dests.length > 0 ? dests.join("\n") : "(none)"}`,
         initialValue: false,
+      });
+      if (p.isCancel(value)) {
+        p.cancel("Setup cancelled");
+        return { cancelled: true };
+      }
+      return { cancelled: false, value };
+    },
+    async selectPropose(items: readonly ProposeWizardItem[], initial = []) {
+      return unwrapList(
+        await p.multiselect({
+          message: "Propose own and inspired skills and rules",
+          options: items.map((item) => ({
+            value: item.dest,
+            label: item.name,
+            hint: item.modified ? `modified ${item.dest}` : item.dest,
+          })),
+          required: false,
+          initialValues: [...initial],
+        }),
+      );
+    },
+    async confirmPropose(harnessPaths) {
+      const value = await p.confirm({
+        message: `Open a pull request with these paths?\n${harnessPaths.length > 0 ? harnessPaths.join("\n") : "(none)"}`,
+        initialValue: true,
       });
       if (p.isCancel(value)) {
         p.cancel("Setup cancelled");

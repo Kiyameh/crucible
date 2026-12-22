@@ -23,6 +23,14 @@ export interface RemovableItem {
   dest: string;
 }
 
+export interface ProposeWizardItem {
+  kind: "skill" | "rule";
+  name: string;
+  dest: string;
+  harnessPath: string;
+  modified: boolean;
+}
+
 export interface WizardUi {
   selectCommand?(options: readonly WizardCommandOption[]): Promise<WizardChoice<string>>;
   selectSkills(
@@ -47,6 +55,11 @@ export interface WizardUi {
     initial?: readonly string[],
   ): Promise<WizardChoice<string[]>>;
   confirmRemove?(dests: readonly string[]): Promise<WizardChoice<boolean>>;
+  selectPropose?(
+    items: readonly ProposeWizardItem[],
+    initial?: readonly string[],
+  ): Promise<WizardChoice<string[]>>;
+  confirmPropose?(harnessPaths: readonly string[]): Promise<WizardChoice<boolean>>;
   start?: () => void;
   finish?: (message: string) => void;
 }

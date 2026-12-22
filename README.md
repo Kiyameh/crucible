@@ -16,7 +16,7 @@ npx --yes @kiyameh/crucible-cli
 
 Crucible CLI no incluye el arnés en el tarball. Lee un `harnessRef` (remoto, SHA de commit y ruta `packages/harness`) y hace sparse-checkout de ese commit. En este checkout, usa el paquete hermano `packages/harness` sin red. `--source` apunta a la raíz del Harness (el directorio que contiene `agents/skills`).
 
-No hay categorías always-on de skills. En un terminal real, sin subcomando ni flags de selección, abre un menú de comandos (`install`, `update`, `remove`). Elegir `install` es lo mismo que `crucible-cli install`. Luego el menú por fases (flechas, espacio, enter; Stack se puede filtrar), incluidas config, tools, documentation y core. Rules opcionales: `clean-code` y `clean-workflow`. Docs: una lista filtrable de archivos en `docs/context` (`dominio/archivo`). Las fases vacías se omiten. Recap (elegidas vs dependencias) y confirmación antes de escribir.
+No hay categorías always-on de skills. En un terminal real, sin subcomando ni flags de selección, abre un menú de comandos (`install`, `update`, `remove`, `propose`). Elegir `install` es lo mismo que `crucible-cli install`. Luego el menú por fases (flechas, espacio, enter; Stack se puede filtrar), incluidas config, tools, documentation y core. Rules opcionales: `clean-code` y `clean-workflow`. Docs: una lista filtrable de archivos en `docs/context` (`dominio/archivo`). Las fases vacías se omiten. Recap (elegidas vs dependencias) y confirmación antes de escribir.
 
 Los routers `project-context` y `style-context` se instalan siempre. Un archivo de `docs/context` que no elijas no se crea. GLOSSARY, adr y specs no entran en este picker. Crucible CLI no crea, reemplaza ni borra `.crucible/`.
 
@@ -50,7 +50,15 @@ npx --yes @kiyameh/crucible-cli remove --all --yes
 
 `--all` en `remove` son todos los ítems borrables excepto los dos routers. En un TTY no hay nada preseleccionado; confirma las rutas antes de borrar.
 
-Éxito: exit 0 y `crucible-lock.json` en la raíz del destino. En modo no interactivo, ese JSON va por stdout. En el menú TTY, un resumen corto.
+Para abrir un pull request en el remoto canónico con skills/rules propias o inspired editadas en el destino (nunca docs ni third-party), hace falta `gh` autenticado:
+
+```bash
+npx --yes @kiyameh/crucible-cli propose --skills conceptualize --rules clean-code --yes
+```
+
+En un TTY, `propose` lista los ítems own/inspired y marca `modified` si el hash local no coincide con el lockfile. Sin TTY hay que pasar `--skills` y/o `--rules` más `--yes`. `--yes` solo vale sin TTY. El comando clona Crucible en un temporal, no toca el lockfile del destino y escribe la URL del PR.
+
+Éxito: exit 0 y `crucible-lock.json` en la raíz del destino. En modo no interactivo, ese JSON va por stdout (`propose` imprime la URL del PR). En el menú TTY, un resumen corto.
 
 En un checkout local de Crucible:
 
@@ -83,7 +91,7 @@ node .crucible/serve.mjs
 
 ### setup-harness
 
-Usa `/setup-harness` al iniciar un proyecto. En un terminal real, el comando sin subcomando abre el menú (`install`, `update`, `remove`). Un agente pasa `--skills`, `--technologies`, `--rules` y/o `--docs`, y `--yes` si hay que pisar skills o rules. Para refrescar: `update --all --yes` o nombres con `--skills`/`--rules`. Para borrar: `remove --skills` / `--rules` / `--all` más `--yes`. Si piden el dashboard, usa el comando White Room.
+Usa `/setup-harness` al iniciar un proyecto. En un terminal real, el comando sin subcomando abre el menú (`install`, `update`, `remove`, `propose`). Un agente pasa `--skills`, `--technologies`, `--rules` y/o `--docs`, y `--yes` si hay que pisar skills o rules. Para refrescar: `update --all --yes` o nombres con `--skills`/`--rules`. Para borrar: `remove --skills` / `--rules` / `--all` más `--yes`. Para proponer cambios al Harness: `propose --skills` / `--rules` más `--yes` (hace falta `gh`). Si piden el dashboard, usa el comando White Room.
 
 ### validate-harness
 

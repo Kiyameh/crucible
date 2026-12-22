@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: done
 Category: enhancement
 Spec: ../spec.md
 
@@ -33,3 +33,5 @@ Map selected own/inspired destination skills and rules onto `packages/harness/ag
 - Fixtures: write a lockfile with mixed origins.
 
 ## Comments
+
+- 2026-12-22: Mapper in `packages/cli/src/propose/map-harness-paths.ts`. Own/inspired lockfile records only (no catalog-orphan dests without a lockfile row). `modified` is local `contentHash` vs lockfile. Missing mapped path in an optional upstream tree is `addition`.

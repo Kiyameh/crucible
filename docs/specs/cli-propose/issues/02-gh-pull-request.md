@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: done
 Category: enhancement
 Spec: ../spec.md
 
@@ -32,3 +32,5 @@ Copy mapped files into a temp clone and open one `gh` pull request against `main
 - Fork vs direct push: if tests cannot distinguish, assert that `gh` is used for PR creation (`gh pr create`) which handles fork workflow; do not implement a hand-rolled token API.
 
 ## Comments
+
+- 2026-12-22: `openProposePullRequest` injects `spawnSync` for git/`gh`. Checks `gh --version` then `gh auth status` before clone. Push to origin, else `gh repo fork` + push to `fork`. Always `gh pr create --base main`. Temp dir removed in `finally`.
