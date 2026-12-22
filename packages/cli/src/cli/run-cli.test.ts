@@ -36,6 +36,12 @@ function unusedWizard(): WizardUi {
     async selectTechnologies() {
       throw new Error("wizard should not run");
     },
+    async selectRules() {
+      throw new Error("wizard should not run");
+    },
+    async selectDocs() {
+      throw new Error("wizard should not run");
+    },
     async confirm() {
       throw new Error("wizard should not run");
     },
@@ -81,6 +87,8 @@ test("runCli --help prints usage and does not install", async () => {
   assert.equal(stdout.includes("propose"), false);
   assert.match(stdout, /--skills/);
   assert.match(stdout, /--technologies/);
+  assert.match(stdout, /--rules/);
+  assert.match(stdout, /--docs/);
   assert.match(stdout, /--yes/);
   assert.equal(stdout.includes("--studio"), false);
   assert.match(stdout, /TTY/);
@@ -91,12 +99,38 @@ test("runCli --help prints usage and does not install", async () => {
   assert.match(stdout, /Node 20/i);
 });
 
-test("runCli --yes passes skipConfirm to setup", async () => {
+test("runCli --yes on a TTY errors and does not open preview", async () => {
+  let ranSetup = false;
+  await assert.rejects(
+    () =>
+      runCli({
+        argv: ["install", "--yes"],
+        packageRoot: "/tmp/crucible-cli",
+        isTty: true,
+        stdout: { write() {} },
+        defaultCatalogUrl: "https://example.test/catalog.json",
+        loadCatalog: async () => emptyCatalog,
+        runSetup: async () => {
+          ranSetup = true;
+          return emptyResult;
+        },
+        createFetcher: () => unusedFetcher,
+        wizard: unusedWizard(),
+        warn: () => undefined,
+        ensureGit: () => undefined,
+        cloneSource: () => "/tmp/template",
+      }),
+    /--yes is only valid without a TTY/,
+  );
+  assert.equal(ranSetup, false);
+});
+
+test("runCli --yes on non-TTY passes yes to setup", async () => {
   let received: RunSetupInput | undefined;
   await runCli({
-    argv: ["install", "--yes"],
+    argv: ["--skills", "conceptualize", "--yes"],
     packageRoot: "/tmp/crucible-cli",
-    isTty: true,
+    isTty: false,
     stdout: { write() {} },
     defaultCatalogUrl: "https://example.test/catalog.json",
     loadCatalog: async () => emptyCatalog,
@@ -110,9 +144,32 @@ test("runCli --yes passes skipConfirm to setup", async () => {
     ensureGit: () => undefined,
     cloneSource: () => "/tmp/template",
   });
-  assert.equal(received?.skipConfirm, true);
-  assert.equal(received?.interactive, true);
+  assert.equal(received?.yes, true);
+  assert.equal(received?.interactive, false);
   assert.equal("installStudio" in (received ?? {}), false);
+});
+
+test("runCli passes --rules and --docs to setup", async () => {
+  let received: RunSetupInput | undefined;
+  await runCli({
+    argv: ["--skills", "conceptualize", "--rules", "clean-code", "--docs", "styling/theme"],
+    packageRoot: "/tmp/crucible-cli",
+    isTty: false,
+    stdout: { write() {} },
+    defaultCatalogUrl: "https://example.test/catalog.json",
+    loadCatalog: async () => emptyCatalog,
+    runSetup: async (input) => {
+      received = input;
+      return emptyResult;
+    },
+    createFetcher: () => unusedFetcher,
+    wizard: unusedWizard(),
+    warn: () => undefined,
+    ensureGit: () => undefined,
+    cloneSource: () => "/tmp/template",
+  });
+  assert.deepEqual(received?.rules, ["clean-code"]);
+  assert.deepEqual(received?.docs, ["styling/theme"]);
 });
 
 test("runCli uses the sibling harness and passes package version to setup", async () => {
@@ -202,10 +259,12 @@ test("runCli interactive success uses the wizard summary instead of stdout JSON"
         catalogVersion: "1",
         installed: [
           {
+            kind: "skill",
             name: "setup-harness",
             origin: "own",
             pin: null,
             dest: ".cursor/skills/config/setup-harness",
+            contentHash: "aa",
           },
         ],
         failed: [],
@@ -223,7 +282,7 @@ test("runCli interactive success uses the wizard summary instead of stdout JSON"
     cloneSource: () => "/tmp/template",
   });
   assert.equal(stdout, "");
-  assert.match(finished ?? "", /Installed 1 skill/);
+  assert.match(finished ?? "", /Installed 1 item/);
   assert.match(finished ?? "", /crucible-lock.json/);
   assert.equal((finished ?? "").includes("Studio"), false);
 });
@@ -431,7 +490,7 @@ test("formatInteractiveSummary mentions failed fetches", () => {
     },
     "/tmp/project",
   );
-  assert.match(summary, /Installed 0 skills/);
+  assert.match(summary, /Installed 0 items/);
   assert.match(summary, /1 failed fetch/);
   assert.match(summary, /\/tmp\/project\/crucible-lock.json/);
   assert.equal(summary.includes("Studio"), false);

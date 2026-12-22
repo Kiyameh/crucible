@@ -4,4 +4,4 @@
 
 **Install White Room:** `npx --yes @kiyameh/crucible-white-room`. Local: `npx tsx src/cli.ts --target <project>` from `packages/white-room`. Git: `npx --yes github:Kiyameh/crucible#path:packages/white-room`. Serve: `node .crucible/serve.mjs`. White Room does not start the server.
 
-**No TTY:** Pass `--skills` and/or `--technologies` to Crucible CLI. Do not drive the keyboard menu. There is no Crucible CLI `--studio` flag.
+**No TTY:** Pass at least one of `--skills`, `--technologies`, `--rules`, or `--docs` to Crucible CLI. Add `--yes` only to overwrite existing skills/rules (invalid on a TTY). Do not drive the keyboard menu. There is no Crucible CLI `--studio` flag.

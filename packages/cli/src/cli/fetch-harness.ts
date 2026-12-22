@@ -6,7 +6,6 @@ import { TEMPLATE_SKILLS } from "../template-layout.ts";
 
 export const CRUCIBLE_REMOTE = "https://github.com/Kiyameh/crucible.git";
 export const DEFAULT_HARNESS_PATH = "packages/harness";
-export const DEFAULT_HARNESS_REF = "main";
 
 const GIT_TIMEOUT_MS = 120_000;
 
@@ -30,32 +29,28 @@ export function readHarnessRef(packageRoot: string): HarnessRef {
   if (!isRecord(raw) || typeof raw.remote !== "string" || typeof raw.ref !== "string" || typeof raw.path !== "string") {
     throw new Error("CLI package.json is missing a valid harnessRef");
   }
+  if (raw.ref.trim() === "") {
+    throw new Error("CLI package.json harnessRef.ref must be a non-empty git SHA");
+  }
   return { remote: raw.remote, ref: raw.ref, path: raw.path };
 }
 
-export function fetchHarness(options?: {
+export function fetchHarness(options: {
   remote?: string;
-  ref?: string;
+  ref: string;
   path?: string;
   spawnSync?: SpawnSyncFn;
 }): FetchedHarness {
-  const spawn = options?.spawnSync ?? spawnSync;
-  const remote = options?.remote ?? CRUCIBLE_REMOTE;
-  const ref = options?.ref ?? DEFAULT_HARNESS_REF;
-  const harnessPath = options?.path ?? DEFAULT_HARNESS_PATH;
+  const spawn = options.spawnSync ?? spawnSync;
+  const remote = options.remote ?? CRUCIBLE_REMOTE;
+  const ref = options.ref;
+  const harnessPath = options.path ?? DEFAULT_HARNESS_PATH;
   const workspace = mkdtempSync(path.join(tmpdir(), "crucible-harness-"));
   try {
-    runGit(spawn, [
-      "clone",
-      "--depth",
-      "1",
-      "--filter=blob:none",
-      "--sparse",
-      "--branch",
-      ref,
-      remote,
-      workspace,
-    ]);
+    // Clone without --branch: git clone --branch does not accept arbitrary SHAs.
+    runGit(spawn, ["clone", "--filter=blob:none", "--sparse", remote, workspace]);
+    runGit(spawn, ["-C", workspace, "fetch", "--depth", "1", "origin", ref]);
+    runGit(spawn, ["-C", workspace, "checkout", "--detach", ref]);
     runGit(spawn, ["-C", workspace, "sparse-checkout", "set", harnessPath]);
   } catch (error) {
     rmSync(workspace, { recursive: true, force: true });

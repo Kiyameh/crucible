@@ -42,4 +42,5 @@ test("CLI package.json publishes as @kiyameh/crucible-cli with bin crucible-cli"
   assert.deepEqual(manifest.files, ["dist", "catalog"]);
   assert.equal(manifest.harnessRef?.path, "packages/harness");
   assert.equal(manifest.harnessRef?.remote.includes("Kiyameh/crucible"), true);
+  assert.match(manifest.harnessRef?.ref ?? "", /^[0-9a-f]{40}$/);
 });

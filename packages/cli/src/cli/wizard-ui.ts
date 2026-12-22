@@ -1,8 +1,12 @@
-import type { WizardSkill, WizardTechnology } from "./wizard-model.ts";
+import type { OrphanItem, PreviewDecision, PreviewPlanItem } from "../install/types.ts";
+import type { WizardDoc, WizardRule, WizardSkill, WizardTechnology } from "./wizard-model.ts";
 
 export interface WizardRecap {
-  skills: readonly string[];
+  pickedSkills: readonly string[];
+  pulledSkills: readonly string[];
   technologies: readonly string[];
+  rules: readonly string[];
+  docs: readonly string[];
 }
 
 export type WizardChoice<T> = { cancelled: true } | { cancelled: false; value: T };
@@ -18,9 +22,20 @@ export interface WizardUi {
   selectSkills(
     phaseId: string,
     options: readonly WizardSkill[],
+    initial?: readonly string[],
   ): Promise<WizardChoice<string[]>>;
-  selectTechnologies(options: readonly WizardTechnology[]): Promise<WizardChoice<string[]>>;
+  selectTechnologies(
+    options: readonly WizardTechnology[],
+    initial?: readonly string[],
+  ): Promise<WizardChoice<string[]>>;
+  selectRules(
+    options: readonly WizardRule[],
+    initial?: readonly string[],
+  ): Promise<WizardChoice<string[]>>;
+  selectDocs(options: readonly WizardDoc[], initial?: readonly string[]): Promise<WizardChoice<string[]>>;
   confirm(recap: WizardRecap): Promise<WizardChoice<boolean>>;
+  reviewPlan?(items: readonly PreviewPlanItem[]): Promise<WizardChoice<PreviewDecision>>;
+  adoptOrphans?(orphans: readonly OrphanItem[]): Promise<WizardChoice<"adopt" | "leave">>;
   start?: () => void;
   finish?: (message: string) => void;
 }

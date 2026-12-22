@@ -4,9 +4,11 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { generateCatalog } from "../catalog/generate-catalog.ts";
-import type { CrucibleCatalog, ThirdPartyStub } from "../catalog/types.ts";
+import { SetupCancelled } from "../cli/wizard-ui.ts";
+import { contentHashForPath } from "./content-hash.ts";
 import { installHarness } from "./install-harness.ts";
-import type { ThirdPartyFetcher } from "./types.ts";
+import type { CrucibleCatalog, ThirdPartyStub } from "../catalog/types.ts";
+import type { CrucibleLockfile, PreviewPort, ThirdPartyFetcher } from "./types.ts";
 
 function writeSkill(root: string, relativeDir: string, name: string, body: string, dependencies = ""): void {
   const dir = path.join(root, "agents", "skills", relativeDir);
@@ -30,8 +32,13 @@ function fixtureSource(): { sourceRoot: string; catalog: CrucibleCatalog; stub: 
   writeSkill(sourceRoot, "concept/conceptualize", "conceptualize", "own conceptualize", "domain-modeling");
   writeSkill(sourceRoot, "design/domain-modeling", "domain-modeling", "own domain");
   writeSkill(sourceRoot, "stack/css/css-conventions", "css-conventions", "own css");
+  writeFile(sourceRoot, "agents/rules/project-context.mdc", "router-project");
+  writeFile(sourceRoot, "agents/rules/style-context.mdc", "router-style");
   writeFile(sourceRoot, "agents/rules/clean-code.mdc", "rule-from-source");
+  writeFile(sourceRoot, "agents/rules/clean-workflow.mdc", "rule-workflow");
   writeFile(sourceRoot, "docs/GLOSSARY.md", "docs-from-source");
+  writeFile(sourceRoot, "docs/context/ecosystem/repository.md", "repo-doc");
+  writeFile(sourceRoot, "docs/context/styling/theme.md", "theme-doc");
   const stub: ThirdPartyStub = {
     name: "firebase-basics",
     description: "Official Firebase.",
@@ -50,7 +57,72 @@ function fixtureSource(): { sourceRoot: string; catalog: CrucibleCatalog; stub: 
   return { sourceRoot, catalog, stub };
 }
 
-test("installHarness copies always-on skills, rules, and docs without cloning the repo", async () => {
+const neverFetch: ThirdPartyFetcher = {
+  async fetchSkill() {
+    throw new Error("third-party fetch should not run");
+  },
+};
+
+function acceptPreview(): PreviewPort {
+  return {
+    async reviewPlan(items) {
+      return {
+        cancelled: false,
+        value: {
+          accepted: true,
+          selected: items.filter((item) => item.status === "changed").map((item) => item.dest),
+        },
+      };
+    },
+  };
+}
+
+function declinePreview(): PreviewPort {
+  return {
+    async reviewPlan() {
+      return { cancelled: false, value: { accepted: false, selected: [] } };
+    },
+  };
+}
+
+function readLock(dest: string): CrucibleLockfile {
+  return JSON.parse(readFileSync(path.join(dest, "crucible-lock.json"), "utf8")) as CrucibleLockfile;
+}
+
+test("installHarness without selection copies routers only, not always-on skills or unselected docs", async () => {
+  const { sourceRoot, catalog } = fixtureSource();
+  const dest = mkdtempSync(path.join(tmpdir(), "crucible-dest-"));
+  try {
+    const result = await installHarness({
+      cwd: dest,
+      catalog,
+      sourceRoot,
+      skills: [],
+      technologies: [],
+      fetcher: neverFetch,
+      sourceRevision: "abc123",
+    });
+    assert.equal(fileExists(dest, ".cursor/skills/config/setup-harness/SKILL.md"), false);
+    assert.equal(fileExists(dest, ".cursor/skills/tools/wait-what/SKILL.md"), false);
+    assert.equal(readFileSync(path.join(dest, ".cursor/rules/project-context.mdc"), "utf8"), "router-project");
+    assert.equal(readFileSync(path.join(dest, ".cursor/rules/style-context.mdc"), "utf8"), "router-style");
+    assert.equal(fileExists(dest, ".cursor/rules/clean-code.mdc"), false);
+    assert.equal(fileExists(dest, "docs/GLOSSARY.md"), false);
+    assert.equal(fileExists(dest, "docs/context/ecosystem/repository.md"), false);
+    assert.equal(fileExists(dest, "docs/context/styling"), false);
+    const kinds = result.lockfile.installed.map((item) => item.kind);
+    assert.deepEqual(new Set(kinds), new Set(["rule"]));
+    const project = result.lockfile.installed.find((item) => item.name === "project-context");
+    assert.equal(project?.kind, "rule");
+    assert.equal(project?.pin, "abc123");
+    assert.equal(project?.contentHash, contentHashForPath(path.join(dest, ".cursor/rules/project-context.mdc")));
+  } finally {
+    rmSync(sourceRoot, { recursive: true, force: true });
+    rmSync(dest, { recursive: true, force: true });
+  }
+});
+
+test("installHarness writes selected skills, optional rules, and docs plus routers", async () => {
   const { sourceRoot, catalog } = fixtureSource();
   const dest = mkdtempSync(path.join(tmpdir(), "crucible-dest-"));
   try {
@@ -58,22 +130,26 @@ test("installHarness copies always-on skills, rules, and docs without cloning th
       cwd: dest,
       catalog,
       sourceRoot,
-      skills: [],
+      skills: ["conceptualize"],
       technologies: [],
+      rules: ["clean-code"],
+      docs: ["ecosystem/repository"],
       fetcher: neverFetch,
+      sourceRevision: "abc123",
     });
-    assert.equal(
-      readFileSync(path.join(dest, ".cursor/skills/config/setup-harness/SKILL.md"), "utf8").includes("always-on config"),
-      true,
-    );
-    assert.equal(
-      readFileSync(path.join(dest, ".cursor/skills/tools/wait-what/SKILL.md"), "utf8").includes("inspired wait-what"),
-      true,
-    );
-    assert.equal(fileExists(dest, ".cursor/skills/concept/conceptualize/SKILL.md"), false);
-    assert.equal(fileExists(dest, ".cursor/skills/design/domain-modeling/SKILL.md"), false);
+    assert.equal(fileExists(dest, ".cursor/skills/concept/conceptualize/SKILL.md"), true);
+    assert.equal(fileExists(dest, ".cursor/skills/design/domain-modeling/SKILL.md"), true);
+    assert.equal(fileExists(dest, ".cursor/skills/config/setup-harness/SKILL.md"), false);
     assert.equal(readFileSync(path.join(dest, ".cursor/rules/clean-code.mdc"), "utf8"), "rule-from-source");
-    assert.equal(readFileSync(path.join(dest, "docs/GLOSSARY.md"), "utf8"), "docs-from-source");
+    assert.equal(fileExists(dest, ".cursor/rules/clean-workflow.mdc"), false);
+    assert.equal(readFileSync(path.join(dest, "docs/context/ecosystem/repository.md"), "utf8"), "repo-doc");
+    assert.equal(fileExists(dest, "docs/context/styling/theme.md"), false);
+    assert.equal(existsSync(path.join(dest, "docs/context/styling")), false);
+    const lockfile = readLock(dest);
+    assert.equal(lockfile.installed.some((item) => item.kind === "skill" && item.name === "conceptualize"), true);
+    assert.equal(lockfile.installed.some((item) => item.kind === "rule" && item.name === "clean-code"), true);
+    assert.equal(lockfile.installed.some((item) => item.kind === "doc" && item.name === "ecosystem/repository"), true);
+    assert.equal(lockfile.installed.some((item) => item.name === "setup-harness"), false);
   } finally {
     rmSync(sourceRoot, { recursive: true, force: true });
     rmSync(dest, { recursive: true, force: true });
@@ -107,12 +183,10 @@ test("installHarness fetches third-party skills at the pinned remote and never c
     );
     assert.equal(installed.includes("upstream pin"), true);
     assert.equal(installed.includes("stale local fork"), false);
-    const lockfile = JSON.parse(readFileSync(path.join(dest, "crucible-lock.json"), "utf8")) as {
-      installed: Array<{ name: string; origin: string; pin: string | null }>;
-    };
-    const entry = lockfile.installed.find((item) => item.name === "firebase-basics");
+    const entry = readLock(dest).installed.find((item) => item.name === "firebase-basics");
     assert.equal(entry?.origin, "third_party");
     assert.equal(entry?.pin, "deadbeef");
+    assert.equal(entry?.kind, "skill");
   } finally {
     rmSync(sourceRoot, { recursive: true, force: true });
     rmSync(dest, { recursive: true, force: true });
@@ -141,9 +215,7 @@ test("installHarness warns, continues, and records failed third-party fetches", 
     assert.equal(fileExists(dest, ".cursor/skills/concept/conceptualize/SKILL.md"), true);
     assert.equal(fileExists(dest, ".cursor/skills/stack/firebase/firebase-basics/SKILL.md"), false);
     assert.equal(warnings.some((message) => message.includes("firebase-basics")), true);
-    const lockfile = JSON.parse(readFileSync(path.join(dest, "crucible-lock.json"), "utf8")) as {
-      failed: Array<{ name: string; error: string }>;
-    };
+    const lockfile = readLock(dest);
     assert.equal(lockfile.failed[0]?.name, "firebase-basics");
     assert.equal(lockfile.failed[0]?.error.includes("remote unavailable"), true);
   } finally {
@@ -152,41 +224,133 @@ test("installHarness warns, continues, and records failed third-party fetches", 
   }
 });
 
-const neverFetch: ThirdPartyFetcher = {
-  async fetchSkill() {
-    throw new Error("third-party fetch should not run");
-  },
-};
-
-test("installHarness replaces existing skill dirs and skips existing rules and docs", async () => {
+test("installHarness decline of preview writes nothing to an existing skill", async () => {
   const { sourceRoot, catalog } = fixtureSource();
   const dest = mkdtempSync(path.join(tmpdir(), "crucible-dest-"));
   try {
-    writeFile(dest, ".cursor/skills/config/setup-harness/SKILL.md", "old-skill");
-    writeFile(dest, ".cursor/rules/clean-code.mdc", "project-rule");
-    writeFile(dest, "docs/GLOSSARY.md", "project-docs");
+    writeFile(dest, ".cursor/skills/concept/conceptualize/SKILL.md", "old-skill");
+    await assert.rejects(
+      () =>
+        installHarness({
+          cwd: dest,
+          catalog,
+          sourceRoot,
+          skills: ["conceptualize"],
+          technologies: [],
+          fetcher: neverFetch,
+          isTty: true,
+          preview: declinePreview(),
+        }),
+      (error: unknown) => error instanceof SetupCancelled && error.reason === "declined",
+    );
+    assert.equal(readFileSync(path.join(dest, ".cursor/skills/concept/conceptualize/SKILL.md"), "utf8"), "old-skill");
+    assert.equal(fileExists(dest, "crucible-lock.json"), false);
+  } finally {
+    rmSync(sourceRoot, { recursive: true, force: true });
+    rmSync(dest, { recursive: true, force: true });
+  }
+});
+
+test("installHarness accept of preview replaces an existing skill and updates contentHash", async () => {
+  const { sourceRoot, catalog } = fixtureSource();
+  const dest = mkdtempSync(path.join(tmpdir(), "crucible-dest-"));
+  try {
+    writeFile(dest, ".cursor/skills/concept/conceptualize/SKILL.md", "old-skill");
     await installHarness({
       cwd: dest,
       catalog,
       sourceRoot,
       skills: ["conceptualize"],
-      technologies: ["css"],
+      technologies: [],
+      fetcher: neverFetch,
+      isTty: true,
+      preview: acceptPreview(),
+    });
+    const destFile = path.join(dest, ".cursor/skills/concept/conceptualize/SKILL.md");
+    assert.equal(readFileSync(destFile, "utf8").includes("own conceptualize"), true);
+    const entry = readLock(dest).installed.find((item) => item.name === "conceptualize");
+    assert.equal(entry?.contentHash, contentHashForPath(path.dirname(destFile)));
+  } finally {
+    rmSync(sourceRoot, { recursive: true, force: true });
+    rmSync(dest, { recursive: true, force: true });
+  }
+});
+
+test("installHarness keeps non-empty selected docs and fills empty ones", async () => {
+  const { sourceRoot, catalog } = fixtureSource();
+  const dest = mkdtempSync(path.join(tmpdir(), "crucible-dest-"));
+  try {
+    writeFile(dest, "docs/context/ecosystem/repository.md", "project-docs");
+    writeFile(dest, "docs/context/styling/theme.md", "");
+    await installHarness({
+      cwd: dest,
+      catalog,
+      sourceRoot,
+      skills: [],
+      technologies: [],
+      docs: ["ecosystem/repository", "styling/theme"],
       fetcher: neverFetch,
     });
-    assert.equal(
-      readFileSync(path.join(dest, ".cursor/skills/config/setup-harness/SKILL.md"), "utf8").includes("always-on config"),
-      true,
+    assert.equal(readFileSync(path.join(dest, "docs/context/ecosystem/repository.md"), "utf8"), "project-docs");
+    assert.equal(readFileSync(path.join(dest, "docs/context/styling/theme.md"), "utf8"), "theme-doc");
+  } finally {
+    rmSync(sourceRoot, { recursive: true, force: true });
+    rmSync(dest, { recursive: true, force: true });
+  }
+});
+
+test("installHarness leaves an unchecked previously installed skill on disk and in the lockfile", async () => {
+  const { sourceRoot, catalog } = fixtureSource();
+  const dest = mkdtempSync(path.join(tmpdir(), "crucible-dest-"));
+  try {
+    const first = await installHarness({
+      cwd: dest,
+      catalog,
+      sourceRoot,
+      skills: ["conceptualize"],
+      technologies: [],
+      fetcher: neverFetch,
+    });
+    await installHarness({
+      cwd: dest,
+      catalog,
+      sourceRoot,
+      skills: [],
+      technologies: ["css"],
+      fetcher: neverFetch,
+      previousLockfile: first.lockfile,
+    });
+    assert.equal(fileExists(dest, ".cursor/skills/concept/conceptualize/SKILL.md"), true);
+    assert.equal(fileExists(dest, ".cursor/skills/stack/css/css-conventions/SKILL.md"), true);
+    const lockfile = readLock(dest);
+    assert.equal(lockfile.installed.some((item) => item.name === "conceptualize"), true);
+    assert.equal(lockfile.installed.some((item) => item.name === "css-conventions"), true);
+  } finally {
+    rmSync(sourceRoot, { recursive: true, force: true });
+    rmSync(dest, { recursive: true, force: true });
+  }
+});
+
+test("installHarness non-TTY overwrite without --yes writes nothing", async () => {
+  const { sourceRoot, catalog } = fixtureSource();
+  const dest = mkdtempSync(path.join(tmpdir(), "crucible-dest-"));
+  try {
+    writeFile(dest, ".cursor/skills/concept/conceptualize/SKILL.md", "old-skill");
+    await assert.rejects(
+      () =>
+        installHarness({
+          cwd: dest,
+          catalog,
+          sourceRoot,
+          skills: ["conceptualize"],
+          technologies: [],
+          fetcher: neverFetch,
+          isTty: false,
+        }),
+      /--yes/,
     );
-    assert.equal(
-      readFileSync(path.join(dest, ".cursor/skills/concept/conceptualize/SKILL.md"), "utf8").includes("own conceptualize"),
-      true,
-    );
-    assert.equal(
-      readFileSync(path.join(dest, ".cursor/skills/stack/css/css-conventions/SKILL.md"), "utf8").includes("own css"),
-      true,
-    );
-    assert.equal(readFileSync(path.join(dest, ".cursor/rules/clean-code.mdc"), "utf8"), "project-rule");
-    assert.equal(readFileSync(path.join(dest, "docs/GLOSSARY.md"), "utf8"), "project-docs");
+    assert.equal(readFileSync(path.join(dest, ".cursor/skills/concept/conceptualize/SKILL.md"), "utf8"), "old-skill");
+    assert.equal(fileExists(dest, "crucible-lock.json"), false);
   } finally {
     rmSync(sourceRoot, { recursive: true, force: true });
     rmSync(dest, { recursive: true, force: true });
@@ -259,19 +423,16 @@ test("installHarness writes lockfile fields for copied skills", async () => {
       technologies: [],
       fetcher: neverFetch,
     });
-    const lockfile = JSON.parse(readFileSync(path.join(dest, "crucible-lock.json"), "utf8")) as {
-      catalogVersion: string;
-      installed: Array<{ name: string; origin: string; pin: string | null; dest: string }>;
-      failed: unknown[];
-    };
+    const lockfile = readLock(dest);
     assert.equal(lockfile.catalogVersion, catalog.version);
     const conceptualize = lockfile.installed.find((entry) => entry.name === "conceptualize");
     assert.ok(conceptualize);
+    assert.equal(conceptualize.kind, "skill");
     assert.equal(conceptualize.origin, "own");
     assert.equal(conceptualize.pin, null);
     assert.equal(conceptualize.dest, ".cursor/skills/concept/conceptualize");
-    const waitWhat = lockfile.installed.find((entry) => entry.name === "wait-what");
-    assert.equal(waitWhat?.origin, "inspired_by");
+    assert.equal(typeof conceptualize.contentHash, "string");
+    assert.equal(conceptualize.contentHash.length, 64);
     assert.deepEqual(lockfile.failed, []);
   } finally {
     rmSync(sourceRoot, { recursive: true, force: true });
@@ -319,10 +480,7 @@ test("installHarness records optional installerVersion and sourceRevision", asyn
       installerVersion: "1.2.3",
       sourceRevision: "abc123",
     });
-    const lockfile = JSON.parse(readFileSync(path.join(dest, "crucible-lock.json"), "utf8")) as {
-      installerVersion?: string;
-      sourceRevision?: string;
-    };
+    const lockfile = readLock(dest);
     assert.equal(lockfile.installerVersion, "1.2.3");
     assert.equal(lockfile.sourceRevision, "abc123");
   } finally {
@@ -331,7 +489,7 @@ test("installHarness records optional installerVersion and sourceRevision", asyn
   }
 });
 
-test("installHarness warns for unknown skill and technology names", async () => {
+test("installHarness warns for unknown skill, technology, rule, and doc names", async () => {
   const { sourceRoot, catalog } = fixtureSource();
   const dest = mkdtempSync(path.join(tmpdir(), "crucible-dest-"));
   const warnings: string[] = [];
@@ -342,18 +500,16 @@ test("installHarness warns for unknown skill and technology names", async () => 
       sourceRoot,
       skills: ["does-not-exist"],
       technologies: ["no-such-tech"],
+      rules: ["no-such-rule"],
+      docs: ["missing/doc"],
       fetcher: neverFetch,
       warn: (message) => warnings.push(message),
     });
-    assert.equal(
-      warnings.some((message) => message.includes("does-not-exist")),
-      true,
-    );
-    assert.equal(
-      warnings.some((message) => message.includes("no-such-tech")),
-      true,
-    );
-    assert.equal(fileExists(dest, ".cursor/skills/config/setup-harness/SKILL.md"), true);
+    assert.equal(warnings.some((message) => message.includes("does-not-exist")), true);
+    assert.equal(warnings.some((message) => message.includes("no-such-tech")), true);
+    assert.equal(warnings.some((message) => message.includes("no-such-rule")), true);
+    assert.equal(warnings.some((message) => message.includes("missing/doc")), true);
+    assert.equal(fileExists(dest, ".cursor/skills/config/setup-harness/SKILL.md"), false);
     assert.deepEqual(result.lockfile.failed, []);
   } finally {
     rmSync(sourceRoot, { recursive: true, force: true });
@@ -368,16 +524,15 @@ test("installHarness does not delete dest when skill source is missing", async (
   try {
     writeFile(dest, ".cursor/skills/concept/conceptualize/SKILL.md", "existing-project-skill");
     rmSync(path.join(sourceRoot, "agents/skills/concept/conceptualize"), { recursive: true, force: true });
-    await assert.rejects(
-      () =>
-        installHarness({
-          cwd: dest,
-          catalog,
-          sourceRoot,
-          skills: ["conceptualize"],
-          technologies: [],
-          fetcher: neverFetch,
-        }),
+    await assert.rejects(() =>
+      installHarness({
+        cwd: dest,
+        catalog,
+        sourceRoot,
+        skills: ["conceptualize"],
+        technologies: [],
+        fetcher: neverFetch,
+      }),
     );
     assert.equal(existsSync(existingSkill), true);
     assert.equal(readFileSync(existingSkill, "utf8"), "existing-project-skill");

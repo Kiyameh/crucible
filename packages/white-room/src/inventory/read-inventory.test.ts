@@ -95,10 +95,12 @@ test("readInventory joins lockfile origin onto disk skills and exposes failed", 
         catalogVersion: "1",
         installed: [
           {
+            kind: "skill",
             name: "firebase-basics",
             origin: "third_party",
             pin: "deadbeef",
             dest: ".cursor/skills/stack/firebase/firebase-basics",
+            contentHash: "aa",
           },
         ],
         failed: [

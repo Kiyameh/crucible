@@ -13,23 +13,15 @@ export interface ThirdPartyFetcher {
   }): Promise<FetchedSkillTree>;
 }
 
-export interface InstallHarnessInput {
-  cwd: string;
-  catalog: CrucibleCatalog;
-  sourceRoot: string;
-  skills: readonly string[];
-  technologies: readonly string[];
-  fetcher: ThirdPartyFetcher;
-  warn?: (message: string) => void;
-  installerVersion?: string;
-  sourceRevision?: string;
-}
+export type ItemKind = "skill" | "rule" | "doc";
 
-export interface InstalledSkillRecord {
+export interface InstalledItem {
+  kind: ItemKind;
   name: string;
   origin: "own" | "inspired_by" | "third_party";
-  pin: string | null;
   dest: string;
+  pin: string | null;
+  contentHash: string;
 }
 
 export interface FailedThirdPartyRecord {
@@ -42,12 +34,61 @@ export interface FailedThirdPartyRecord {
 
 export interface CrucibleLockfile {
   catalogVersion: string;
-  installed: InstalledSkillRecord[];
-  failed: FailedThirdPartyRecord[];
   installerVersion?: string;
   sourceRevision?: string;
+  installed: InstalledItem[];
+  failed: FailedThirdPartyRecord[];
+}
+
+export type PlanStatus = "new" | "changed" | "unchanged";
+
+export interface PreviewPlanItem {
+  kind: "skill" | "rule";
+  name: string;
+  dest: string;
+  status: PlanStatus;
+  diff?: string;
+}
+
+export interface PreviewDecision {
+  accepted: boolean;
+  selected: readonly string[];
+}
+
+export type PreviewChoice<T> = { cancelled: true } | { cancelled: false; value: T };
+
+export interface PreviewPort {
+  reviewPlan(items: readonly PreviewPlanItem[]): Promise<PreviewChoice<PreviewDecision>>;
+}
+
+export interface OrphanItem {
+  kind: ItemKind;
+  name: string;
+  dest: string;
+}
+
+export interface InstallHarnessInput {
+  cwd: string;
+  catalog: CrucibleCatalog;
+  sourceRoot: string;
+  skills: readonly string[];
+  technologies: readonly string[];
+  rules?: readonly string[];
+  docs?: readonly string[];
+  fetcher: ThirdPartyFetcher;
+  warn?: (message: string) => void;
+  installerVersion?: string;
+  sourceRevision?: string;
+  yes?: boolean;
+  isTty?: boolean;
+  preview?: PreviewPort;
+  previousLockfile?: CrucibleLockfile | null;
+  unmanagedDests?: ReadonlySet<string>;
 }
 
 export interface InstallHarnessResult {
   lockfile: CrucibleLockfile;
 }
+
+/** @deprecated Use InstalledItem. Kept as an alias for callers that still name skill records. */
+export type InstalledSkillRecord = InstalledItem;

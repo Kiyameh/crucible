@@ -16,6 +16,8 @@ export interface ParsedCliArgs {
   command?: CliCommand;
   skills: string[];
   technologies: string[];
+  rules: string[];
+  docs: string[];
   interactive: boolean;
   yes: boolean;
   help: boolean;
@@ -30,10 +32,18 @@ export function parseArgs(argv: readonly string[]): ParsedCliArgs {
   const command = resolveCommand(positionals, flags, help);
   const skills = splitCsv(flags.skills);
   const technologies = splitCsv(flags.technologies);
-  const hasSelectionFlags = flags.skills !== undefined || flags.technologies !== undefined;
+  const rules = splitCsv(flags.rules);
+  const docs = splitCsv(flags.docs);
+  const hasSelectionFlags =
+    flags.skills !== undefined ||
+    flags.technologies !== undefined ||
+    flags.rules !== undefined ||
+    flags.docs !== undefined;
   const parsed: ParsedCliArgs = {
     skills,
     technologies,
+    rules,
+    docs,
     interactive: !hasSelectionFlags,
     yes: flags.yes !== undefined,
     help,
@@ -63,7 +73,12 @@ function resolveCommand(
   if (positionals.includes("install")) {
     return "install";
   }
-  if (flags.skills !== undefined || flags.technologies !== undefined) {
+  if (
+    flags.skills !== undefined ||
+    flags.technologies !== undefined ||
+    flags.rules !== undefined ||
+    flags.docs !== undefined
+  ) {
     return "install";
   }
   return undefined;

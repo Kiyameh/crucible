@@ -14,21 +14,23 @@ Desde la raíz del proyecto destino, con Node 20+ y git:
 npx --yes @kiyameh/crucible-cli
 ```
 
-Crucible CLI no incluye el arnés en el tarball. Lee un `harnessRef` (remoto, ref y ruta `packages/harness`) y hace sparse-checkout. En este checkout, usa el paquete hermano `packages/harness` sin red. `--source` apunta a la raíz del Harness (el directorio que contiene `agents/skills`).
+Crucible CLI no incluye el arnés en el tarball. Lee un `harnessRef` (remoto, SHA de commit y ruta `packages/harness`) y hace sparse-checkout de ese commit. En este checkout, usa el paquete hermano `packages/harness` sin red. `--source` apunta a la raíz del Harness (el directorio que contiene `agents/skills`).
 
-Instala siempre las categorías `config`, `tools`, `documentation`, `core`, más `.cursor/rules/` y `docs/`. En un terminal real, sin subcomando ni `--skills` ni `--technologies`, abre un menú de comandos (solo `install` en esta versión). Elegir `install` es lo mismo que `crucible-cli install`. Luego el menú por fases (flechas, espacio, enter; Stack se puede filtrar). Concept, Design, Development, Stack, Content, Validation, Distribution. Las fases vacías se omiten. Recap y confirmación antes de escribir.
+No hay categorías always-on de skills. En un terminal real, sin subcomando ni flags de selección, abre un menú de comandos (solo `install` en esta versión). Elegir `install` es lo mismo que `crucible-cli install`. Luego el menú por fases (flechas, espacio, enter; Stack se puede filtrar), incluidas config, tools, documentation y core. Rules opcionales: `clean-code` y `clean-workflow`. Docs: una lista filtrable de archivos en `docs/context` (`dominio/archivo`). Las fases vacías se omiten. Recap (elegidas vs dependencias) y confirmación antes de escribir.
 
-Las skills existentes se sustituyen. Si un rule o un archivo de `docs/` ya existe, no se pisa. Crucible CLI no crea, reemplaza ni borra `.crucible/`.
+Los routers `project-context` y `style-context` se instalan siempre. Un archivo de `docs/context` que no elijas no se crea. GLOSSARY, adr y specs no entran en este picker. Crucible CLI no crea, reemplaza ni borra `.crucible/`.
+
+Skills y rules nuevas se copian sin diff. Si ya existen, hay preview (new/changed/unchanged, diff unificado, una confirmación). Un doc de contexto con contenido no se pisa; si está vacío o falta, se rellena. Un segundo `install` no borra lo que desmarques.
 
 Las skills de terceros salen del remoto oficial en el pin del catálogo (SHA, no una rama). Si un fetch falla, queda en `crucible-lock.json` bajo `failed` y el CLI sigue.
 
-Sin TTY (agente, CI, pipe) hay que pasar `--skills` y/o `--technologies`. No intentes manejar el menú. Si faltan esos flags, el CLI sale con error:
+Sin TTY (agente, CI, pipe) hay que pasar al menos uno de `--skills`, `--technologies`, `--rules` o `--docs`. `--yes` solo vale sin TTY y sirve para pisar skills/rules existentes. No intentes manejar el menú. Si faltan esos flags, el CLI sale con error:
 
 ```bash
-npx --yes @kiyameh/crucible-cli --skills conceptualize,implement --technologies react,css
+npx --yes @kiyameh/crucible-cli --skills conceptualize,implement --technologies react,css --rules clean-code --docs ecosystem/repository,styling/theme
 ```
 
-Flags: `--target` (por defecto el directorio actual), `--skills`, `--technologies`, `--yes`, `--help`. `--source` y `--catalog` son opcionales y solo para uso local/dev. No hay `--studio`. `--skills` y `--technologies` sin subcomando equivalen a `install`.
+Flags: `--target` (por defecto el directorio actual), `--skills`, `--technologies`, `--rules`, `--docs`, `--yes`, `--help`. `--source` y `--catalog` son opcionales y solo para uso local/dev. No hay `--studio`. Esos flags de selección sin subcomando equivalen a `install`. Este comando no es `update`, `remove` ni `propose`.
 
 Éxito: exit 0 y `crucible-lock.json` en la raíz del destino. En modo no interactivo, ese JSON va por stdout. En el menú TTY, un resumen corto.
 
@@ -63,7 +65,7 @@ node .crucible/serve.mjs
 
 ### setup-harness
 
-Usa `/setup-harness` al iniciar un proyecto. En un terminal real, el comando sin subcomando abre el menú. Un agente pasa `--skills` y/o `--technologies`. Si piden el dashboard, usa el comando White Room.
+Usa `/setup-harness` al iniciar un proyecto. En un terminal real, el comando sin subcomando abre el menú. Un agente pasa `--skills`, `--technologies`, `--rules` y/o `--docs`, y `--yes` si hay que pisar skills o rules. Si piden el dashboard, usa el comando White Room.
 
 ### validate-harness
 

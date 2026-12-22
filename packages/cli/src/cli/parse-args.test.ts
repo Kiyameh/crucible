@@ -51,8 +51,23 @@ test("parseArgs defaults to an interactive setup with no skill flags", () => {
   assert.equal(parsed.interactive, true);
   assert.deepEqual(parsed.skills, []);
   assert.deepEqual(parsed.technologies, []);
+  assert.deepEqual(parsed.rules, []);
+  assert.deepEqual(parsed.docs, []);
   assert.equal(parsed.help, false);
   assert.equal(parsed.yes, false);
+});
+
+test("parseArgs treats --rules and --docs as a non-interactive install", () => {
+  const parsed = parseArgs([
+    "--rules",
+    "clean-code,clean-workflow",
+    "--docs",
+    "ecosystem/repository,styling/theme",
+  ]);
+  assert.equal(parsed.command, "install");
+  assert.equal(parsed.interactive, false);
+  assert.deepEqual(parsed.rules, ["clean-code", "clean-workflow"]);
+  assert.deepEqual(parsed.docs, ["ecosystem/repository", "styling/theme"]);
 });
 
 test("parseArgs rejects unknown commands including update, remove, and propose", () => {

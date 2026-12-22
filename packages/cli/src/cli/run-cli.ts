@@ -20,14 +20,21 @@ With a TTY and no command, a command menu lists install. Choosing install
 runs the same flow as crucible-cli install.
 
 With a TTY and no selection flags, an interactive menu (arrows, space, enter)
-asks for optional skills by phase. Always-on categories install without asking.
+asks for skills by phase (including config, tools, documentation, and core),
+optional rules (clean-code, clean-workflow), and each docs/context file.
+Selected skills install with their dependencies. Routers (project-context,
+style-context) always install. Always-on skill categories do not. Unselected
+context files are absent. Existing skills and rules preview before overwrite.
 
-Without a TTY, pass install and/or --skills and/or --technologies.
+Without a TTY, pass at least one of --skills, --technologies, --rules, or
+--docs. --yes overwrites existing skills/rules and is valid only without a TTY.
 
 Options:
   --skills <csv>          Comma-separated skill names
   --technologies <csv>    Comma-separated technology ids
-  --yes                   Skip the skill recap confirmation
+  --rules <csv>           Optional rules: clean-code, clean-workflow
+  --docs <csv>            Context docs as domain/filename (no .md)
+  --yes                   Non-TTY only: overwrite existing skills/rules
   --target <dir>          Destination project directory
   --source <dir>          Local Harness package root
   --catalog <path-or-url> Catalog JSON path or URL
@@ -68,6 +75,10 @@ export async function runCli(input: RunCliInput): Promise<void> {
     return;
   }
 
+  if (args.yes && input.isTty) {
+    throw new Error("--yes is only valid without a TTY.");
+  }
+
   const command = args.command ?? (await promptCommand(input));
   if (command === undefined) {
     return;
@@ -89,9 +100,11 @@ export async function runCli(input: RunCliInput): Promise<void> {
       cwd: args.target,
       skills: args.skills,
       technologies: args.technologies,
+      rules: args.rules,
+      docs: args.docs,
       interactive: args.interactive,
       isTty: input.isTty,
-      ...(args.yes ? { skipConfirm: true } : {}),
+      ...(args.yes ? { yes: true } : {}),
       loadCatalog: () => input.loadCatalog(catalogSource),
       sourceRoot,
       fetcher: wrapFetcher(input.createFetcher(), progress),
@@ -118,7 +131,7 @@ export async function runCli(input: RunCliInput): Promise<void> {
 async function promptCommand(input: RunCliInput): Promise<CliCommand | undefined> {
   if (!input.isTty) {
     throw new Error(
-      "Pass install and/or --skills and/or --technologies, or run in a TTY.",
+      "Pass install and/or --skills, --technologies, --rules, and/or --docs, or run in a TTY.",
     );
   }
   const selectCommand = input.wizard.selectCommand;
@@ -141,7 +154,7 @@ export function formatInteractiveSummary(lockfile: CrucibleLockfile, target: str
   const lockfilePath = path.join(target, "crucible-lock.json");
   const installed = lockfile.installed.length;
   const failed = lockfile.failed.length;
-  const installedPart = `${installed} skill${installed === 1 ? "" : "s"}`;
+  const installedPart = `${installed} item${installed === 1 ? "" : "s"}`;
   const failedPart = failed === 0 ? "no failed fetches" : `${failed} failed fetch${failed === 1 ? "" : "es"}`;
   return `Installed ${installedPart}, ${failedPart}. Lockfile: ${lockfilePath}`;
 }

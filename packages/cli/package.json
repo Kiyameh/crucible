@@ -28,7 +28,7 @@
   "license": "MIT",
   "harnessRef": {
     "remote": "https://github.com/Kiyameh/crucible.git",
-    "ref": "main",
+    "ref": "65a81c6eccace0ce495295ada9f150eaf150d147",
     "path": "packages/harness"
   },
   "devDependencies": {
