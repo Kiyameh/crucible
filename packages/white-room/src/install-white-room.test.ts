@@ -22,6 +22,23 @@ test("installWhiteRoom copies the dashboard tree including serve.mjs", () => {
   }
 });
 
+test("first install writes empty memory envelopes", () => {
+  const dest = mkdtempSync(path.join(tmpdir(), "crucible-wr-"));
+  try {
+    installWhiteRoom({ packageRoot, target: dest });
+    const skills = JSON.parse(
+      readFileSync(path.join(dest, ".crucible", "memory", "skills.json"), "utf8"),
+    );
+    const rules = JSON.parse(
+      readFileSync(path.join(dest, ".crucible", "memory", "rules.json"), "utf8"),
+    );
+    assert.deepEqual(skills, { version: 1, records: {} });
+    assert.deepEqual(rules, { version: 1, records: {} });
+  } finally {
+    rmSync(dest, { recursive: true, force: true });
+  }
+});
+
 test("installWhiteRoom replaces an existing .crucible folder", () => {
   const dest = mkdtempSync(path.join(tmpdir(), "crucible-wr-"));
   try {
@@ -178,6 +195,10 @@ test("runCli reinstall without --agent preserves overlay and skips selectAgent",
     const restored = JSON.parse(readFileSync(configPath, "utf8"));
     assert.equal(restored.projects[0].skillsRoot, "skills-custom");
     assert.equal(restored.projects[0].profile, "claude");
+    assert.equal(
+      existsSync(path.join(dest, ".crucible", "memory", "skills.json")),
+      true,
+    );
   } finally {
     rmSync(dest, { recursive: true, force: true });
   }
@@ -253,6 +274,59 @@ test("runCli --agent other on a cursor config resets other defaults", async () =
     assert.equal(next.projects[0].skillsRoot, ".agents/skills");
     assert.equal(next.projects[0].indexFile, "AGENTS.md");
     assert.equal(next.projects[1].id, "user");
+  } finally {
+    rmSync(dest, { recursive: true, force: true });
+  }
+});
+
+test("runCli reinstall without --agent keeps minted memory records", async () => {
+  const dest = mkdtempSync(path.join(tmpdir(), "crucible-wr-"));
+  try {
+    await runCli({
+      argv: ["--target", dest, "--agent", "cursor"],
+      packageRoot,
+      homedir: FAKE_HOME,
+      stdout: { write() {} },
+    });
+    const minted = {
+      version: 1,
+      records: {
+        "11111111-1111-4111-8111-111111111111": {
+          id: "11111111-1111-4111-8111-111111111111",
+          projectId: "host",
+          locator: "kit/skills/ops/lantern",
+          contentHash: "ab6442c309b8f8e1356bec5a42c122aac15b7a1c39785c71e999f72ec6dec4dc",
+          authorId: "local",
+          createdAt: "2026-12-24T00:00:00.000Z",
+          updatedAt: "2026-12-24T00:00:00.000Z",
+          fields: {},
+        },
+      },
+    };
+    writeFileSync(
+      path.join(dest, ".crucible", "memory", "skills.json"),
+      `${JSON.stringify(minted, null, 2)}\n`,
+    );
+    writeFileSync(path.join(dest, ".crucible", "stale.txt"), "leftover");
+    await runCli({
+      argv: ["--target", dest],
+      packageRoot,
+      homedir: FAKE_HOME,
+      stdout: { write() {} },
+      isTTY: true,
+      wizard: {
+        async selectAgent() {
+          throw new Error("selectAgent should not run");
+        },
+      },
+    });
+    assert.equal(existsSync(path.join(dest, ".crucible", "stale.txt")), false);
+    const preserved = JSON.parse(
+      readFileSync(path.join(dest, ".crucible", "memory", "skills.json"), "utf8"),
+    );
+    assert.deepEqual(preserved, minted);
+    assert.equal(existsSync(path.join(dest, ".crucible", "serve.mjs")), true);
+    assert.equal(existsSync(path.join(dest, ".crucible", "config.json")), true);
   } finally {
     rmSync(dest, { recursive: true, force: true });
   }

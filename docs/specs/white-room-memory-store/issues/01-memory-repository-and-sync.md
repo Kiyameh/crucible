@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: done
 Category: enhancement
 Spec: ../spec.md
 
@@ -38,3 +38,6 @@ Add `MetadataRepository` with an FS adapter, Zod envelopes, and sync (mint, loca
 - Prior art: `read-inventory.test.ts`.
 
 ## Comments
+
+- 2026-12-24: Implemented `MetadataRepository` FS adapter, Zod envelopes, and sync (mint, locator match, unique-hash rebind, keep orphans) under `packages/white-room/tree/`.
+- 2026-12-24: Review PASS. Tightened `createdAt`/`updatedAt` Zod to ISO-8601 UTC.

@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: done
 Category: enhancement
 Spec: ../spec.md
 
@@ -32,3 +32,5 @@ Create empty memory envelopes on install and restore `.crucible/memory/` across 
 - Prior art: `install-white-room.test.ts` preserve cases.
 
 ## Comments
+
+- 2026-12-24: `installWhiteRoom` copies `.crucible/memory/` aside, restores after tree replace, and writes empty envelopes when missing. Wizard cancel still skips install.

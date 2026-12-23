@@ -1,4 +1,4 @@
-Status: draft
+Status: approved
 
 ## Problem Statement
 
@@ -108,3 +108,4 @@ type MemoryRecord = {
 ## Comments
 
 - 2026-12-24: Captured from conceptualize. Settled: sidecar UUID; frozen hash; unique-hash rebind; keep orphans; install scaffold + preserve `memory/`; `readInventory` read-only; Zod at adapter; `authorId` `local`; ISO UTC; `fields: {}`.
+- 2026-12-24: Issues 01 and 02 implemented in white-room tree/install. Spec approved.
