@@ -48,7 +48,7 @@
         <header class="bg-surface border-b border-outline-variant px-gutter-xl py-gutter-lg flex flex-wrap items-center justify-between gap-gutter-lg sticky top-0 z-20">
           <div>
             <h2 class="font-headline text-headline-md text-on-surface">Workspace settings</h2>
-            <p class="font-body text-body-sm text-on-surface-variant">Configure the agent profile, overlay roots, and skills layout for each loaded workspace.</p>
+            <p class="font-body text-body-sm text-on-surface-variant">Configure the agent profile and overlay roots for each loaded workspace.</p>
           </div>
           <div class="flex items-center gap-gutter-md flex-wrap">
             <button id="appearance-cycle" type="button" aria-label="Appearance: System" class="inline-flex items-center justify-center w-9 h-9 rounded-full border border-primary bg-surface-container-lowest text-on-surface hover:bg-surface-container">
@@ -90,14 +90,6 @@
                     <option value="other">other</option>
                   </select>
                   <span class="font-body text-body-sm text-on-surface-variant">Agent output format and conventions.</span>
-                </div>
-                <div class="flex flex-col gap-gutter-xs">
-                  <label for="skillsLayout" class="font-label text-label-lg text-on-surface">Skills layout</label>
-                  <select id="skillsLayout" name="skillsLayout" class="studio-select w-full py-gutter-xs rounded-full bg-surface-container-lowest border border-outline-variant font-mono text-mono-md">
-                    <option value="nested">nested</option>
-                    <option value="flat">flat</option>
-                  </select>
-                  <span class="font-body text-body-sm text-on-surface-variant">Category subfolders or a flat directory.</span>
                 </div>
               </div>
               <div class="flex flex-col gap-gutter-xs">

@@ -3,7 +3,7 @@ import { buildRulesView } from "./rules-viewer-model.mjs";
 let rules = [];
 let query = "";
 let onlyAuto = false;
-let selectedFilename = null;
+let selectedPath = null;
 let activeSectionId = null;
 let view = buildRulesView({ rules: [], query: "", onlyAuto: false });
 
@@ -18,7 +18,7 @@ const statSectionsCount = document.getElementById("stat-sections-count");
 const statAutoCount = document.getElementById("stat-auto-count");
 const inspectorEl = document.getElementById("rule-inspector");
 const inspBadge = document.getElementById("insp-badge");
-const inspKind = document.getElementById("insp-kind");
+const inspPath = document.getElementById("insp-path");
 const inspTitle = document.getElementById("inspector-title");
 const inspGlob = document.getElementById("insp-glob");
 const inspAuto = document.getElementById("insp-auto");
@@ -27,14 +27,14 @@ const inspBody = document.getElementById("insp-body");
 
 function refreshView() {
   view = buildRulesView({ rules, query, onlyAuto });
-  if (!view.all.some((item) => item.filename === selectedFilename)) {
-    selectedFilename = view.all[0]?.filename ?? null;
+  if (!view.all.some((item) => item.path === selectedPath)) {
+    selectedPath = view.all[0]?.path ?? null;
     activeSectionId = null;
   }
 }
 
 function selectedRule() {
-  return view.all.find((item) => item.filename === selectedFilename) ?? null;
+  return view.all.find((item) => item.path === selectedPath) ?? null;
 }
 
 function invokeDotClass(item) {
@@ -68,13 +68,13 @@ function renderStats() {
   setText(statFilesCount, String(view.stats.fileCount));
   setText(statSectionsCount, String(view.stats.sectionCount));
   setText(statAutoCount, String(view.stats.autoCount));
-  setText(rulesCaption, `${view.baseCount} base + additional project rules`);
+  setText(rulesCaption, `${view.stats.fileCount} rule files`);
 }
 
 function renderSidebar() {
   sidebarRuleFiles.replaceChildren();
   for (const item of view.all) {
-    const isActive = item.filename === selectedFilename;
+    const isActive = item.path === selectedPath;
     const btn = document.createElement("button");
     btn.type = "button";
     btn.setAttribute("aria-pressed", isActive ? "true" : "false");
@@ -94,7 +94,7 @@ function renderSidebar() {
     count.textContent = String(item.headings.length);
     btn.append(left, count);
     btn.addEventListener("click", () => {
-      selectedFilename = item.filename;
+      selectedPath = item.path;
       activeSectionId = null;
       renderAll();
     });
@@ -118,7 +118,7 @@ function renderCards() {
     return;
   }
   for (const item of view.cards) {
-    const isSelected = item.filename === selectedFilename;
+    const isSelected = item.path === selectedPath;
     const card = document.createElement("article");
     card.setAttribute("role", "button");
     card.tabIndex = 0;
@@ -139,13 +139,6 @@ function renderCards() {
     badge.className = `px-gutter-sm py-0.5 rounded-full font-label text-label-sm ${invokeBadgeClass(item)}`;
     badge.textContent = item.invokeLabel;
     nameRow.append(filename, badge);
-    if (item.kind === "additional") {
-      const kindChip = document.createElement("span");
-      kindChip.className =
-        "px-gutter-sm py-0.5 rounded-full bg-surface-container text-on-surface-variant font-mono text-mono-sm";
-      kindChip.textContent = "additional";
-      nameRow.append(kindChip);
-    }
     const summary = document.createElement("p");
     summary.className = "font-body text-body-sm text-on-surface-variant";
     summary.textContent = item.summary;
@@ -183,7 +176,7 @@ function renderCards() {
       pill.textContent = section.title;
       pill.addEventListener("click", (event) => {
         event.stopPropagation();
-        selectedFilename = item.filename;
+        selectedPath = item.path;
         activeSectionId = section.id;
         renderAll();
         scrollToSection(section.id);
@@ -193,14 +186,14 @@ function renderCards() {
     card.append(chips);
 
     card.addEventListener("click", () => {
-      selectedFilename = item.filename;
+      selectedPath = item.path;
       activeSectionId = null;
       renderAll();
     });
     card.addEventListener("keydown", (event) => {
       if (event.key === "Enter" || event.key === " ") {
         event.preventDefault();
-        selectedFilename = item.filename;
+        selectedPath = item.path;
         activeSectionId = null;
         renderAll();
       }
@@ -218,8 +211,8 @@ function renderInspector() {
   inspectorEl.hidden = false;
   inspBadge.textContent = item.invokeLabel;
   inspBadge.className = `px-gutter-sm py-0.5 rounded-full font-label text-label-sm ${invokeBadgeClass(item)}`;
-  setText(inspKind, item.kind);
   setText(inspTitle, item.filename);
+  setText(inspPath, item.path);
   setText(inspGlob, item.glob);
   setText(inspAuto, item.autoLabel);
 
@@ -299,7 +292,7 @@ function loadInventory() {
     })
     .then((payload) => {
       rules = payload.rules ?? [];
-      selectedFilename = null;
+      selectedPath = null;
       renderAll();
     })
     .catch(() => {

@@ -4,7 +4,6 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   activeProjectOf,
-  assertProfileMatchesLockfile,
   diskRootFor,
   ensureHostAndUser,
   loadWhiteRoomConfig,
@@ -13,7 +12,7 @@ import {
   parseWhiteRoomConfig,
   writeWhiteRoomConfig,
 } from "./config.mjs";
-import { readInventory } from "./read-inventory.mjs";
+import { indexFilePaths, readInventory } from "./read-inventory.mjs";
 
 const LOOPBACK = "127.0.0.1";
 const DEFAULT_PORT = 4320;
@@ -224,7 +223,6 @@ async function handleConfig(request, response, context) {
   } catch (error) {
     throw new HttpError(400, error instanceof Error ? error.message : "Invalid config");
   }
-  assertSourcesLockfiles(loadConfig(context), next, context.projectRoot);
   writeWhiteRoomConfig(context.projectRoot, next);
   sendText(response, 200, APPLICATION_JSON, `${JSON.stringify(next)}\n`);
 }
@@ -367,40 +365,6 @@ function resolveDiskRoot(diskRoot) {
   return path.resolve(diskRoot);
 }
 
-function assertSourcesLockfiles(current, next, hostRoot) {
-  const previous = new Map(current.projects.map((project) => [project.id, project]));
-  const edited = next.projects.filter((project) => {
-    const before = previous.get(project.id);
-    if (!before) {
-      return true;
-    }
-    return sourceSignature(before) !== sourceSignature(project);
-  });
-  for (const project of edited) {
-    const diskRoot = diskRootFor(project, hostRoot);
-    try {
-      assertProfileMatchesLockfile(diskRoot, project.profile);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Lockfile mismatch";
-      if (message.startsWith("Invalid harness lockfile")) {
-        throw new HttpError(500, message);
-      }
-      throw new HttpError(409, message);
-    }
-  }
-}
-
-function sourceSignature(project) {
-  return [
-    project.profile,
-    project.skillsRoot,
-    project.rulesRoot,
-    project.docsRoot,
-    project.skillsLayout,
-    project.root ?? "",
-  ].join("\0");
-}
-
 function readRequestBody(request) {
   return new Promise((resolve, reject) => {
     const chunks = [];
@@ -438,11 +402,12 @@ function readProjectName(projectRoot) {
 function sendHarnessFile(response, context, requestedPath) {
   const active = activeProjectOf(loadConfig(context));
   const prefixes = [active.skillsRoot, active.rulesRoot, active.docsRoot];
+  const indexes = indexFilePaths(active);
   sendRootFile(
     response,
     diskRootFor(active, context.projectRoot),
     requestedPath,
-    (posixPath) => isAllowedHarnessPath(posixPath, prefixes),
+    (posixPath) => isAllowedHarnessPath(posixPath, prefixes, indexes),
     () => TEXT_PLAIN,
   );
 }
@@ -520,7 +485,10 @@ function toPosix(relative) {
   return relative.split(path.sep).join("/");
 }
 
-function isAllowedHarnessPath(posixPath, prefixes) {
+function isAllowedHarnessPath(posixPath, prefixes, indexes) {
+  if (indexes.includes(posixPath)) {
+    return true;
+  }
   return prefixes.some((prefix) => posixPath === prefix || posixPath.startsWith(`${prefix}/`));
 }
 

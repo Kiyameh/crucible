@@ -9,67 +9,37 @@ function skill(partial: Record<string, unknown>) {
   return {
     name: "unnamed",
     description: "",
-    phase: "concept",
-    technology: null,
+    category: "ops",
     dependencies: [] as string[],
-    path: ".cursor/skills/concept/unnamed",
+    path: "kit/skills/ops/unnamed",
     ...partial,
   };
 }
 
 const sample = [
-  skill({ name: "prd", phase: "concept", path: ".cursor/skills/concept/prd" }),
+  skill({ name: "prd", category: "planning", path: "kit/skills/planning/prd" }),
   skill({
     name: "a11y",
-    phase: "core",
-    path: ".cursor/skills/core/a11y",
+    category: "quality",
+    path: "kit/skills/quality/a11y",
     dependencies: ["prd"],
   }),
   skill({
-    name: "tailwind",
-    phase: "stack",
-    technology: "tailwind",
-    path: ".cursor/skills/stack/tailwind/ds",
+    name: "tokens",
+    category: "web",
+    path: "kit/skills/web/tokens",
     description: "Design tokens",
     dependencies: ["missing-dep"],
   }),
-  skill({ name: "odd", phase: "experimental", path: ".cursor/skills/experimental/odd" }),
+  skill({ name: "odd", category: "experimental", path: "kit/skills/experimental/odd" }),
   skill({
-    name: "mystery",
-    phase: "stack",
-    technology: null,
-    path: ".cursor/skills/stack/mystery",
+    name: "orphan",
+    category: "uncategorized",
+    path: "kit/skills/orphan",
   }),
 ];
 
-test("buildMapView groups phases, transversals, and stack by technology", () => {
-  const view = buildMapView({
-    skills: sample.slice(0, 3),
-    query: "",
-    categoryFilter: null,
-    sortByRating: false,
-    votes: {},
-  });
-
-  assert.deepEqual(
-    view.bands.phases.map((column) => column.id),
-    ["concept", "design", "development", "validation", "content", "distribution"],
-  );
-  assert.deepEqual(
-    view.bands.transversal.map((column) => column.id),
-    ["config", "documentation", "tools", "core"],
-  );
-  assert.deepEqual(
-    view.bands.stack.map((column) => column.id),
-    ["tailwind"],
-  );
-  assert.equal(view.bands.phases[0].skills[0].name, "prd");
-  assert.equal(view.bands.transversal[3].skills[0].name, "a11y");
-  assert.equal(view.bands.stack[0].skills[0].name, "tailwind");
-  assert.equal(view.stats.skillCount, 3);
-});
-
-test("buildMapView appends unknown phase and stack technology columns", () => {
+test("buildMapView columns equal observed category ids with uncategorized last", () => {
   const view = buildMapView({
     skills: sample,
     query: "",
@@ -77,62 +47,80 @@ test("buildMapView appends unknown phase and stack technology columns", () => {
     sortByRating: false,
     votes: {},
   });
-  assert.equal(view.bands.phases.at(-1)?.id, "experimental");
-  assert.equal(view.bands.stack.at(-1)?.id, "unknown");
-  assert.equal(view.bands.phases.at(-1)?.skills[0].name, "odd");
+
+  assert.deepEqual(
+    view.columns.map((column) => column.id),
+    ["experimental", "planning", "quality", "web", "uncategorized"],
+  );
+  assert.equal(view.columns.at(-1)?.id, "uncategorized");
+  assert.equal(view.columns.find((column) => column.id === "planning")?.skills[0].name, "prd");
+  assert.equal(view.stats.skillCount, 5);
+  assert.equal("bands" in view, false);
 });
 
-test("search matches name description phase and technology and keeps empty columns", () => {
+test("Config and config share a column using the first original label", () => {
+  const view = buildMapView({
+    skills: [
+      skill({ name: "alpha", category: "Config", path: "kit/skills/alpha/skill" }),
+      skill({ name: "beta", category: "config", path: "kit/skills/beta/skill" }),
+    ],
+    query: "",
+    categoryFilter: null,
+    sortByRating: false,
+    votes: {},
+  });
+  assert.equal(view.columns.length, 1);
+  assert.equal(view.columns[0]?.id, "config");
+  assert.equal(view.columns[0]?.label, "Config");
+  assert.deepEqual(
+    view.columns[0]?.skills.map((item) => item.name),
+    ["alpha", "beta"],
+  );
+});
+
+test("search matches name description and category and drops empty columns", () => {
   const view = buildMapView({
     skills: sample,
-    query: "tailwind",
+    query: "tokens",
     categoryFilter: null,
     sortByRating: false,
     votes: {},
   });
-  assert.equal(view.bands.stack[0].skills.length, 1);
   assert.deepEqual(
-    view.bands.stack.map((column) => column.id),
-    ["tailwind", "unknown"],
+    view.columns.map((column) => column.id),
+    ["web"],
   );
-  assert.equal(view.bands.stack[1].skills.length, 0);
-  assert.equal(view.bands.phases[0].skills.length, 0);
-  assert.equal(view.bands.phases.length >= 6, true);
-  const byPhase = buildMapView({
+  assert.equal(view.columns[0]?.skills.length, 1);
+  const byCategory = buildMapView({
     skills: sample,
-    query: "concept",
+    query: "planning",
     categoryFilter: null,
     sortByRating: false,
     votes: {},
   });
-  assert.equal(byPhase.bands.phases[0].skills[0].name, "prd");
+  assert.equal(byCategory.columns[0]?.skills[0].name, "prd");
 });
 
-test("category filter dims other columns including stack vs technology", () => {
-  const byTech = buildMapView({
+test("category filter hides other columns", () => {
+  const view = buildMapView({
     skills: sample,
     query: "",
-    categoryFilter: "tailwind",
+    categoryFilter: "web",
     sortByRating: false,
     votes: {},
   });
-  assert.equal(byTech.bands.stack[0].dimmed, false);
-  assert.equal(byTech.bands.phases[0].dimmed, true);
-  const byStack = buildMapView({
-    skills: sample,
-    query: "",
-    categoryFilter: "stack",
-    sortByRating: false,
-    votes: {},
-  });
-  assert.equal(byStack.bands.stack.every((column) => column.dimmed === false), true);
-  assert.equal(byStack.bands.transversal[0].dimmed, true);
+  assert.deepEqual(
+    view.columns.map((column) => column.id),
+    ["web"],
+  );
+  assert.equal(view.sidebar.find((item) => item.id === "web")?.pressed, true);
+  assert.equal(view.sidebar.find((item) => item.id === "planning")?.pressed, false);
 });
 
 test("dependencyEdges skips missing names and links installed names", () => {
   const edges = dependencyEdges(sample);
   assert.deepEqual(edges, [
-    { from: ".cursor/skills/core/a11y", to: ".cursor/skills/concept/prd" },
+    { from: "kit/skills/quality/a11y", to: "kit/skills/planning/prd" },
   ]);
 });
 
@@ -152,8 +140,8 @@ test("stats average is null without votes and mean of per-skill means", () => {
     categoryFilter: null,
     sortByRating: false,
     votes: {
-      ".cursor/skills/concept/prd": [5, 1],
-      ".cursor/skills/core/a11y": 2,
+      "kit/skills/planning/prd": [5, 1],
+      "kit/skills/quality/a11y": 2,
     },
   });
   assert.equal(rated.stats.avgRating, 2.5);
@@ -162,21 +150,21 @@ test("stats average is null without votes and mean of per-skill means", () => {
 test("top rated sorts by mean then count with unrated last", () => {
   const view = buildMapView({
     skills: [
-      skill({ name: "prd", phase: "concept", path: ".cursor/skills/concept/prd" }),
-      skill({ name: "grill", phase: "concept", path: ".cursor/skills/concept/grill" }),
-      skill({ name: "idle", phase: "concept", path: ".cursor/skills/concept/idle" }),
+      skill({ name: "prd", category: "planning", path: "kit/skills/planning/prd" }),
+      skill({ name: "grill", category: "planning", path: "kit/skills/planning/grill" }),
+      skill({ name: "idle", category: "planning", path: "kit/skills/planning/idle" }),
     ],
     query: "",
     categoryFilter: null,
     sortByRating: true,
     votes: {
-      ".cursor/skills/concept/prd": [4, 4],
-      ".cursor/skills/concept/grill": [4],
-      ".cursor/skills/concept/idle": [],
+      "kit/skills/planning/prd": [4, 4],
+      "kit/skills/planning/grill": [4],
+      "kit/skills/planning/idle": [],
     },
   });
   assert.deepEqual(
-    view.bands.phases[0].skills.map((item) => item.name),
+    view.columns[0]?.skills.map((item) => item.name),
     ["prd", "grill", "idle"],
   );
 });
@@ -188,8 +176,26 @@ test("invalid ratings are ignored and empty lists are unrated", () => {
     categoryFilter: null,
     sortByRating: false,
     votes: {
-      ".cursor/skills/concept/prd": [0, 6, 3.5, "4", 5],
+      "kit/skills/planning/prd": [0, 6, 3.5, "4", 5],
     },
   });
   assert.equal(view.stats.avgRating, 5);
+});
+
+test("sidebar lists observed categories and omits empty canonical phases", () => {
+  const view = buildMapView({
+    skills: sample.slice(0, 2),
+    query: "",
+    categoryFilter: null,
+    sortByRating: false,
+    votes: {},
+  });
+  assert.deepEqual(
+    view.sidebar.map((item) => item.id),
+    ["planning", "quality"],
+  );
+  assert.equal(
+    view.sidebar.some((item) => item.id === "concept" || item.id === "stack"),
+    false,
+  );
 });

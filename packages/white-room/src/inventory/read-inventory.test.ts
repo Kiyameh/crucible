@@ -11,15 +11,40 @@ function writeFile(root: string, relativePath: string, contents: string): void {
   writeFileSync(fullPath, contents);
 }
 
-test("readInventory lists installed skills from disk including stack technology", async () => {
+function writeOverlay(
+  project: string,
+  overlay: Record<string, unknown> = {},
+): void {
+  writeFile(
+    project,
+    ".crucible/config.json",
+    `${JSON.stringify({
+      version: 1,
+      activeProjectId: "host",
+      projects: [
+        {
+          id: "host",
+          profile: "other",
+          skillsRoot: "kit/skills",
+          rulesRoot: "kit/rules",
+          docsRoot: "notes",
+          ...overlay,
+        },
+      ],
+    })}\n`,
+  );
+}
+
+test("readInventory lists skills with category from parent folder at depth 2 and 3", async () => {
   const project = mkdtempSync(path.join(tmpdir(), "crucible-inventory-"));
   try {
+    writeOverlay(project);
     writeFile(
       project,
-      ".cursor/skills/config/setup-harness/SKILL.md",
+      "kit/skills/ops/bootstrap/SKILL.md",
       `---
-name: setup-harness
-description: Bootstrap a project harness.
+name: bootstrap
+description: Wire the kit.
 metadata:
   version: "1.5.0"
   updated: "2026-12-20"
@@ -31,23 +56,12 @@ metadata:
     );
     writeFile(
       project,
-      ".cursor/skills/concept/conceptualize/SKILL.md",
+      "kit/skills/web/react/conventions/SKILL.md",
       `---
-name: conceptualize
-description: Turn a request into a spec.
-metadata:
-  dependencies: "domain-modeling"
----
-
-Body
-`,
-    );
-    writeFile(
-      project,
-      ".cursor/skills/stack/react/react-conventions/SKILL.md",
-      `---
-name: react-conventions
+name: conventions
 description: React conventions.
+metadata:
+  dependencies: "bootstrap"
 ---
 
 React
@@ -55,98 +69,204 @@ React
     );
     const inventory = await readInventory(project);
     const byName = new Map(inventory.skills.map((skill) => [skill.name, skill]));
-    const setup = byName.get("setup-harness");
-    assert.equal(setup?.description, "Bootstrap a project harness.");
-    assert.equal(setup?.phase, "config");
-    assert.equal(setup?.technology, null);
-    assert.equal(setup?.version, "1.5.0");
-    assert.equal(setup?.updated, "2026-12-20");
-    assert.deepEqual(setup?.dependencies, []);
-    const concept = byName.get("conceptualize");
-    assert.equal(concept?.phase, "concept");
-    assert.deepEqual(concept?.dependencies, ["domain-modeling"]);
-    assert.equal("version" in (concept ?? {}), false);
-    const react = byName.get("react-conventions");
-    assert.equal(react?.phase, "stack");
-    assert.equal(react?.technology, "react");
-    assert.equal(inventory.failed.length, 0);
+    const bootstrap = byName.get("bootstrap");
+    assert.equal(bootstrap?.description, "Wire the kit.");
+    assert.equal(bootstrap?.category, "ops");
+    assert.equal("phase" in (bootstrap ?? {}), false);
+    assert.equal("technology" in (bootstrap ?? {}), false);
+    assert.equal(bootstrap?.version, "1.5.0");
+    assert.equal(bootstrap?.updated, "2026-12-20");
+    assert.deepEqual(bootstrap?.dependencies, []);
+    const conventions = byName.get("conventions");
+    assert.equal(conventions?.category, "react");
+    assert.deepEqual(conventions?.dependencies, ["bootstrap"]);
+    assert.equal("version" in (conventions ?? {}), false);
+    assert.equal("failed" in inventory, false);
   } finally {
     rmSync(project, { recursive: true, force: true });
   }
 });
 
-test("readInventory joins lockfile origin onto disk skills and exposes failed", async () => {
+test("readInventory treats depth-1 skills without metadata category as uncategorized", async () => {
   const project = mkdtempSync(path.join(tmpdir(), "crucible-inventory-"));
   try {
+    writeOverlay(project);
     writeFile(
       project,
-      ".cursor/skills/config/setup-harness/SKILL.md",
-      "---\nname: setup-harness\ndescription: always-on\n---\n",
+      "kit/skills/lint-kit/SKILL.md",
+      `---
+name: lint-kit
+description: Lint the kit.
+---
+`,
+    );
+    const inventory = await readInventory(project);
+    assert.equal(inventory.skills.length, 1);
+    assert.equal(inventory.skills[0]?.name, "lint-kit");
+    assert.equal(inventory.skills[0]?.category, "uncategorized");
+    assert.equal(inventory.skills[0]?.path, "kit/skills/lint-kit");
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("readInventory uses frontmatter category over the parent folder", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "crucible-inventory-"));
+  try {
+    writeOverlay(project);
+    writeFile(
+      project,
+      "kit/skills/ops/bootstrap/SKILL.md",
+      `---
+name: bootstrap
+description: Wire the kit.
+metadata:
+  category: platform
+---
+`,
+    );
+    const inventory = await readInventory(project);
+    assert.equal(inventory.skills[0]?.category, "platform");
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("readInventory omits depth-4 skills and SKILL.md sitting in the skills root", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "crucible-inventory-"));
+  try {
+    writeOverlay(project);
+    writeFile(project, "kit/skills/SKILL.md", "---\nname: root-skill\n---\n");
+    writeFile(
+      project,
+      "kit/skills/a/b/c/d/SKILL.md",
+      "---\nname: buried\n---\n",
     );
     writeFile(
       project,
-      ".cursor/skills/stack/firebase/firebase-basics/SKILL.md",
-      "---\nname: firebase-basics\ndescription: firebase\n---\n",
+      "kit/skills/kept/SKILL.md",
+      "---\nname: kept\n---\n",
+    );
+    const inventory = await readInventory(project);
+    assert.deepEqual(
+      inventory.skills.map((skill) => skill.name),
+      ["kept"],
+    );
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("readInventory skips hidden names and ignores skillsLayout", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "crucible-inventory-"));
+  try {
+    writeOverlay(project, { skillsLayout: "flat" });
+    writeFile(
+      project,
+      "kit/skills/.hidden/ghost/SKILL.md",
+      "---\nname: ghost\n---\n",
+    );
+    writeFile(
+      project,
+      "kit/skills/ops/bootstrap/SKILL.md",
+      "---\nname: bootstrap\n---\n",
+    );
+    const inventory = await readInventory(project);
+    assert.deepEqual(
+      inventory.skills.map((skill) => skill.name),
+      ["bootstrap"],
+    );
+    assert.equal(inventory.skills[0]?.category, "ops");
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("readInventory succeeds without a lockfile and does not join origin pin or dest", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "crucible-inventory-"));
+  try {
+    writeOverlay(project);
+    writeFile(
+      project,
+      "kit/skills/ops/bootstrap/SKILL.md",
+      "---\nname: bootstrap\ndescription: always-on\n---\n",
     );
     writeFile(
       project,
       "crucible-lock.json",
       `${JSON.stringify({
         catalogVersion: "1",
+        agentTarget: "cursor",
         installed: [
           {
             kind: "skill",
-            name: "firebase-basics",
+            name: "bootstrap",
             origin: "third_party",
             pin: "deadbeef",
-            dest: ".cursor/skills/stack/firebase/firebase-basics",
+            dest: "kit/skills/ops/bootstrap",
             contentHash: "aa",
           },
         ],
-        failed: [
-          {
-            name: "web-design-guidelines",
-            remote: "https://example.test",
-            pin: "abc",
-            dest: ".cursor/skills/core/web-design-guidelines",
-            error: "clone failed",
-          },
-        ],
+        failed: [{ name: "missing-skill", error: "clone failed" }],
       })}\n`,
     );
     const inventory = await readInventory(project);
-    const byName = new Map(inventory.skills.map((skill) => [skill.name, skill]));
-    const setup = byName.get("setup-harness");
-    assert.equal("origin" in (setup ?? {}), false);
-    const firebase = byName.get("firebase-basics");
-    assert.equal(firebase?.origin, "third_party");
-    assert.equal(firebase?.pin, "deadbeef");
-    assert.equal(firebase?.dest, ".cursor/skills/stack/firebase/firebase-basics");
-    assert.equal(inventory.failed[0]?.name, "web-design-guidelines");
-    assert.equal(inventory.failed[0]?.error, "clone failed");
+    const skill = inventory.skills[0];
+    assert.equal(skill?.name, "bootstrap");
+    assert.equal("origin" in (skill ?? {}), false);
+    assert.equal("pin" in (skill ?? {}), false);
+    assert.equal("dest" in (skill ?? {}), false);
+    assert.equal("failed" in inventory, false);
   } finally {
     rmSync(project, { recursive: true, force: true });
   }
 });
 
-test("readInventory throws when the lockfile is invalid", async () => {
+test("readInventory succeeds when the lockfile is missing, invalid, or disagrees on agentTarget", async () => {
   const project = mkdtempSync(path.join(tmpdir(), "crucible-inventory-"));
   try {
-    writeFile(project, "crucible-lock.json", "{not json");
-    await assert.rejects(() => readInventory(project), /lockfile/i);
-    writeFile(project, "crucible-lock.json", JSON.stringify({ catalogVersion: "1" }));
-    await assert.rejects(() => readInventory(project), /lockfile/i);
-  } finally {
-    rmSync(project, { recursive: true, force: true });
-  }
-});
-
-test("readInventory classifies rules by alwaysApply, globs, and neither", async () => {
-  const project = mkdtempSync(path.join(tmpdir(), "crucible-inventory-"));
-  try {
+    writeOverlay(project, { profile: "claude" });
     writeFile(
       project,
-      ".cursor/rules/always.mdc",
+      "kit/skills/lint-kit/SKILL.md",
+      "---\nname: lint-kit\n---\n",
+    );
+    const missing = await readInventory(project);
+    assert.equal(missing.skills[0]?.name, "lint-kit");
+
+    writeFile(project, "crucible-lock.json", "{not json");
+    const invalidJson = await readInventory(project);
+    assert.equal(invalidJson.skills[0]?.name, "lint-kit");
+
+    writeFile(project, "crucible-lock.json", JSON.stringify({ catalogVersion: "1" }));
+    const invalidShape = await readInventory(project);
+    assert.equal(invalidShape.skills[0]?.name, "lint-kit");
+
+    writeFile(
+      project,
+      "crucible-lock.json",
+      JSON.stringify({
+        catalogVersion: "1",
+        agentTarget: "cursor",
+        installed: [],
+        failed: [],
+      }),
+    );
+    const mismatch = await readInventory(project);
+    assert.equal(mismatch.skills[0]?.name, "lint-kit");
+    assert.equal("failed" in mismatch, false);
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("readInventory classifies nested rules by alwaysApply, globs, and neither", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "crucible-inventory-"));
+  try {
+    writeOverlay(project);
+    writeFile(
+      project,
+      "kit/rules/always.mdc",
       `---
 alwaysApply: true
 ---
@@ -158,7 +278,7 @@ alwaysApply: true
     );
     writeFile(
       project,
-      ".cursor/rules/glob.mdc",
+      "kit/rules/team/glob.mdc",
       `---
 globs: "**/*.ts,**/*.tsx"
 alwaysApply: false
@@ -169,7 +289,7 @@ alwaysApply: false
     );
     writeFile(
       project,
-      ".cursor/rules/manual.mdc",
+      "kit/rules/manual.mdc",
       `---
 alwaysApply: false
 ---
@@ -178,16 +298,17 @@ alwaysApply: false
 `,
     );
     const inventory = await readInventory(project);
-    const byName = new Map(inventory.rules.map((rule) => [rule.filename, rule]));
-    const always = byName.get("always.mdc");
+    const byPath = new Map(inventory.rules.map((rule) => [rule.path, rule]));
+    const always = byPath.get("kit/rules/always.mdc");
+    assert.equal(always?.filename, "always.mdc");
     assert.equal(always?.alwaysApply, true);
     assert.equal(always?.scope, "always");
     assert.deepEqual(always?.headings, ["Always", "Head"]);
     assert.equal(always?.body.includes("alwaysApply: true"), true);
-    const glob = byName.get("glob.mdc");
+    const glob = byPath.get("kit/rules/team/glob.mdc");
     assert.equal(glob?.scope, "glob");
     assert.deepEqual(glob?.globs, ["**/*.ts", "**/*.tsx"]);
-    const manual = byName.get("manual.mdc");
+    const manual = byPath.get("kit/rules/manual.mdc");
     assert.equal(manual?.scope, "unscoped");
     assert.equal(manual?.alwaysApply, false);
     assert.deepEqual(manual?.globs, []);
@@ -196,143 +317,88 @@ alwaysApply: false
   }
 });
 
-test("readInventory yields no skills when .cursor/skills is missing", async () => {
+test("readInventory treats YAML-less nested markdown rules as unscoped", async () => {
   const project = mkdtempSync(path.join(tmpdir(), "crucible-inventory-"));
   try {
-    const inventory = await readInventory(project);
-    assert.deepEqual(inventory.skills, []);
-    assert.deepEqual(inventory.rules, []);
-    assert.equal(inventory.docs.glossary, null);
-    assert.deepEqual(inventory.docs.specs, []);
-    assert.deepEqual(inventory.docs.context, []);
-    assert.deepEqual(inventory.docs.adr, []);
-  } finally {
-    rmSync(project, { recursive: true, force: true });
-  }
-});
-
-test("readInventory lists glossary, feature specs, context, and adr paths", async () => {
-  const project = mkdtempSync(path.join(tmpdir(), "crucible-inventory-"));
-  try {
-    writeFile(project, "docs/GLOSSARY.md", "# Glossary\n\nTerm.\n");
-    writeFile(
-      project,
-      "docs/specs/harness-inventory/spec.md",
-      "Status: draft\n\n# Inventory\n",
-    );
-    writeFile(
-      project,
-      "docs/specs/harness-inventory/issues/01-read-installed-skills.md",
-      "# Read skills\n",
-    );
-    writeFile(project, "docs/specs/empty-feature/spec.md", "Status: draft\n\n# Empty\n");
-    writeFile(project, "docs/specs/_inbox/note.md", "not a feature\n");
-    writeFile(project, "docs/context/ecosystem/tech-stack.md", "Node 20\n");
-    writeFile(project, "docs/context/ecosystem/logo.svg", "<svg></svg>\n");
-    writeFile(project, "docs/adr/0001-folder-delivery.md", "# Folder delivery\n\nWhy.\n");
-    writeFile(project, "docs/adrs/ignored.md", "wrong folder\n");
-    const inventory = await readInventory(project);
-    assert.equal(inventory.docs.glossary?.path, "docs/GLOSSARY.md");
-    assert.equal(inventory.docs.specs.length, 2);
-    assert.equal(inventory.docs.specs[0]?.slug, "empty-feature");
-    assert.deepEqual(inventory.docs.specs[0]?.issues, []);
-    assert.equal(inventory.docs.specs[1]?.slug, "harness-inventory");
-    assert.equal(inventory.docs.specs[1]?.path, "docs/specs/harness-inventory/spec.md");
-    assert.equal(inventory.docs.specs[1]?.status, "draft");
-    assert.deepEqual(inventory.docs.specs[1]?.issues, [
-      {
-        filename: "01-read-installed-skills.md",
-        path: "docs/specs/harness-inventory/issues/01-read-installed-skills.md",
-      },
-    ]);
-    assert.equal("owner" in (inventory.docs.specs[0] ?? {}), false);
-    assert.deepEqual(
-      inventory.docs.context.map((entry) => entry.path),
-      ["docs/context/ecosystem/logo.svg", "docs/context/ecosystem/tech-stack.md"],
-    );
-    assert.equal(inventory.docs.adr[0]?.path, "docs/adr/0001-folder-delivery.md");
-    assert.equal(inventory.docs.adr[0]?.title, "Folder delivery");
-    assert.equal(
-      inventory.docs.adr.some((entry) => entry.path.includes("adrs")),
-      false,
-    );
-  } finally {
-    rmSync(project, { recursive: true, force: true });
-  }
-});
-
-test("readInventory uses metadata.category as phase on a flat Claude layout", async () => {
-  const project = mkdtempSync(path.join(tmpdir(), "crucible-inventory-"));
-  try {
-    writeFile(
-      project,
-      ".crucible/config.json",
-      `${JSON.stringify({
-        version: 1,
-        activeProjectId: "local",
-        projects: [
-          {
-            id: "local",
-            profile: "claude",
-            skillsRoot: ".claude/skills",
-            rulesRoot: ".claude/rules",
-            docsRoot: "docs",
-            skillsLayout: "flat",
-            indexFile: "CLAUDE.md",
-          },
-        ],
-      })}\n`,
-    );
-    writeFile(
-      project,
-      ".claude/skills/setup-harness/SKILL.md",
-      `---
-name: setup-harness
-description: Bootstrap a project harness.
-metadata:
-  category: config
----
-`,
-    );
-    const inventory = await readInventory(project);
-    assert.equal(inventory.skills.length, 1);
-    assert.equal(inventory.skills[0]?.phase, "config");
-    assert.equal(inventory.skills[0]?.technology, null);
-    assert.equal(inventory.skills[0]?.path, ".claude/skills/setup-harness");
-  } finally {
-    rmSync(project, { recursive: true, force: true });
-  }
-});
-
-test("readInventory treats YAML-less rules as unscoped", async () => {
-  const project = mkdtempSync(path.join(tmpdir(), "crucible-inventory-"));
-  try {
-    writeFile(
-      project,
-      ".crucible/config.json",
-      `${JSON.stringify({
-        version: 1,
-        activeProjectId: "local",
-        projects: [
-          {
-            id: "local",
-            profile: "claude",
-            skillsRoot: ".claude/skills",
-            rulesRoot: ".claude/rules",
-            docsRoot: "docs",
-            skillsLayout: "flat",
-            indexFile: "CLAUDE.md",
-          },
-        ],
-      })}\n`,
-    );
-    writeFile(project, ".claude/rules/clean-code.md", "# Clean code\n\nKeep it simple.\n");
+    writeOverlay(project);
+    writeFile(project, "kit/rules/team/clean.md", "# Clean code\n\nKeep it simple.\n");
     const inventory = await readInventory(project);
     assert.equal(inventory.rules.length, 1);
-    assert.equal(inventory.rules[0]?.filename, "clean-code.md");
+    assert.equal(inventory.rules[0]?.path, "kit/rules/team/clean.md");
+    assert.equal(inventory.rules[0]?.filename, "clean.md");
     assert.equal(inventory.rules[0]?.scope, "unscoped");
     assert.equal(inventory.rules[0]?.alwaysApply, false);
     assert.deepEqual(inventory.rules[0]?.globs, []);
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("readInventory includes root index files once and distinguishes nested same filenames", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "crucible-inventory-"));
+  try {
+    writeOverlay(project, { indexFile: "CLAUDE.md" });
+    writeFile(project, "CLAUDE.md", "# Index\n");
+    writeFile(project, "AGENTS.md", "# Agents\n");
+    writeFile(project, "kit/rules/alpha/notes.md", "# Alpha notes\n");
+    writeFile(project, "kit/rules/beta/notes.md", "# Beta notes\n");
+    writeFile(project, "kit/skills/ops/bootstrap/AGENTS.md", "# not an index\n");
+    const inventory = await readInventory(project);
+    const paths = inventory.rules.map((rule) => rule.path);
+    assert.deepEqual(paths, [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "kit/rules/alpha/notes.md",
+      "kit/rules/beta/notes.md",
+    ]);
+    assert.equal(
+      inventory.rules.filter((rule) => rule.filename === "CLAUDE.md").length,
+      1,
+    );
+    const notes = inventory.rules.filter((rule) => rule.filename === "notes.md");
+    assert.equal(notes.length, 2);
+    assert.deepEqual(
+      notes.map((rule) => rule.path),
+      ["kit/rules/alpha/notes.md", "kit/rules/beta/notes.md"],
+    );
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("readInventory skips hidden rule files and missing roots yield empty collections", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "crucible-inventory-"));
+  try {
+    writeOverlay(project);
+    writeFile(project, "kit/rules/.secret.md", "# Hidden\n");
+    const inventory = await readInventory(project);
+    assert.deepEqual(inventory.skills, []);
+    assert.deepEqual(inventory.rules, []);
+    assert.deepEqual(inventory.docs, []);
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("readInventory lists markdown docs at any depth and omits non-markdown", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "crucible-inventory-"));
+  try {
+    writeOverlay(project);
+    writeFile(project, "notes/README.md", "# Kit notes\n");
+    writeFile(project, "notes/_inbox/idea.md", "an idea\n");
+    writeFile(project, "notes/guides/install.md", "# Install\n");
+    writeFile(project, "notes/brand/logo.svg", "<svg></svg>\n");
+    writeFile(project, "notes/empty-folder/.keep", "");
+    mkdirSync(path.join(project, "notes/empty-folder"), { recursive: true });
+    writeFile(project, "notes/.hidden/secret.md", "# Secret\n");
+    writeFile(project, "elsewhere/ignored.md", "nope\n");
+    const inventory = await readInventory(project);
+    assert.deepEqual(
+      inventory.docs.map((entry) => entry.path),
+      ["notes/README.md", "notes/_inbox/idea.md", "notes/guides/install.md"],
+    );
+    assert.equal(Array.isArray(inventory.docs), true);
+    assert.equal("glossary" in inventory.docs, false);
   } finally {
     rmSync(project, { recursive: true, force: true });
   }

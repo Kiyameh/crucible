@@ -1,162 +1,164 @@
-export function parseGlossaryTerms(markdown) {
-  const text = stripFrontmatter(markdown ?? "");
-  const terms = [];
-  let current = null;
-  const flush = () => {
-    if (!current) {
-      return;
-    }
-    const definition = current.lines.join("\n").trim();
-    if (definition) {
-      terms.push({ term: current.term, def: definition });
-    }
-    current = null;
-  };
-  for (const rawLine of text.split("\n")) {
-    const line = rawLine.trimEnd();
-    const heading = /^(#{1,6})\s+/.test(line.trim());
-    const avoid = /^\s*_Avoid_/i.test(line);
-    const inline = /^\*\*([^*]+)\*\*:\s+(.+)\s*$/.exec(line.trim());
-    const marker = /^\*\*([^*]+)\*\*:\s*$/.exec(line.trim());
-    if (heading) {
-      flush();
-      continue;
-    }
-    if (inline) {
-      flush();
-      terms.push({ term: inline[1].trim(), def: inline[2].trim() });
-      continue;
-    }
-    if (marker) {
-      flush();
-      current = { term: marker[1].trim(), lines: [] };
-      continue;
-    }
-    if (avoid) {
-      continue;
-    }
-    if (current) {
-      current.lines.push(line);
-    }
-  }
-  flush();
-  return terms;
+export function basenameOf(filePath) {
+  return filePath.split("/").filter(Boolean).at(-1) ?? filePath;
+}
+
+export function firstHeadingOrBasename(body, filePath) {
+  const heading = firstAtxHeading(stripFrontmatter(body ?? ""));
+  return heading ?? basenameOf(filePath);
 }
 
 export function buildDocsView(input) {
-  const docs = input.docs ?? { glossary: null, specs: [], context: [], adr: [] };
+  const docs = Array.isArray(input.docs) ? input.docs : [];
+  const docsRoot = input.docsRoot ?? "";
   const query = (input.query ?? "").trim().toLowerCase();
   const dirFilter = input.dirFilter ?? null;
-  const terms = parseGlossaryTerms(input.glossaryMarkdown ?? "");
-  const glossary = docs.glossary
-    ? {
-        id: "glossary",
-        dir: "glossary",
-        path: docs.glossary.path,
-        title: "GLOSSARY.md",
-        updated: docs.glossary.updated,
-        terms,
-      }
-    : null;
-  const specs = (docs.specs ?? []).map((spec) => ({
-    id: spec.path,
-    dir: "specs",
-    slug: spec.slug,
-    path: spec.path,
-    title: spec.slug,
-    status: spec.status,
-    updated: spec.updated,
-    issues: spec.issues ?? [],
-  }));
-  const context = (docs.context ?? [])
-    .filter((entry) => entry.path.endsWith(".md"))
-    .map((entry) => ({
-      id: entry.path,
-      dir: "context",
-      path: entry.path,
-      title: entry.path.replace(/^docs\/context\//, ""),
-      updated: entry.updated,
-    }));
-  const adr = (docs.adr ?? []).map((entry) => ({
-    id: entry.path,
-    dir: "adr",
-    path: entry.path,
-    title: entry.title ?? entry.path.replace(/^docs\/adr\//, ""),
-    updated: entry.updated,
-  }));
+  const headingByPath = input.headingByPath ?? {};
 
-  const showGlossary =
-    Boolean(glossary) &&
-    matchesDir(dirFilter, "glossary") &&
-    matchesQuery(query, glossaryQueryHaystack(glossary));
-  const groups = {
-    specs: specs.filter(
-      (item) => matchesDir(dirFilter, "specs") && matchesQuery(query, specHaystack(item)),
-    ),
-    context: context.filter(
-      (item) => matchesDir(dirFilter, "context") && matchesQuery(query, itemHaystack(item)),
-    ),
-    adr: adr.filter(
-      (item) => matchesDir(dirFilter, "adr") && matchesQuery(query, itemHaystack(item)),
-    ),
-  };
+  const items = docs.map((doc) => {
+    const relative = relativeToRoot(doc.path, docsRoot);
+    return {
+      path: doc.path,
+      relative,
+      updated: doc.updated,
+      title: basenameOf(doc.path),
+      segment: firstSegment(relative),
+      nested: relative.includes("/"),
+    };
+  });
 
-  const sidebar = [];
-  if (glossary) {
-    sidebar.push({ id: "glossary", label: "GLOSSARY.md", count: 1 });
+  const sidebar = buildSidebar(items);
+  const active = dirFilter ? sidebar.find((entry) => entry.id === dirFilter) : null;
+
+  let visible = items;
+  if (active?.kind === "file") {
+    visible = items.filter((item) => item.path === active.path);
+  } else if (active?.kind === "directory") {
+    visible = items.filter((item) => item.segment === active.id);
   }
-  if (specs.length > 0) {
-    sidebar.push({ id: "specs", label: "specs/", count: specs.length });
-  }
-  if (context.length > 0) {
-    sidebar.push({ id: "context", label: "context/", count: context.length });
-  }
-  if (adr.length > 0) {
-    sidebar.push({ id: "adr", label: "adr/", count: adr.length });
+  if (query) {
+    visible = visible.filter((item) => matchesQuery(item, query, headingByPath));
   }
 
   return {
-    glossary,
-    showGlossary,
-    groups,
     sidebar,
+    tree: buildTree(visible),
     stats: {
-      docCount: (glossary ? 1 : 0) + specs.length + context.length + adr.length,
-      termCount: glossary ? terms.length : 0,
+      docCount: docs.length,
     },
+    selectPath: active?.kind === "file" ? active.path : null,
   };
 }
 
-function matchesDir(dirFilter, id) {
-  return !dirFilter || dirFilter === id;
-}
-
-function matchesQuery(query, haystack) {
-  if (!query) {
-    return true;
+function buildSidebar(items) {
+  const order = [];
+  const byId = new Map();
+  for (const item of items) {
+    const id = item.segment;
+    if (!id) {
+      continue;
+    }
+    if (!byId.has(id)) {
+      const kind = item.nested ? "directory" : "file";
+      byId.set(id, {
+        id,
+        kind,
+        label: id,
+        count: 0,
+        path: kind === "file" ? item.path : undefined,
+      });
+      order.push(id);
+    }
+    const entry = byId.get(id);
+    entry.count += 1;
+    if (entry.kind === "file" && !item.nested) {
+      entry.path = item.path;
+    }
   }
-  return haystack.some((value) => value.toLowerCase().includes(query));
+  return order
+    .map((id) => byId.get(id))
+    .filter((entry) => entry.count > 0)
+    .sort((left, right) => comparePosix(left.id, right.id));
 }
 
-function glossaryQueryHaystack(glossary) {
-  return [
-    glossary.title,
-    glossary.path,
-    ...glossary.terms.flatMap((term) => [term.term, term.def]),
-  ];
+function buildTree(items) {
+  const root = { dirs: new Map(), files: [] };
+  for (const item of items) {
+    const parts = item.relative.split("/").filter(Boolean);
+    if (parts.length === 0) {
+      continue;
+    }
+    let node = root;
+    for (let index = 0; index < parts.length - 1; index += 1) {
+      const name = parts[index];
+      if (!node.dirs.has(name)) {
+        node.dirs.set(name, { dirs: new Map(), files: [] });
+      }
+      node = node.dirs.get(name);
+    }
+    node.files.push(item);
+  }
+  return serializeTree(root);
 }
 
-function specHaystack(item) {
-  return [
-    item.slug,
-    item.path,
-    item.status ?? "",
-    ...item.issues.flatMap((issue) => [issue.filename, issue.path]),
-  ];
+function serializeTree(node) {
+  const directories = [...node.dirs.keys()].toSorted(comparePosix).map((name) => ({
+    name,
+    kind: "directory",
+    title: name,
+    children: serializeTree(node.dirs.get(name)),
+  }));
+  const files = node.files
+    .slice()
+    .sort((left, right) => comparePosix(left.path, right.path))
+    .map((item) => ({
+      name: basenameOf(item.path),
+      kind: "file",
+      path: item.path,
+      title: item.title,
+      updated: item.updated,
+    }));
+  return [...directories, ...files];
 }
 
-function itemHaystack(item) {
-  return [item.title, item.path];
+function matchesQuery(item, query, headingByPath) {
+  const haystacks = [item.path, item.title];
+  const body = headingByPath[item.path];
+  if (typeof body === "string") {
+    haystacks.push(firstHeadingOrBasename(body, item.path));
+  }
+  return haystacks.some((value) => value.toLowerCase().includes(query));
+}
+
+function relativeToRoot(filePath, docsRoot) {
+  if (!docsRoot) {
+    return filePath;
+  }
+  if (filePath === docsRoot) {
+    return "";
+  }
+  const prefix = `${docsRoot}/`;
+  return filePath.startsWith(prefix) ? filePath.slice(prefix.length) : filePath;
+}
+
+function firstSegment(relative) {
+  return relative.split("/").filter(Boolean)[0] ?? "";
+}
+
+function firstAtxHeading(text) {
+  for (const line of text.split("\n")) {
+    const match = /^(#{1,6})\s+(.+)$/.exec(line.trimEnd());
+    if (match?.[2]) {
+      return match[2].trim();
+    }
+  }
+  return undefined;
+}
+
+function comparePosix(left, right) {
+  if (left === right) {
+    return 0;
+  }
+  return left < right ? -1 : 1;
 }
 
 function stripFrontmatter(body) {

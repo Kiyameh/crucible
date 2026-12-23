@@ -3,19 +3,7 @@ import { buildMapView, dependencyEdges, ratingsFor, scoreFor } from "./skills-ma
 const VOTES_KEY = "harness_studio_votes_v2";
 const LEGACY_VOTES_KEY = "harness_studio_votes_v1";
 const DASH = "—";
-const ICONS = {
-  concept: "bulb",
-  design: "palette",
-  development: "code",
-  validation: "rosette-discount-check",
-  content: "file-text",
-  distribution: "rocket",
-  config: "adjustments-horizontal",
-  documentation: "book-2",
-  tools: "tool",
-  core: "cpu",
-  stack: "layers-linked",
-};
+const CATEGORY_ICON = "layers-linked";
 
 let skills = [];
 let query = "";
@@ -30,9 +18,7 @@ let view = emptyView();
 
 const sidebarList = document.getElementById("sidebar-category-list");
 const resetCategoryBtn = document.getElementById("reset-category-btn");
-const phasesGrid = document.getElementById("phases-grid");
-const transversalGrid = document.getElementById("transversal-grid");
-const stackGrid = document.getElementById("stack-grid");
+const categoriesGrid = document.getElementById("categories-grid");
 const svgEdgesLayer = document.getElementById("svg-edges-layer");
 const dependencySvg = document.getElementById("dependency-svg");
 const graphCanvas = document.getElementById("graph-canvas");
@@ -114,8 +100,8 @@ function studioIcon(src, size, className = "studio-icon") {
   return el;
 }
 
-function iconImg(name, size) {
-  return studioIcon(`/icons/${ICONS[name] ?? "layers-linked"}.svg`, size);
+function iconImg(size) {
+  return studioIcon(`/icons/${CATEGORY_ICON}.svg`, size);
 }
 
 function rebuildView() {
@@ -133,10 +119,10 @@ function renderSidebar() {
       : "w-full flex items-center justify-between px-gutter-md py-gutter-xs rounded-full text-on-surface-variant hover:bg-surface-container";
     const left = document.createElement("span");
     left.className = "flex items-center gap-gutter-sm min-w-0";
-    left.append(iconImg(item.id, 16));
+    left.append(iconImg(16));
     const label = document.createElement("span");
     label.className = "font-label text-label-md";
-    label.textContent = item.id;
+    label.textContent = item.label ?? item.id;
     left.append(label);
     const count = document.createElement("span");
     count.className = "font-mono text-mono-sm tabular-nums";
@@ -161,12 +147,13 @@ function renderStats() {
 function createColumn(col) {
   const article = document.createElement("article");
   article.dataset.categoryCol = col.id;
-  article.className = `rounded-md bg-surface-container-low border border-outline-variant p-gutter-md flex flex-col gap-gutter-sm ${col.dimmed ? "opacity-30" : ""}`;
+  article.className =
+    "rounded-md bg-surface-container-low border border-outline-variant p-gutter-md flex flex-col gap-gutter-sm";
   const header = document.createElement("header");
   header.className = "flex items-center justify-between gap-gutter-xs pb-gutter-sm border-b border-outline-variant";
   const titleWrap = document.createElement("div");
   titleWrap.className = "flex items-center gap-gutter-xs min-w-0";
-  titleWrap.append(iconImg(col.id, 16));
+  titleWrap.append(iconImg(16));
   const heading = document.createElement("h4");
   heading.className = "font-title text-title-sm text-on-surface";
   heading.textContent = col.label;
@@ -235,9 +222,7 @@ function createCard(item) {
 }
 
 function renderGrids() {
-  phasesGrid.replaceChildren(...view.bands.phases.map(createColumn));
-  transversalGrid.replaceChildren(...view.bands.transversal.map(createColumn));
-  stackGrid.replaceChildren(...view.bands.stack.map(createColumn));
+  categoriesGrid.replaceChildren(...(view.columns ?? []).map(createColumn));
   requestAnimationFrame(drawDependencyEdges);
 }
 
@@ -368,11 +353,7 @@ function openSheet(skill, anchorEl) {
   if (pending && pending.path !== skill.path) {
     pending = null;
   }
-  const categoryLabel =
-    skill.phase === "stack" && skill.technology
-      ? `stack / ${skill.technology}`
-      : skill.phase;
-  ttCategory.textContent = categoryLabel;
+  ttCategory.textContent = skill.category ?? "";
   ttName.textContent = skill.name;
   ttDescription.textContent = skill.description ?? "";
   if (skill.version) {

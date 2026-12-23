@@ -118,20 +118,13 @@ test("GET /api/inventory returns the disk inventory JSON", async () => {
         {
           name: "setup-harness",
           description: "always-on",
-          phase: "config",
-          technology: null,
+          category: "config",
           dependencies: [],
           path: ".cursor/skills/config/setup-harness",
         },
       ],
       rules: [],
-      docs: {
-        glossary: { path: "docs/GLOSSARY.md" },
-        specs: [],
-        context: [],
-        adr: [],
-      },
-      failed: [],
+      docs: [{ path: "docs/GLOSSARY.md" }],
     });
   } finally {
     rmSync(project, { recursive: true, force: true });
@@ -394,9 +387,9 @@ test("GET / is the Skills map chrome", async () => {
     assert.equal(response.status, 200);
     assertChrome(response.body, "/");
     assert.match(response.body, /id="skill-search"/);
-    assert.match(response.body, /id="phases-grid"/);
-    assert.match(response.body, /id="transversal-grid"/);
-    assert.match(response.body, /id="stack-grid"/);
+    assert.match(response.body, /id="categories-grid"/);
+    assert.equal(response.body.includes("id=\"phases-grid\""), false);
+    assert.equal(response.body.includes("id=\"stack-grid\""), false);
     assert.match(response.body, /id="dependency-svg"/);
     assert.match(response.body, /Search skills/);
     assert.match(response.body, /Depends on/);
@@ -441,7 +434,9 @@ test("GET /docs.html is the Docs chrome", async () => {
     assertChrome(response.body, "/docs.html");
     assert.match(response.body, /id="doc-search"/);
     assert.match(response.body, /id="sidebar-dir-list"/);
-    assert.match(response.body, /id="glossary-section"/);
+    assert.match(response.body, /id="docs-tree"/);
+    assert.equal(response.body.includes("id=\"glossary-section\""), false);
+    assert.equal(response.body.includes("glossary, specs, context"), false);
     assert.match(response.body, /id="preview-title"/);
     assert.match(response.body, /id="expand-doc-btn"/);
     assert.match(response.body, /id="doc-modal"/);
@@ -494,6 +489,38 @@ const claudeConfig = {
     },
   ],
 };
+
+test("GET /api/file allows configured index files and still forbids paths outside roots", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "crucible-studio-"));
+  try {
+    writeFile(project, ".crucible/config.json", `${JSON.stringify(claudeConfig)}\n`);
+    writeFile(project, "CLAUDE.md", "claude-index\n");
+    writeFile(project, "AGENTS.md", "agents-index\n");
+    writeFile(project, "secret.txt", "nope\n");
+    const claude = await studioRequest(
+      project,
+      project,
+      `/api/file?path=${encodeURIComponent("CLAUDE.md")}`,
+    );
+    assert.equal(claude.status, 200);
+    assert.equal(claude.body, "claude-index\n");
+    const agents = await studioRequest(
+      project,
+      project,
+      `/api/file?path=${encodeURIComponent("AGENTS.md")}`,
+    );
+    assert.equal(agents.status, 200);
+    assert.equal(agents.body, "agents-index\n");
+    const outside = await studioRequest(
+      project,
+      project,
+      `/api/file?path=${encodeURIComponent("secret.txt")}`,
+    );
+    assert.equal(outside.status, 403);
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
 
 test("GET /api/file allows configured Claude skills and forbids unused Cursor roots", async () => {
   const project = mkdtempSync(path.join(tmpdir(), "crucible-studio-"));
@@ -603,14 +630,14 @@ test("PUT /api/config changing profile reapplies that profile defaults", async (
     const saved = JSON.parse(readFileSync(path.join(project, ".crucible", "config.json"), "utf8"));
     assert.equal(saved.projects[0].profile, "claude");
     assert.equal(saved.projects[0].skillsRoot, ".claude/skills");
-    assert.equal(saved.projects[0].skillsLayout, "flat");
+    assert.equal("skillsLayout" in saved.projects[0], false);
     assert.equal(saved.projects[0].indexFile, "CLAUDE.md");
   } finally {
     rmSync(project, { recursive: true, force: true });
   }
 });
 
-test("PUT /api/config rejects a profile that disagrees with lockfile.agentTarget", async () => {
+test("PUT /api/config accepts a profile that disagrees with lockfile.agentTarget", async () => {
   const project = mkdtempSync(path.join(tmpdir(), "crucible-studio-"));
   try {
     writeFile(
@@ -623,14 +650,15 @@ test("PUT /api/config rejects a profile that disagrees with lockfile.agentTarget
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(claudeConfig),
     });
-    assert.equal(response.status, 409);
-    assert.equal(existsSync(path.join(project, ".crucible", "config.json")), false);
+    assert.equal(response.status, 200);
+    const saved = JSON.parse(readFileSync(path.join(project, ".crucible", "config.json"), "utf8"));
+    assert.equal(saved.projects[0].profile, "claude");
   } finally {
     rmSync(project, { recursive: true, force: true });
   }
 });
 
-test("PUT /api/config returns 500 when the lockfile is invalid", async () => {
+test("PUT /api/config succeeds when the lockfile is invalid", async () => {
   const project = mkdtempSync(path.join(tmpdir(), "crucible-studio-"));
   try {
     writeFile(project, "crucible-lock.json", "{not-json");
@@ -639,8 +667,9 @@ test("PUT /api/config returns 500 when the lockfile is invalid", async () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(claudeConfig),
     });
-    assert.equal(response.status, 500);
-    assert.equal(existsSync(path.join(project, ".crucible", "config.json")), false);
+    assert.equal(response.status, 200);
+    const saved = JSON.parse(readFileSync(path.join(project, ".crucible", "config.json"), "utf8"));
+    assert.equal(saved.projects[0].profile, "claude");
   } finally {
     rmSync(project, { recursive: true, force: true });
   }
@@ -686,6 +715,7 @@ test("GET /settings.html is the Settings chrome", async () => {
     assert.match(response.body, /id="settings-form"/);
     assert.match(response.body, /id="workspace-tabs"/);
     assert.match(response.body, /id="profile"/);
+    assert.equal(response.body.includes("id=\"skillsLayout\""), false);
     assert.match(response.body, /id="userRoot"/);
     assert.match(response.body, /id="add-workspace-form"/);
     assert.match(response.body, /id="appearance-cycle"/);
@@ -892,8 +922,7 @@ test("missing linked root yields empty inventory 200", async () => {
       assert.deepEqual(JSON.parse(inventory.body), {
         skills: [],
         rules: [],
-        docs: { glossary: null, specs: [], context: [], adr: [] },
-        failed: [],
+        docs: [],
       });
     });
   } finally {
@@ -1006,7 +1035,7 @@ test("add linked rejects a duplicate of the user root", async () => {
   }
 });
 
-test("linked lockfile mismatch is 409; user without lockfile can change profile", async () => {
+test("linked lockfile mismatch does not block profile change; user without lockfile can change profile", async () => {
   const project = mkdtempSync(path.join(tmpdir(), "crucible-studio-"));
   const userRoot = mkdtempSync(path.join(tmpdir(), "crucible-user-"));
   const linkedRoot = mkdtempSync(path.join(tmpdir(), "crucible-linked-"));
@@ -1027,7 +1056,7 @@ test("linked lockfile mismatch is 409; user without lockfile can change profile"
         ),
       }),
     });
-    assert.equal(mismatch.status, 409);
+    assert.equal(mismatch.status, 200);
     const userChange = await studioRequest(project, project, "/api/config", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },

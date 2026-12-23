@@ -77,6 +77,52 @@ test("userOverlay uses personal relative roots", () => {
   assert.equal(userOverlay("cursor").skillsRoot, "skills");
   assert.equal(userOverlay("claude").indexFile, "CLAUDE.md");
   assert.equal(userOverlay("other").indexFile, "AGENTS.md");
+  assert.equal("skillsLayout" in userOverlay("cursor"), false);
+});
+
+test("parseWhiteRoomConfig accepts missing skillsLayout and ignores a nested value", () => {
+  const withoutLayout = parseWhiteRoomConfig(
+    {
+      version: 1,
+      activeProjectId: "host",
+      projects: [
+        {
+          id: "host",
+          profile: "cursor",
+          skillsRoot: ".cursor/skills",
+          rulesRoot: ".cursor/rules",
+          docsRoot: "docs",
+        },
+      ],
+    },
+    "fixture",
+  );
+  assert.equal("skillsLayout" in (withoutLayout.projects[0] ?? {}), false);
+  const withLayout = parseWhiteRoomConfig(
+    {
+      version: 1,
+      activeProjectId: "host",
+      projects: [
+        {
+          id: "host",
+          profile: "claude",
+          skillsRoot: ".claude/skills",
+          rulesRoot: ".claude/rules",
+          docsRoot: "docs",
+          skillsLayout: "nested",
+        },
+      ],
+    },
+    "fixture",
+  );
+  assert.equal(withLayout.projects[0]?.profile, "claude");
+  assert.equal("skillsLayout" in (withLayout.projects[0] ?? {}), false);
+});
+
+test("defaultConfig writes omit skillsLayout", () => {
+  const config = defaultConfig("cursor", { homedir: FAKE_HOME });
+  assert.equal("skillsLayout" in (config.projects[0] ?? {}), false);
+  assert.equal("skillsLayout" in (config.projects[1] ?? {}), false);
 });
 
 test("ensureHostAndUser keeps linked entries and sorts host, user, then linked by label", () => {

@@ -4,7 +4,6 @@ import path from "node:path";
 
 export const CONFIG_DIR = ".crucible";
 export const CONFIG_FILENAME = "config.json";
-export const LOCKFILE_NAME = "crucible-lock.json";
 
 const AGENT_TARGETS = ["cursor", "claude", "other"];
 
@@ -14,14 +13,12 @@ const PROJECT_DEFAULTS = {
     skillsRoot: ".cursor/skills",
     rulesRoot: ".cursor/rules",
     docsRoot: "docs",
-    skillsLayout: "nested",
   },
   claude: {
     profile: "claude",
     skillsRoot: ".claude/skills",
     rulesRoot: ".claude/rules",
     docsRoot: "docs",
-    skillsLayout: "flat",
     indexFile: "CLAUDE.md",
   },
   other: {
@@ -29,7 +26,6 @@ const PROJECT_DEFAULTS = {
     skillsRoot: ".agents/skills",
     rulesRoot: ".agents/rules",
     docsRoot: "docs",
-    skillsLayout: "nested",
     indexFile: "AGENTS.md",
   },
 };
@@ -40,14 +36,12 @@ const USER_DEFAULTS = {
     skillsRoot: "skills",
     rulesRoot: "rules",
     docsRoot: "docs",
-    skillsLayout: "nested",
   },
   claude: {
     profile: "claude",
     skillsRoot: "skills",
     rulesRoot: "rules",
     docsRoot: "docs",
-    skillsLayout: "flat",
     indexFile: "CLAUDE.md",
   },
   other: {
@@ -55,7 +49,6 @@ const USER_DEFAULTS = {
     skillsRoot: "skills",
     rulesRoot: "rules",
     docsRoot: "docs",
-    skillsLayout: "nested",
     indexFile: "AGENTS.md",
   },
 };
@@ -216,9 +209,6 @@ export function parseProject(value, label) {
   if (!isAgentTarget(record.profile)) {
     throw new Error(`Invalid White Room config: ${label}`);
   }
-  if (record.skillsLayout !== "nested" && record.skillsLayout !== "flat") {
-    throw new Error(`Invalid White Room config: ${label}`);
-  }
   const kind = inferKind(record);
   const id = kind === "host" ? "host" : kind === "user" ? "user" : record.id;
   if (kind === "linked" && (id === "host" || id === "user")) {
@@ -235,7 +225,6 @@ export function parseProject(value, label) {
     skillsRoot: assertRelativeRoot(record.skillsRoot, `${label} skillsRoot`),
     rulesRoot: assertRelativeRoot(record.rulesRoot, `${label} rulesRoot`),
     docsRoot: assertRelativeRoot(record.docsRoot, `${label} docsRoot`),
-    skillsLayout: record.skillsLayout,
   };
   if (record.indexFile !== undefined) {
     if (typeof record.indexFile !== "string" || !record.indexFile) {
@@ -307,43 +296,4 @@ export function diskRootFor(project, hostRoot) {
     return hostRoot;
   }
   return project.root ?? hostRoot;
-}
-
-export function readResolvableLockfileAgent(projectRoot) {
-  const lockfilePath = path.join(projectRoot, LOCKFILE_NAME);
-  if (!existsSync(lockfilePath) || !statSync(lockfilePath).isFile()) {
-    return { present: false };
-  }
-  let parsed;
-  try {
-    parsed = JSON.parse(readFileSync(lockfilePath, "utf8"));
-  } catch {
-    throw new Error(`Invalid harness lockfile: ${lockfilePath}`);
-  }
-  if (!isLockfileShape(parsed)) {
-    throw new Error(`Invalid harness lockfile: ${lockfilePath}`);
-  }
-  if (parsed.agentTarget === undefined || parsed.agentTarget === null || parsed.agentTarget === "") {
-    return { present: true, agentTarget: "cursor" };
-  }
-  if (isAgentTarget(parsed.agentTarget)) {
-    return { present: true, agentTarget: parsed.agentTarget };
-  }
-  return { present: true };
-}
-
-export function assertProfileMatchesLockfile(projectRoot, profile) {
-  const locked = readResolvableLockfileAgent(projectRoot);
-  if (locked.present && locked.agentTarget !== undefined && locked.agentTarget !== profile) {
-    throw new Error(
-      `Resolved profile ${profile} does not match lockfile agentTarget ${locked.agentTarget}`,
-    );
-  }
-}
-
-function isLockfileShape(value) {
-  if (value === null || typeof value !== "object") {
-    return false;
-  }
-  return Array.isArray(value.installed) && Array.isArray(value.failed);
 }

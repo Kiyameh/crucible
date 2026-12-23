@@ -3,21 +3,18 @@ const PROJECT_DEFAULTS = {
     skillsRoot: ".cursor/skills",
     rulesRoot: ".cursor/rules",
     docsRoot: "docs",
-    skillsLayout: "nested",
     indexFile: "",
   },
   claude: {
     skillsRoot: ".claude/skills",
     rulesRoot: ".claude/rules",
     docsRoot: "docs",
-    skillsLayout: "flat",
     indexFile: "CLAUDE.md",
   },
   other: {
     skillsRoot: ".agents/skills",
     rulesRoot: ".agents/rules",
     docsRoot: "docs",
-    skillsLayout: "nested",
     indexFile: "AGENTS.md",
   },
 };
@@ -27,21 +24,18 @@ const USER_DEFAULTS = {
     skillsRoot: "skills",
     rulesRoot: "rules",
     docsRoot: "docs",
-    skillsLayout: "nested",
     indexFile: "",
   },
   claude: {
     skillsRoot: "skills",
     rulesRoot: "rules",
     docsRoot: "docs",
-    skillsLayout: "flat",
     indexFile: "CLAUDE.md",
   },
   other: {
     skillsRoot: "skills",
     rulesRoot: "rules",
     docsRoot: "docs",
-    skillsLayout: "nested",
     indexFile: "AGENTS.md",
   },
 };
@@ -54,7 +48,6 @@ const profile = document.getElementById("profile");
 const skillsRoot = document.getElementById("skillsRoot");
 const rulesRoot = document.getElementById("rulesRoot");
 const docsRoot = document.getElementById("docsRoot");
-const skillsLayout = document.getElementById("skillsLayout");
 const indexFile = document.getElementById("indexFile");
 const userRoot = document.getElementById("userRoot");
 const userRootFields = document.getElementById("user-root-fields");
@@ -104,7 +97,6 @@ function fillForm(project) {
   skillsRoot.value = project.skillsRoot;
   rulesRoot.value = project.rulesRoot;
   docsRoot.value = project.docsRoot;
-  skillsLayout.value = project.skillsLayout;
   indexFile.textContent = project.indexFile || "none";
   userRoot.value = project.kind === "user" ? project.root ?? "" : "";
   userRootFields.hidden = project.kind !== "user";
@@ -119,7 +111,6 @@ function applyProfileDefaults(name, kind) {
   skillsRoot.value = defaults.skillsRoot;
   rulesRoot.value = defaults.rulesRoot;
   docsRoot.value = defaults.docsRoot;
-  skillsLayout.value = defaults.skillsLayout;
   indexFile.textContent = defaults.indexFile || "none";
 }
 
@@ -168,7 +159,6 @@ form.addEventListener("submit", async (event) => {
               skillsRoot: skillsRoot.value,
               rulesRoot: rulesRoot.value,
               docsRoot: docsRoot.value,
-              skillsLayout: skillsLayout.value,
               ...(indexFile.textContent !== "none" ? { indexFile: indexFile.textContent } : {}),
               ...(project.kind === "user" ? { root: userRoot.value } : {}),
               ...(project.kind === "linked" ? { root: project.root } : {}),

@@ -1,9 +1,3 @@
-const BASE_FILENAMES = [
-  "clean-code.mdc",
-  "clean-workflow.mdc",
-  "project-context.mdc",
-  "style-context.mdc",
-];
 const DASH = "—";
 const INVOKE_LABEL = {
   always: "Auto-invoked",
@@ -26,7 +20,6 @@ export function buildRulesView(input) {
   return {
     all,
     cards,
-    baseCount: all.filter((item) => item.kind === "base").length,
     stats: {
       fileCount: all.length,
       sectionCount: all.reduce((sum, item) => sum + item.headings.length, 0),
@@ -37,18 +30,17 @@ export function buildRulesView(input) {
 
 function sortRules(rules) {
   return rules.toSorted((left, right) => {
-    const leftRank = baseRank(left.filename);
-    const rightRank = baseRank(right.filename);
-    if (leftRank !== rightRank) {
-      return leftRank - rightRank;
+    const leftPath = rulePath(left);
+    const rightPath = rulePath(right);
+    if (leftPath === rightPath) {
+      return 0;
     }
-    return left.filename.localeCompare(right.filename);
+    return leftPath < rightPath ? -1 : 1;
   });
 }
 
-function baseRank(filename) {
-  const index = BASE_FILENAMES.indexOf(filename);
-  return index === -1 ? BASE_FILENAMES.length : index;
+function rulePath(rule) {
+  return rule.path ?? rule.filename ?? "";
 }
 
 function toViewRule(rule) {
@@ -56,9 +48,10 @@ function toViewRule(rule) {
   const globs = rule.globs ?? [];
   const headings = rule.headings ?? [];
   const scope = rule.scope ?? "unscoped";
+  const path = rulePath(rule);
   return {
-    filename: rule.filename,
-    kind: BASE_FILENAMES.includes(rule.filename) ? "base" : "additional",
+    path,
+    filename: rule.filename ?? path.split("/").at(-1) ?? path,
     scope,
     globs,
     glob: globs.length > 0 ? globs.join(", ") : DASH,
@@ -83,6 +76,7 @@ function autoLabelFor(scope) {
 function matchesQuery(item, query) {
   const haystacks = [
     item.filename,
+    item.path,
     item.globs.join(", "),
     item.summary,
     ...item.headings,

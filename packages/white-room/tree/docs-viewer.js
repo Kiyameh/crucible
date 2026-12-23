@@ -1,30 +1,20 @@
-import { buildDocsView } from "./docs-viewer-model.mjs";
+import { basenameOf, buildDocsView, firstHeadingOrBasename } from "./docs-viewer-model.mjs";
 
-const DIR_LABELS = {
-  glossary: "Glossary",
-  specs: "specs/",
-  context: "context/",
-  adr: "adr/",
-};
-
-let docs = { glossary: null, specs: [], context: [], adr: [] };
-let glossaryMarkdown = "";
+let docs = [];
+let docsRoot = "docs";
 let query = "";
 let dirFilter = null;
 let selectedPath = null;
-let view = buildDocsView({ docs, glossaryMarkdown, query, dirFilter });
+let view = buildDocsView({ docs, docsRoot, query, dirFilter });
 const fileCache = new Map();
 
 const sidebarDirList = document.getElementById("sidebar-dir-list");
 const resetDirBtn = document.getElementById("reset-dir-btn");
-const glossarySection = document.getElementById("glossary-section");
-const directoriesContainer = document.getElementById("directories-container");
+const docsTree = document.getElementById("docs-tree");
 const docSearch = document.getElementById("doc-search");
 const statTotalDocs = document.getElementById("stat-total-docs");
-const statTotalTerms = document.getElementById("stat-total-terms");
 const prevPath = document.getElementById("prev-path");
 const previewTitle = document.getElementById("preview-title");
-const prevStatus = document.getElementById("prev-status");
 const prevUpdated = document.getElementById("prev-updated");
 const prevBody = document.getElementById("prev-body");
 const expandDocBtn = document.getElementById("expand-doc-btn");
@@ -35,59 +25,38 @@ const modalBody = document.getElementById("modal-body");
 const modalCloseBtn = document.getElementById("modal-close-btn");
 
 function refreshView() {
-  view = buildDocsView({ docs, glossaryMarkdown, query, dirFilter });
-  if (!visiblePaths().includes(selectedPath)) {
-    selectedPath = visiblePaths()[0] ?? null;
+  view = buildDocsView({
+    docs,
+    docsRoot,
+    query,
+    dirFilter,
+    headingByPath: Object.fromEntries(fileCache),
+  });
+  if (view.selectPath) {
+    selectedPath = view.selectPath;
+  } else if (selectedPath && !visiblePaths().includes(selectedPath)) {
+    selectedPath = null;
   }
 }
 
 function visiblePaths() {
-  const paths = [];
-  if (view.showGlossary && view.glossary) {
-    paths.push(view.glossary.path);
-  }
-  for (const item of view.groups.specs) {
-    paths.push(item.path);
-    for (const issue of item.issues) {
-      paths.push(issue.path);
+  return collectFiles(view.tree).map((node) => node.path);
+}
+
+function collectFiles(nodes) {
+  const files = [];
+  for (const node of nodes ?? []) {
+    if (node.kind === "file") {
+      files.push(node);
+    } else {
+      files.push(...collectFiles(node.children));
     }
   }
-  for (const item of view.groups.context) {
-    paths.push(item.path);
-  }
-  for (const item of view.groups.adr) {
-    paths.push(item.path);
-  }
-  return paths;
+  return files;
 }
 
 function selectedMeta() {
-  if (view.glossary && selectedPath === view.glossary.path) {
-    return {
-      path: view.glossary.path,
-      title: view.glossary.title,
-      status: undefined,
-      updated: view.glossary.updated,
-      terms: view.glossary.terms,
-    };
-  }
-  for (const item of view.groups.specs) {
-    if (item.path === selectedPath) {
-      return item;
-    }
-    const issue = item.issues.find((entry) => entry.path === selectedPath);
-    if (issue) {
-      return {
-        path: issue.path,
-        title: issue.filename,
-      };
-    }
-  }
-  return (
-    view.groups.context.find((item) => item.path === selectedPath) ??
-    view.groups.adr.find((item) => item.path === selectedPath) ??
-    null
-  );
+  return collectFiles(view.tree).find((item) => item.path === selectedPath) ?? null;
 }
 
 function setText(el, value) {
@@ -193,45 +162,12 @@ async function loadFile(filePath) {
   return body;
 }
 
-function cardClass(isSelected) {
-  return isSelected
-    ? "doc-item rounded-md bg-surface-container-lowest border-2 border-primary p-gutter-lg cursor-pointer flex flex-col gap-gutter-sm"
-    : "doc-item rounded-md bg-surface-container-lowest border border-outline-variant hover:border-primary p-gutter-lg cursor-pointer flex flex-col gap-gutter-sm";
-}
-
-function bindSelect(node, filePath) {
-  node.setAttribute("role", "button");
-  node.tabIndex = 0;
-  node.addEventListener("click", () => {
-    selectedPath = filePath;
-    renderAll();
-  });
-  node.addEventListener("keydown", (event) => {
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      selectedPath = filePath;
-      renderAll();
-    }
-  });
-}
-
-function metaRow(item) {
-  const row = document.createElement("div");
-  row.className = "flex flex-wrap items-center gap-gutter-sm";
-  if (item.status) {
-    const status = document.createElement("span");
-    status.className =
-      "px-gutter-sm py-0.5 rounded-full bg-surface-variant text-primary font-label text-label-sm";
-    status.textContent = item.status;
-    row.append(status);
+function previewTitleFor(path) {
+  const cached = fileCache.get(path);
+  if (typeof cached === "string") {
+    return firstHeadingOrBasename(cached, path);
   }
-  if (item.updated) {
-    const updated = document.createElement("span");
-    updated.className = "font-mono text-mono-sm text-on-surface-variant";
-    updated.textContent = item.updated;
-    row.append(updated);
-  }
-  return row.childNodes.length > 0 ? row : null;
+  return basenameOf(path);
 }
 
 function renderSidebar() {
@@ -246,55 +182,18 @@ function renderSidebar() {
       : "w-full flex items-center justify-between px-gutter-md py-gutter-xs rounded-full text-on-surface-variant hover:bg-surface-container";
     const label = document.createElement("span");
     label.className = "font-label text-label-md";
-    label.textContent = DIR_LABELS[item.id] ?? item.label;
+    label.textContent = item.label;
     const count = document.createElement("span");
     count.className = "font-mono text-mono-sm tabular-nums";
     count.textContent = String(item.count);
     btn.append(label, count);
     btn.addEventListener("click", () => {
-      dirFilter = dirFilter === item.id ? null : item.id;
+      dirFilter = item.id;
+      selectedPath = item.kind === "file" ? item.path : null;
       renderAll();
     });
     sidebarDirList.append(btn);
   }
-}
-
-function renderGlossary() {
-  glossarySection.replaceChildren();
-  if (!view.showGlossary || !view.glossary) {
-    return;
-  }
-  const card = document.createElement("article");
-  card.className = `${cardClass(selectedPath === view.glossary.path)} gap-gutter-md`;
-  bindSelect(card, view.glossary.path);
-  const heading = document.createElement("div");
-  heading.className = "flex items-center justify-between gap-gutter-md";
-  const title = document.createElement("h3");
-  title.className = "font-headline text-headline-sm";
-  title.textContent = "Glossary";
-  const count = document.createElement("span");
-  count.className = "font-mono text-mono-sm text-on-surface-variant";
-  count.textContent = `${view.glossary.terms.length} terms`;
-  heading.append(title, count);
-  card.append(heading);
-  if (view.glossary.terms.length > 0) {
-    const grid = document.createElement("div");
-    grid.className = "grid grid-cols-2 gap-gutter-md";
-    for (const term of view.glossary.terms) {
-      const block = document.createElement("div");
-      block.className = "flex flex-col gap-gutter-xs";
-      const name = document.createElement("p");
-      name.className = "font-headline text-title-sm";
-      name.textContent = term.term;
-      const def = document.createElement("p");
-      def.className = "font-body text-body-sm text-on-surface-variant";
-      def.textContent = term.def;
-      block.append(name, def);
-      grid.append(block);
-    }
-    card.append(grid);
-  }
-  glossarySection.append(card);
 }
 
 function emptyState() {
@@ -308,126 +207,58 @@ function emptyState() {
   return empty;
 }
 
-function specCard(item) {
-  const card = document.createElement("article");
-  card.className = cardClass(selectedPath === item.path || item.issues.some((issue) => issue.path === selectedPath));
-  bindSelect(card, item.path);
-  const title = document.createElement("h4");
-  title.className = "font-headline text-title-md";
-  title.textContent = item.title;
-  const pathEl = document.createElement("p");
-  pathEl.className = "font-mono text-mono-sm text-on-surface-variant break-all";
-  pathEl.textContent = item.path;
-  card.append(title, pathEl);
-  const meta = metaRow(item);
-  if (meta) {
-    card.append(meta);
+function treeButton(node) {
+  const isSelected = node.kind === "file" && node.path === selectedPath;
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = isSelected
+    ? "w-full text-left px-gutter-md py-gutter-xs rounded-full bg-surface-container-lowest border border-primary"
+    : "w-full text-left px-gutter-md py-gutter-xs rounded-full text-on-surface hover:bg-surface-container";
+  const title = document.createElement("span");
+  title.className = node.kind === "directory" ? "font-label text-label-md" : "font-mono text-mono-sm";
+  title.textContent = node.title;
+  btn.append(title);
+  if (node.kind === "file") {
+    btn.addEventListener("click", () => {
+      selectedPath = node.path;
+      renderAll();
+    });
   }
-  if (item.issues.length > 0) {
-    const chips = document.createElement("div");
-    chips.className = "flex flex-wrap gap-gutter-xs";
-    for (const issue of item.issues) {
-      const pill = document.createElement("button");
-      pill.type = "button";
-      const isActive = selectedPath === issue.path;
-      pill.className = isActive
-        ? "px-gutter-md py-gutter-xs rounded-full bg-primary text-on-primary font-label text-label-sm"
-        : "px-gutter-md py-gutter-xs rounded-full bg-surface-container text-on-surface font-label text-label-sm";
-      pill.textContent = issue.filename.replace(/\.md$/, "");
-      pill.addEventListener("click", (event) => {
-        event.stopPropagation();
-        selectedPath = issue.path;
-        renderAll();
-      });
-      chips.append(pill);
+  return btn;
+}
+
+function renderNode(node, depth) {
+  const wrap = document.createElement("div");
+  wrap.className = "flex flex-col gap-gutter-xs";
+  wrap.style.paddingLeft = depth > 0 ? `${depth * 12}px` : "0";
+  wrap.append(treeButton(node));
+  if (node.kind === "directory") {
+    for (const child of node.children ?? []) {
+      wrap.append(renderNode(child, depth + 1));
     }
-    card.append(chips);
   }
-  return card;
+  return wrap;
 }
 
-function fileCard(item) {
-  const card = document.createElement("article");
-  card.className = cardClass(selectedPath === item.path);
-  bindSelect(card, item.path);
-  const title = document.createElement("h4");
-  title.className = "font-headline text-title-md";
-  title.textContent = item.title;
-  const pathEl = document.createElement("p");
-  pathEl.className = "font-mono text-mono-sm text-on-surface-variant break-all";
-  pathEl.textContent = item.path;
-  card.append(title, pathEl);
-  const meta = metaRow(item);
-  if (meta) {
-    card.append(meta);
-  }
-  return card;
-}
-
-function groupSection(id, items, renderItem) {
-  if (items.length === 0) {
-    return null;
-  }
-  const section = document.createElement("section");
-  section.className = "flex flex-col gap-gutter-md";
-  const heading = document.createElement("h3");
-  heading.className = "font-label text-label-sm text-on-surface-variant uppercase tracking-wider";
-  heading.textContent = DIR_LABELS[id];
-  const list = document.createElement("div");
-  list.className = "flex flex-col gap-gutter-md";
-  for (const item of items) {
-    list.append(renderItem(item));
-  }
-  section.append(heading, list);
-  return section;
-}
-
-function renderDirectories() {
-  directoriesContainer.replaceChildren();
-  const hasVisible =
-    view.showGlossary ||
-    view.groups.specs.length > 0 ||
-    view.groups.context.length > 0 ||
-    view.groups.adr.length > 0;
-  if (!hasVisible) {
+function renderTree() {
+  docsTree.replaceChildren();
+  if (view.tree.length === 0) {
     if (view.stats.docCount > 0) {
-      directoriesContainer.append(emptyState());
+      docsTree.append(emptyState());
     }
     return;
   }
-  const specs = groupSection("specs", view.groups.specs, specCard);
-  const context = groupSection("context", view.groups.context, fileCard);
-  const adr = groupSection("adr", view.groups.adr, fileCard);
-  for (const section of [specs, context, adr]) {
-    if (section) {
-      directoriesContainer.append(section);
-    }
+  for (const node of view.tree) {
+    docsTree.append(renderNode(node, 0));
   }
 }
 
 function renderStats() {
   setText(statTotalDocs, String(view.stats.docCount));
-  setText(statTotalTerms, String(view.stats.termCount));
 }
 
 function paintMarkdown(target, source) {
   target.innerHTML = renderMarkdown(source);
-}
-
-function paintTerms(target, terms) {
-  target.replaceChildren();
-  for (const entry of terms) {
-    const block = document.createElement("div");
-    block.className = "flex flex-col gap-gutter-xs";
-    const name = document.createElement("p");
-    name.className = "font-headline text-title-sm";
-    name.textContent = entry.term;
-    const definition = document.createElement("p");
-    definition.className = "font-body text-body-sm text-on-surface-variant";
-    definition.textContent = entry.def;
-    block.append(name, definition);
-    target.append(block);
-  }
 }
 
 function renderPreview() {
@@ -435,29 +266,17 @@ function renderPreview() {
   if (!meta) {
     setText(prevPath, "");
     setText(previewTitle, "");
-    prevStatus.hidden = true;
     prevUpdated.hidden = true;
     prevBody.replaceChildren();
     return;
   }
   setText(prevPath, meta.path);
-  setText(previewTitle, meta.title);
-  if (meta.status) {
-    prevStatus.hidden = false;
-    prevStatus.textContent = meta.status;
-  } else {
-    prevStatus.hidden = true;
-  }
+  setText(previewTitle, previewTitleFor(meta.path));
   if (meta.updated) {
     prevUpdated.hidden = false;
     prevUpdated.textContent = meta.updated;
   } else {
     prevUpdated.hidden = true;
-  }
-
-  if (meta.terms && meta.terms.length > 0) {
-    paintTerms(prevBody, meta.terms);
-    return;
   }
 
   const cached = fileCache.get(meta.path);
@@ -469,6 +288,7 @@ function renderPreview() {
   loadFile(meta.path)
     .then((body) => {
       if (selectedPath === meta.path) {
+        setText(previewTitle, firstHeadingOrBasename(body, meta.path));
         paintMarkdown(prevBody, body);
       }
     })
@@ -483,8 +303,7 @@ function renderAll() {
   refreshView();
   renderStats();
   renderSidebar();
-  renderGlossary();
-  renderDirectories();
+  renderTree();
   renderPreview();
 }
 
@@ -504,17 +323,12 @@ expandDocBtn.addEventListener("click", () => {
     return;
   }
   setText(modalPath, meta.path);
-  setText(modalTitle, meta.title);
-  if (meta.terms && meta.terms.length > 0) {
-    paintTerms(modalBody, meta.terms);
-    docModal.showModal();
-    return;
-  }
-  const cached = fileCache.get(meta.path);
   const open = (body) => {
+    setText(modalTitle, firstHeadingOrBasename(body, meta.path));
     paintMarkdown(modalBody, body);
     docModal.showModal();
   };
+  const cached = fileCache.get(meta.path);
   if (typeof cached === "string") {
     open(cached);
     return;
@@ -522,6 +336,7 @@ expandDocBtn.addEventListener("click", () => {
   loadFile(meta.path)
     .then(open)
     .catch(() => {
+      setText(modalTitle, meta.title);
       setText(modalBody, "Unable to load this file.");
       docModal.showModal();
     });
@@ -537,29 +352,32 @@ docModal.addEventListener("click", (event) => {
   }
 });
 
+async function activeDocsRoot() {
+  const response = await fetch("/api/config");
+  if (!response.ok) {
+    return "docs";
+  }
+  const config = await response.json();
+  const active =
+    config.projects?.find((project) => project.id === config.activeProjectId) ??
+    config.projects?.find((project) => project.kind === "host");
+  return active?.docsRoot ?? "docs";
+}
+
 function loadInventory() {
-  fetch("/api/inventory")
-    .then((response) => {
+  Promise.all([fetch("/api/inventory"), activeDocsRoot()])
+    .then(async ([response, root]) => {
       if (!response.ok) {
         throw new Error(String(response.status));
       }
-      return response.json();
-    })
-    .then(async (payload) => {
-      docs = payload.docs ?? { glossary: null, specs: [], context: [], adr: [] };
-      if (docs.glossary?.path) {
-        try {
-          glossaryMarkdown = await loadFile(docs.glossary.path);
-        } catch {
-          glossaryMarkdown = "";
-        }
-      }
+      const payload = await response.json();
+      docs = Array.isArray(payload.docs) ? payload.docs : [];
+      docsRoot = root;
       selectedPath = null;
       renderAll();
     })
     .catch(() => {
-      docs = { glossary: null, specs: [], context: [], adr: [] };
-      glossaryMarkdown = "";
+      docs = [];
       renderAll();
     });
 }

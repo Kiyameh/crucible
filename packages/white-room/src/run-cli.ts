@@ -2,11 +2,9 @@ import os from "node:os";
 import path from "node:path";
 import { createClackWizard } from "./clack-wizard.ts";
 import {
-  assertProfileMatchesLockfile,
   defaultConfig,
   ensureHostAndUser,
   hostProject,
-  readResolvableLockfileAgent,
   readWhiteRoomConfigFile,
   writeWhiteRoomConfig,
   type WhiteRoomConfig,
@@ -60,9 +58,7 @@ export async function runCli(input: RunWhiteRoomCliInput): Promise<void> {
     agent: args.agent,
     isTTY,
     wizard,
-    target: args.target,
   });
-  assertProfileMatchesLockfile(args.target, profile);
   installWhiteRoom({ packageRoot: input.packageRoot, target: args.target });
   writeWhiteRoomConfig(args.target, nextInstallConfig(existing, profile, args.agent, { homedir, hostLabel }));
 }
@@ -97,7 +93,6 @@ async function resolveHostProfile(input: {
   agent: AgentTarget | undefined;
   isTTY: boolean;
   wizard: WhiteRoomWizard;
-  target: string;
 }): Promise<AgentTarget> {
   if (input.agent !== undefined) {
     return input.agent;
@@ -113,10 +108,7 @@ async function resolveHostProfile(input: {
   if (!input.isTTY) {
     throw new Error(NON_TTY_AGENT);
   }
-  const locked = readResolvableLockfileAgent(input.target);
-  const choice = await input.wizard.selectAgent(
-    locked.present && locked.agentTarget !== undefined ? { initial: locked.agentTarget } : {},
-  );
+  const choice = await input.wizard.selectAgent({});
   if (choice.cancelled) {
     throw new WizardCancelled();
   }

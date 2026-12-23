@@ -2,111 +2,117 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   buildDocsView,
-  parseGlossaryTerms,
+  firstHeadingOrBasename,
 } from "../../tree/docs-viewer-model.mjs";
 
-const glossaryMarkdown = `# Crucible
+const docs = [
+  { path: "notes/README.md", updated: "2026-12-20" },
+  { path: "notes/_inbox/idea.md" },
+  { path: "notes/guides/install.md" },
+  { path: "notes/guides/nested/deep.md" },
+];
 
-Harness language.
-
-## Language
-
-**Skill**:
-A named workflow package.
-_Avoid_: Plugin
-
-**Rule**:
-An always-on instruction file.
-`;
-
-const docs = {
-  glossary: { path: "docs/GLOSSARY.md", updated: "2026-12-20" },
-  specs: [
-    {
-      slug: "harness-inventory",
-      path: "docs/specs/harness-inventory/spec.md",
-      status: "draft",
-      issues: [
-        {
-          filename: "01-read-installed-skills.md",
-          path: "docs/specs/harness-inventory/issues/01-read-installed-skills.md",
-        },
-      ],
-    },
-  ],
-  context: [
-    { path: "docs/context/ecosystem/logo.svg" },
-    { path: "docs/context/ecosystem/tech-stack.md" },
-  ],
-  adr: [{ path: "docs/adr/0001-folder-delivery.md", title: "Folder delivery" }],
-};
-
-test("buildDocsView groups glossary specs context markdown and adr", () => {
-  const view = buildDocsView({ docs, glossaryMarkdown, query: "", dirFilter: null });
+test("buildDocsView sidebar lists first-level files and folders with markdown", () => {
+  const view = buildDocsView({ docs, docsRoot: "notes", query: "", dirFilter: null });
   assert.deepEqual(
-    view.sidebar.map((item) => [item.id, item.count]),
+    view.sidebar.map((item) => [item.id, item.kind, item.count]),
     [
-      ["glossary", 1],
-      ["specs", 1],
-      ["context", 1],
-      ["adr", 1],
+      ["README.md", "file", 1],
+      ["_inbox", "directory", 1],
+      ["guides", "directory", 2],
     ],
   );
   assert.equal(view.stats.docCount, 4);
-  assert.equal(view.stats.termCount, 2);
-  assert.equal(view.glossary?.path, "docs/GLOSSARY.md");
-  assert.equal(view.groups.context[0].path, "docs/context/ecosystem/tech-stack.md");
+  assert.equal("termCount" in view.stats, false);
+  assert.equal("glossary" in view, false);
 });
 
-test("parseGlossaryTerms reads knowledge-store terms and ignores unparseable files", () => {
+test("empty first-level folder is absent and first-level markdown is its own entry", () => {
+  const view = buildDocsView({
+    docs: [{ path: "notes/README.md" }],
+    docsRoot: "notes",
+    query: "",
+    dirFilter: null,
+  });
   assert.deepEqual(
-    parseGlossaryTerms(glossaryMarkdown).map((term) => term.term),
-    ["Skill", "Rule"],
+    view.sidebar.map((item) => item.id),
+    ["README.md"],
   );
-  assert.deepEqual(parseGlossaryTerms("# Hello\n\nNo terms here.\n"), []);
+  assert.equal(view.sidebar.some((item) => item.id === "brand"), false);
 });
 
-test("search matches glossary terms spec slug and issue filenames", () => {
-  const byTerm = buildDocsView({
-    docs,
-    glossaryMarkdown,
-    query: "workflow package",
-    dirFilter: null,
-  });
-  assert.equal(byTerm.showGlossary, true);
-  assert.equal(byTerm.groups.specs.length, 0);
-  const byIssue = buildDocsView({
-    docs,
-    glossaryMarkdown,
-    query: "01-read-installed",
-    dirFilter: null,
-  });
-  assert.equal(byIssue.showGlossary, false);
-  assert.equal(byIssue.groups.specs[0].slug, "harness-inventory");
+test("folder filter restricts the tree to that subtree", () => {
+  const view = buildDocsView({ docs, docsRoot: "notes", query: "", dirFilter: "guides" });
+  assert.deepEqual(
+    view.tree.map((node) => node.name),
+    ["guides"],
+  );
+  const guides = view.tree[0];
+  assert.equal(guides?.kind, "directory");
+  assert.deepEqual(
+    (guides?.children ?? []).map((node) => node.name),
+    ["nested", "install.md"],
+  );
 });
 
-test("directory filter keeps one group and stats stay full", () => {
+test("first-level file filter selects that path", () => {
+  const view = buildDocsView({ docs, docsRoot: "notes", query: "", dirFilter: "README.md" });
+  assert.equal(view.selectPath, "notes/README.md");
+  assert.deepEqual(
+    view.tree.map((node) => node.path),
+    ["notes/README.md"],
+  );
+});
+
+test("search matches path and basename", () => {
+  const byPath = buildDocsView({ docs, docsRoot: "notes", query: "_inbox", dirFilter: null });
+  assert.deepEqual(
+    collectFiles(byPath.tree).map((node) => node.path),
+    ["notes/_inbox/idea.md"],
+  );
+  const byName = buildDocsView({ docs, docsRoot: "notes", query: "install.md", dirFilter: null });
+  assert.deepEqual(
+    collectFiles(byName.tree).map((node) => node.path),
+    ["notes/guides/install.md"],
+  );
+});
+
+test("search matches a cached first heading", () => {
   const view = buildDocsView({
     docs,
-    glossaryMarkdown,
-    query: "",
-    dirFilter: "adr",
+    docsRoot: "notes",
+    query: "kit notes",
+    dirFilter: null,
+    headingByPath: { "notes/README.md": "# Kit notes\n\nHello.\n" },
   });
-  assert.equal(view.showGlossary, false);
-  assert.equal(view.groups.specs.length, 0);
-  assert.equal(view.groups.adr.length, 1);
-  assert.equal(view.stats.docCount, 4);
+  assert.deepEqual(
+    collectFiles(view.tree).map((node) => node.path),
+    ["notes/README.md"],
+  );
 });
 
-test("missing docs yield empty groups and zero stats", () => {
-  const view = buildDocsView({
-    docs: { glossary: null, specs: [], context: [], adr: [] },
-    glossaryMarkdown,
-    query: "",
-    dirFilter: null,
-  });
+test("listing titles use basename; preview title uses heading or basename", () => {
+  const view = buildDocsView({ docs, docsRoot: "notes", query: "", dirFilter: "README.md" });
+  assert.equal(view.tree[0]?.title, "README.md");
+  assert.equal(firstHeadingOrBasename("# Kit notes\n\nHello.\n", "notes/README.md"), "Kit notes");
+  assert.equal(firstHeadingOrBasename("no heading here\n", "notes/README.md"), "README.md");
+});
+
+test("missing docs yield empty tree and zero stats", () => {
+  const view = buildDocsView({ docs: [], docsRoot: "notes", query: "", dirFilter: null });
   assert.equal(view.sidebar.length, 0);
-  assert.equal(view.showGlossary, false);
+  assert.deepEqual(view.tree, []);
   assert.equal(view.stats.docCount, 0);
-  assert.equal(view.stats.termCount, 0);
 });
+
+function collectFiles(nodes) {
+  const files = [];
+  for (const node of nodes) {
+    if (node.kind === "file") {
+      files.push(node);
+    } else {
+      files.push(...collectFiles(node.children ?? []));
+    }
+  }
+  return files;
+}

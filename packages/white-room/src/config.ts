@@ -5,9 +5,7 @@ import { isAgentTarget, type AgentTarget } from "./parse-args.ts";
 
 export const CONFIG_DIR = ".crucible";
 export const CONFIG_FILENAME = "config.json";
-export const LOCKFILE_NAME = "crucible-lock.json";
 
-export type SkillsLayout = "nested" | "flat";
 export type ProjectKind = "host" | "user" | "linked";
 
 export interface WhiteRoomProject {
@@ -18,7 +16,6 @@ export interface WhiteRoomProject {
   skillsRoot: string;
   rulesRoot: string;
   docsRoot: string;
-  skillsLayout: SkillsLayout;
   indexFile?: string;
   root?: string;
 }
@@ -40,14 +37,12 @@ const PROJECT_DEFAULTS: Record<AgentTarget, Omit<WhiteRoomProject, "id" | "kind"
     skillsRoot: ".cursor/skills",
     rulesRoot: ".cursor/rules",
     docsRoot: "docs",
-    skillsLayout: "nested",
   },
   claude: {
     profile: "claude",
     skillsRoot: ".claude/skills",
     rulesRoot: ".claude/rules",
     docsRoot: "docs",
-    skillsLayout: "flat",
     indexFile: "CLAUDE.md",
   },
   other: {
@@ -55,7 +50,6 @@ const PROJECT_DEFAULTS: Record<AgentTarget, Omit<WhiteRoomProject, "id" | "kind"
     skillsRoot: ".agents/skills",
     rulesRoot: ".agents/rules",
     docsRoot: "docs",
-    skillsLayout: "nested",
     indexFile: "AGENTS.md",
   },
 };
@@ -66,14 +60,12 @@ const USER_DEFAULTS: Record<AgentTarget, Omit<WhiteRoomProject, "id" | "kind" | 
     skillsRoot: "skills",
     rulesRoot: "rules",
     docsRoot: "docs",
-    skillsLayout: "nested",
   },
   claude: {
     profile: "claude",
     skillsRoot: "skills",
     rulesRoot: "rules",
     docsRoot: "docs",
-    skillsLayout: "flat",
     indexFile: "CLAUDE.md",
   },
   other: {
@@ -81,7 +73,6 @@ const USER_DEFAULTS: Record<AgentTarget, Omit<WhiteRoomProject, "id" | "kind" | 
     skillsRoot: "skills",
     rulesRoot: "rules",
     docsRoot: "docs",
-    skillsLayout: "nested",
     indexFile: "AGENTS.md",
   },
 };
@@ -240,10 +231,6 @@ export function parseProject(value: unknown, label: string): WhiteRoomProject {
   if (!isAgentTarget(record.profile)) {
     throw new Error(`Invalid White Room config: ${label}`);
   }
-  if (record.skillsLayout !== "nested" && record.skillsLayout !== "flat") {
-    throw new Error(`Invalid White Room config: ${label}`);
-  }
-  const skillsLayout: SkillsLayout = record.skillsLayout;
   const kind = inferKind(record);
   const id = kind === "host" ? "host" : kind === "user" ? "user" : record.id;
   if (kind === "linked" && (id === "host" || id === "user")) {
@@ -253,7 +240,6 @@ export function parseProject(value: unknown, label: string): WhiteRoomProject {
     skillsRoot: assertRelativeRoot(record.skillsRoot, `${label} skillsRoot`),
     rulesRoot: assertRelativeRoot(record.rulesRoot, `${label} rulesRoot`),
     docsRoot: assertRelativeRoot(record.docsRoot, `${label} docsRoot`),
-    skillsLayout,
   };
   const labelValue =
     typeof record.label === "string" && record.label
@@ -336,48 +322,4 @@ export function diskRootFor(project: WhiteRoomProject, hostRoot: string): string
     return hostRoot;
   }
   return project.root ?? hostRoot;
-}
-
-export function readResolvableLockfileAgent(
-  projectRoot: string,
-): { present: false } | { present: true; agentTarget?: AgentTarget } {
-  const lockfilePath = path.join(projectRoot, LOCKFILE_NAME);
-  if (!existsSync(lockfilePath) || !statSync(lockfilePath).isFile()) {
-    return { present: false };
-  }
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(readFileSync(lockfilePath, "utf8"));
-  } catch {
-    throw new Error(`Invalid harness lockfile: ${lockfilePath}`);
-  }
-  if (!isLockfileShape(parsed)) {
-    throw new Error(`Invalid harness lockfile: ${lockfilePath}`);
-  }
-  if (parsed.agentTarget === undefined || parsed.agentTarget === null || parsed.agentTarget === "") {
-    return { present: true, agentTarget: "cursor" };
-  }
-  if (isAgentTarget(parsed.agentTarget)) {
-    return { present: true, agentTarget: parsed.agentTarget };
-  }
-  return { present: true };
-}
-
-export function assertProfileMatchesLockfile(projectRoot: string, profile: AgentTarget): void {
-  const locked = readResolvableLockfileAgent(projectRoot);
-  if (locked.present && locked.agentTarget !== undefined && locked.agentTarget !== profile) {
-    throw new Error(
-      `Resolved profile ${profile} does not match lockfile agentTarget ${locked.agentTarget}`,
-    );
-  }
-}
-
-function isLockfileShape(
-  value: unknown,
-): value is { installed: unknown[]; failed: unknown[]; agentTarget?: unknown } {
-  if (value === null || typeof value !== "object") {
-    return false;
-  }
-  const record = value as Record<string, unknown>;
-  return Array.isArray(record.installed) && Array.isArray(record.failed);
 }

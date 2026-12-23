@@ -3,8 +3,10 @@ import { test } from "node:test";
 import { buildRulesView } from "../../tree/rules-viewer-model.mjs";
 
 function rule(partial: Record<string, unknown>) {
+  const filename = (partial.filename as string | undefined) ?? "extra.mdc";
   return {
-    filename: "extra.mdc",
+    path: `kit/rules/${filename}`,
+    filename,
     alwaysApply: false,
     globs: [] as string[],
     headings: [] as string[],
@@ -16,81 +18,102 @@ function rule(partial: Record<string, unknown>) {
 
 const sample = [
   rule({
-    filename: "style-context.mdc",
+    filename: "style.mdc",
+    path: "kit/rules/style.mdc",
     scope: "glob",
-    globs: ["docs/**/*.md"],
+    globs: ["notes/**/*.md"],
     headings: ["Style"],
-    body: "---\nglobs: docs/**/*.md\n---\n\n# Style\n\nWrite clearly.\n",
+    body: "---\nglobs: notes/**/*.md\n---\n\n# Style\n\nWrite clearly.\n",
   }),
   rule({
-    filename: "api-security.mdc",
+    filename: "hmac.mdc",
+    path: "kit/rules/auth/hmac.mdc",
     scope: "glob",
     globs: ["src/auth/**"],
     headings: ["HMAC"],
     body: "---\nglobs: src/auth/**\n---\n\n# HMAC\n\nVerify signatures.\n",
   }),
   rule({
-    filename: "clean-code.mdc",
+    filename: "typing.mdc",
+    path: "kit/rules/typing.mdc",
     alwaysApply: true,
     scope: "always",
     headings: ["Typing", "Guards"],
     body: "---\nalwaysApply: true\n---\n\n# Typing\n\nNo any.\n\n# Guards\n\nReturn early.\n",
   }),
   rule({
-    filename: "clean-workflow.mdc",
+    filename: "commits.mdc",
+    path: "kit/rules/commits.mdc",
     alwaysApply: true,
     scope: "always",
     headings: ["Commits"],
     body: "---\nalwaysApply: true\n---\n\n# Commits\n\nAtomic.\n",
   }),
   rule({
-    filename: "local-notes.mdc",
+    filename: "notes.mdc",
+    path: "kit/rules/local/notes.mdc",
     scope: "unscoped",
     headings: ["Notes"],
     body: "---\nalwaysApply: false\n---\n\n# Notes\n\nManual only.\n",
   }),
 ];
 
-test("buildRulesView orders canonical base files then additional by filename", () => {
+test("buildRulesView orders by path and has no kind or baseCount", () => {
   const view = buildRulesView({ rules: sample, query: "", onlyAuto: false });
   assert.deepEqual(
-    view.all.map((item) => item.filename),
+    view.all.map((item) => item.path),
     [
-      "clean-code.mdc",
-      "clean-workflow.mdc",
-      "style-context.mdc",
-      "api-security.mdc",
-      "local-notes.mdc",
+      "kit/rules/auth/hmac.mdc",
+      "kit/rules/commits.mdc",
+      "kit/rules/local/notes.mdc",
+      "kit/rules/style.mdc",
+      "kit/rules/typing.mdc",
     ],
   );
+  assert.equal("kind" in (view.all[0] ?? {}), false);
+  assert.equal("baseCount" in view, false);
+});
+
+test("two files with the same filename stay distinct by path", () => {
+  const view = buildRulesView({
+    rules: [
+      rule({ filename: "notes.md", path: "kit/rules/alpha/notes.md" }),
+      rule({ filename: "notes.md", path: "kit/rules/beta/notes.md" }),
+    ],
+    query: "",
+    onlyAuto: false,
+  });
   assert.deepEqual(
-    view.all.map((item) => item.kind),
-    ["base", "base", "base", "additional", "additional"],
+    view.all.map((item) => item.path),
+    ["kit/rules/alpha/notes.md", "kit/rules/beta/notes.md"],
   );
-  assert.equal(view.baseCount, 3);
+  assert.deepEqual(
+    view.all.map((item) => item.filename),
+    ["notes.md", "notes.md"],
+  );
 });
 
 test("search matches filename glob headings and body; auto-only keeps always", () => {
   const byGlob = buildRulesView({ rules: sample, query: "src/auth", onlyAuto: false });
   assert.deepEqual(
     byGlob.cards.map((item) => item.filename),
-    ["api-security.mdc"],
+    ["hmac.mdc"],
   );
   const byBody = buildRulesView({ rules: sample, query: "return early", onlyAuto: false });
   assert.deepEqual(
     byBody.cards.map((item) => item.filename),
-    ["clean-code.mdc"],
+    ["typing.mdc"],
   );
   const autoOnly = buildRulesView({ rules: sample, query: "", onlyAuto: true });
   assert.deepEqual(
     autoOnly.cards.map((item) => item.filename),
-    ["clean-code.mdc", "clean-workflow.mdc"],
+    ["commits.mdc", "typing.mdc"],
   );
   assert.equal(autoOnly.all.length, 5);
-  const byName = buildRulesView({ rules: sample, query: "local-notes", onlyAuto: false });
+  const byName = buildRulesView({ rules: sample, query: "notes", onlyAuto: false });
   assert.deepEqual(
     byName.cards.map((item) => item.filename),
-    ["local-notes.mdc"],
+    ["notes.mdc", "style.mdc"],
   );
 });
 
@@ -104,13 +127,13 @@ test("stats ignore filters and count headings and auto-invoked files", () => {
 
 test("empty glob is an em dash and labels follow scope", () => {
   const view = buildRulesView({ rules: sample, query: "", onlyAuto: false });
-  const clean = view.all.find((item) => item.filename === "clean-code.mdc");
-  const style = view.all.find((item) => item.filename === "style-context.mdc");
-  const notes = view.all.find((item) => item.filename === "local-notes.mdc");
-  assert.equal(clean?.glob, "—");
-  assert.equal(clean?.invokeLabel, "Auto-invoked");
-  assert.equal(clean?.autoLabel, "alwaysApply: true");
-  assert.equal(style?.glob, "docs/**/*.md");
+  const typing = view.all.find((item) => item.filename === "typing.mdc");
+  const style = view.all.find((item) => item.filename === "style.mdc");
+  const notes = view.all.find((item) => item.filename === "notes.mdc");
+  assert.equal(typing?.glob, "—");
+  assert.equal(typing?.invokeLabel, "Auto-invoked");
+  assert.equal(typing?.autoLabel, "alwaysApply: true");
+  assert.equal(style?.glob, "notes/**/*.md");
   assert.equal(style?.invokeLabel, "Glob pattern");
   assert.equal(notes?.invokeLabel, "Manual");
   assert.equal(notes?.glob, "—");
@@ -118,14 +141,14 @@ test("empty glob is an em dash and labels follow scope", () => {
 
 test("sections split real markdown after frontmatter", () => {
   const view = buildRulesView({ rules: sample, query: "", onlyAuto: false });
-  const clean = view.all.find((item) => item.filename === "clean-code.mdc");
+  const typing = view.all.find((item) => item.filename === "typing.mdc");
   assert.deepEqual(
-    clean?.sections.map((section) => section.title),
+    typing?.sections.map((section) => section.title),
     ["Typing", "Guards"],
   );
-  assert.equal(clean?.sections[0].body, "No any.");
-  assert.equal(clean?.sections[1].body, "Return early.");
-  assert.equal(clean?.summary, "No any.");
+  assert.equal(typing?.sections[0].body, "No any.");
+  assert.equal(typing?.sections[1].body, "Return early.");
+  assert.equal(typing?.summary, "No any.");
 });
 
 test("empty rules yield empty lists and zero stats", () => {
