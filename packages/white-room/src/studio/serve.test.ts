@@ -378,6 +378,9 @@ function assertChrome(body: string, currentHref: string): void {
   assert.match(body, /border-primary/);
   assert.match(body, /<select id="studio-project"/);
   assert.match(body, /aria-label="Repositories"/);
+  const headEnd = body.indexOf("</head>");
+  const tailwind = body.indexOf('src="/vendor/tailwind.js"');
+  assert.ok(tailwind !== -1 && tailwind < headEnd);
 }
 
 test("GET / is the Skills map chrome", async () => {
@@ -468,6 +471,7 @@ test("GET serves vendored svg and font MIME types", async () => {
     assert.equal(css.status, 200);
     assert.match(css.body, /mask-size/);
     assert.match(css.body, /html\.dark/);
+    assert.match(css.body, /@view-transition/);
     const font = await studioRequest(project, shippedStudio, "/fonts/geist-400.woff2");
     assert.equal(font.status, 200);
     assert.match(font.contentType ?? "", /woff2/);

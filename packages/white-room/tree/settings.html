@@ -21,6 +21,8 @@
         document.documentElement.classList.toggle("dark", theme === "dark");
       })();
     </script>
+    <script src="/vendor/tailwind.js"></script>
+    <script src="/tailwind.config.js"></script>
   </head>
   <body class="bg-surface text-on-surface font-body antialiased">
     <div class="min-h-screen flex bg-surface">
@@ -121,8 +123,6 @@
         </main>
       </div>
     </div>
-    <script src="/vendor/tailwind.js"></script>
-    <script src="/tailwind.config.js"></script>
     <script type="module" src="/chrome.js"></script>
     <script type="module" src="/settings.js"></script>
   </body>
