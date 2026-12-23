@@ -2,262 +2,340 @@
   "catalogVersion": "1",
   "installed": [
     {
+      "kind": "skill",
       "name": "grill-me",
       "origin": "own",
+      "dest": ".cursor/skills/tools/grill-me",
       "pin": null,
-      "dest": ".cursor/skills/tools/grill-me"
+      "contentHash": "abb2617528963a54d0bb4c2fc8b009ae855b7b6f7a34bd964331b12e24c88a1a"
     },
     {
+      "kind": "skill",
       "name": "conceptualize",
       "origin": "own",
+      "dest": ".cursor/skills/concept/conceptualize",
       "pin": null,
-      "dest": ".cursor/skills/concept/conceptualize"
+      "contentHash": "7931d6a61d72faae37a6d1f1afdc5eaa17d8ca6a2ec8a85a4ddaee1f61de8d36"
     },
     {
+      "kind": "skill",
       "name": "context-store",
       "origin": "own",
+      "dest": ".cursor/skills/documentation/context-store",
       "pin": null,
-      "dest": ".cursor/skills/documentation/context-store"
+      "contentHash": "aa31bb9fb57c0f1065687f09bae2a8df0756333f84b042bc24d731497dcb03bd"
     },
     {
+      "kind": "skill",
       "name": "knowledge-store",
       "origin": "own",
+      "dest": ".cursor/skills/documentation/knowledge-store",
       "pin": null,
-      "dest": ".cursor/skills/documentation/knowledge-store"
+      "contentHash": "5e672be9b7ebf731492526f911ce403d44a1d05a28e54570e49295d96a95f952"
     },
     {
+      "kind": "skill",
       "name": "specs-store",
       "origin": "own",
+      "dest": ".cursor/skills/documentation/specs-store",
       "pin": null,
-      "dest": ".cursor/skills/documentation/specs-store"
+      "contentHash": "53871791422870571d173dbb3094290fcd00546b6bbf3df885e7168800dc65b7"
     },
     {
+      "kind": "skill",
       "name": "technical-web-research",
       "origin": "own",
+      "dest": ".cursor/skills/tools/technical-web-research",
       "pin": null,
-      "dest": ".cursor/skills/tools/technical-web-research"
+      "contentHash": "f9548572b23c0062531f1a84119b94bb854e6992ea339fb1dabce04a5776e69b"
     },
     {
+      "kind": "skill",
       "name": "research",
       "origin": "own",
+      "dest": ".cursor/skills/concept/research",
       "pin": null,
-      "dest": ".cursor/skills/concept/research"
+      "contentHash": "22b9aa9fc52be36a532a53ff646cf4aa5c7774e0354af9c77c36a6b3ac118995"
     },
     {
+      "kind": "skill",
       "name": "to-context",
       "origin": "own",
+      "dest": ".cursor/skills/concept/to-context",
       "pin": null,
-      "dest": ".cursor/skills/concept/to-context"
+      "contentHash": "c229fa44d77365ca6fbd52389d606ceac38e49d5176ee9612eaf0cfd5cf075c2"
     },
     {
+      "kind": "skill",
       "name": "to-knowledge",
       "origin": "own",
+      "dest": ".cursor/skills/concept/to-knowledge",
       "pin": null,
-      "dest": ".cursor/skills/concept/to-knowledge"
+      "contentHash": "ae9d86389f430635e25a3e932418f0fd9cfb99441aa707ddd6b1d0d204a91630"
     },
     {
+      "kind": "skill",
       "name": "to-spec",
       "origin": "own",
+      "dest": ".cursor/skills/concept/to-spec",
       "pin": null,
-      "dest": ".cursor/skills/concept/to-spec"
+      "contentHash": "d8869adb19b87a08f43254d1327ce33f23ed943b8b4bfd4009daed4afbf908a1"
     },
     {
+      "kind": "skill",
       "name": "setup-harness",
       "origin": "own",
+      "dest": ".cursor/skills/config/setup-harness",
       "pin": null,
-      "dest": ".cursor/skills/config/setup-harness"
+      "contentHash": "011c2b75319664d6aa8af376ceea3592b9708e8690f8e03ea9851b32fe81a07a"
     },
     {
+      "kind": "skill",
       "name": "validate-harness",
       "origin": "own",
+      "dest": ".cursor/skills/config/validate-harness",
       "pin": null,
-      "dest": ".cursor/skills/config/validate-harness"
+      "contentHash": "8219487004467c08d9225b6e50b7c1f5e77ab44e3d8d2a836dc8f667ef0cc013"
     },
     {
+      "kind": "skill",
       "name": "accessibility-guidelines",
       "origin": "inspired_by",
+      "dest": ".cursor/skills/core/accessibility-guidelines",
       "pin": null,
-      "dest": ".cursor/skills/core/accessibility-guidelines"
+      "contentHash": "5572f5e8a4050aad4bdd2060f1f9bee020b2ca323ac1cf61a1594b543547e8d1"
     },
     {
+      "kind": "skill",
       "name": "naming-conventions",
       "origin": "own",
+      "dest": ".cursor/skills/core/naming-conventions",
       "pin": null,
-      "dest": ".cursor/skills/core/naming-conventions"
+      "contentHash": "458fdf69439f6f39e988a862d758bb0c75fda4b4091bd71dc083a83b85d1393b"
     },
     {
+      "kind": "skill",
       "name": "testing-best-practices",
       "origin": "inspired_by",
+      "dest": ".cursor/skills/core/testing-best-practices",
       "pin": null,
-      "dest": ".cursor/skills/core/testing-best-practices"
+      "contentHash": "74bd87c5777d13f9b360f05663ca3fa40fe1aa984709b8f7572c5249a7c114d2"
     },
     {
+      "kind": "skill",
       "name": "test-driven-development",
       "origin": "inspired_by",
+      "dest": ".cursor/skills/core/test-driven-development",
       "pin": null,
-      "dest": ".cursor/skills/core/test-driven-development"
+      "contentHash": "59bcf10c4ff16095b9f513a74dadeda1f3911c5626d2a2ca6f48dce2e4e29b64"
     },
     {
+      "kind": "skill",
       "name": "web-design-guidelines",
       "origin": "third_party",
+      "dest": ".cursor/skills/core/web-design-guidelines",
       "pin": "18e8440f8e9eebe072fe1617bf19af957e942a97",
-      "dest": ".cursor/skills/core/web-design-guidelines"
+      "contentHash": "dca2d3c28664f9e06e13628d6684c166f6090f1d97fc39acaffbf2c41567c98b"
     },
     {
+      "kind": "skill",
       "name": "domain-modeling",
       "origin": "own",
+      "dest": ".cursor/skills/design/domain-modeling",
       "pin": null,
-      "dest": ".cursor/skills/design/domain-modeling"
+      "contentHash": "4fac67691449ea15a78bb97295b23148cfd796ef432820f07a0ef7cf4d7b7e8e"
     },
     {
+      "kind": "skill",
       "name": "code-review",
       "origin": "own",
+      "dest": ".cursor/skills/development/code-review",
       "pin": null,
-      "dest": ".cursor/skills/development/code-review"
+      "contentHash": "797188c62ae5b37ad4e25a04d89148b191369444cc757723dddf473a1a90bac7"
     },
     {
+      "kind": "skill",
       "name": "diagnose",
       "origin": "own",
+      "dest": ".cursor/skills/development/diagnose",
       "pin": null,
-      "dest": ".cursor/skills/development/diagnose"
+      "contentHash": "b08a5efec52ebe67038b321fa029e183c9a45966fb12d20c24a610987fa3f39c"
     },
     {
+      "kind": "skill",
       "name": "implement",
       "origin": "own",
+      "dest": ".cursor/skills/development/implement",
       "pin": null,
-      "dest": ".cursor/skills/development/implement"
+      "contentHash": "7fbad97a18d777091e96b289271d68a0d96f2c8e42f24e81c6b133451f16f481"
     },
     {
+      "kind": "skill",
       "name": "write-for-agents",
       "origin": "own",
+      "dest": ".cursor/skills/tools/write-for-agents",
       "pin": null,
-      "dest": ".cursor/skills/tools/write-for-agents"
+      "contentHash": "79b1565ddff2b8078903d849a33ecb825747040568639b9549c1510467da2235"
     },
     {
+      "kind": "skill",
       "name": "retro",
       "origin": "own",
+      "dest": ".cursor/skills/development/retro",
       "pin": null,
-      "dest": ".cursor/skills/development/retro"
+      "contentHash": "7f10b620d3e1c43e30e33d6a79d5678144665713a7c86b6a99437e76a4731b6d"
     },
     {
+      "kind": "skill",
       "name": "triage",
       "origin": "inspired_by",
+      "dest": ".cursor/skills/development/triage",
       "pin": null,
-      "dest": ".cursor/skills/development/triage"
+      "contentHash": "df8240d784975b34fc3ec5bc8c80285626035d74469f6c27564af5a6f90d323f"
     },
     {
+      "kind": "skill",
       "name": "validate-code-quality",
       "origin": "own",
+      "dest": ".cursor/skills/validation/validate-code-quality",
       "pin": null,
-      "dest": ".cursor/skills/validation/validate-code-quality"
+      "contentHash": "d5a7c9daac80236e4d9480d87fa43676b0dcb23351bc5ac6689d59f2905ffd7e"
     },
     {
+      "kind": "skill",
       "name": "git-commit",
       "origin": "own",
+      "dest": ".cursor/skills/distribution/git-commit",
       "pin": null,
-      "dest": ".cursor/skills/distribution/git-commit"
+      "contentHash": "8da3c9e985779806a462475b18f94e7df4355d36274b6f2fd7d7b3af3264202d"
     },
     {
+      "kind": "skill",
       "name": "deploy-minor",
       "origin": "own",
+      "dest": ".cursor/skills/distribution/deploy-minor",
       "pin": null,
-      "dest": ".cursor/skills/distribution/deploy-minor"
+      "contentHash": "7ab35626e1029b4c69b3a96fcbcfa3403259bb0c2a1a8b37d4da743c0b4492fd"
     },
     {
+      "kind": "skill",
       "name": "deploy-patch",
       "origin": "own",
+      "dest": ".cursor/skills/distribution/deploy-patch",
       "pin": null,
-      "dest": ".cursor/skills/distribution/deploy-patch"
+      "contentHash": "67ce753ef84b740570160f53ac0eac525f3762644a6cdd46595b39743f2f15b9"
     },
     {
+      "kind": "skill",
       "name": "git-create-branch",
       "origin": "own",
+      "dest": ".cursor/skills/distribution/git-create-branch",
       "pin": null,
-      "dest": ".cursor/skills/distribution/git-create-branch"
+      "contentHash": "5fbeb0470a151c66b3c3788d7015860e132570d5823c89c29d21cfbc052f854c"
     },
     {
+      "kind": "skill",
       "name": "git-merge-branch",
       "origin": "own",
+      "dest": ".cursor/skills/distribution/git-merge-branch",
       "pin": null,
-      "dest": ".cursor/skills/distribution/git-merge-branch"
+      "contentHash": "6902746ae066b71b7a83fbad4a1bded1571df6e8856ff25e2708df1fafc074bc"
     },
     {
+      "kind": "skill",
       "name": "git-split-in-commits",
       "origin": "own",
+      "dest": ".cursor/skills/distribution/git-split-in-commits",
       "pin": null,
-      "dest": ".cursor/skills/distribution/git-split-in-commits"
+      "contentHash": "38884293cfc466777b80ade2efd039cc524a380f951a40886be6463d56378cd7"
     },
     {
+      "kind": "skill",
       "name": "handoff",
       "origin": "own",
+      "dest": ".cursor/skills/documentation/handoff",
       "pin": null,
-      "dest": ".cursor/skills/documentation/handoff"
+      "contentHash": "029d105e599fbeeb28d7065372f70ebce83e8c3b632bb57bb75b70556a8b0472"
     },
     {
+      "kind": "skill",
       "name": "composition-patterns",
       "origin": "inspired_by",
+      "dest": ".cursor/skills/stack/react/composition-patterns",
       "pin": null,
-      "dest": ".cursor/skills/stack/react/composition-patterns"
+      "contentHash": "5337e493422b11281c51fe63ad855da7c0e972ff4361dbbcf09ce38b7c5868b3"
     },
     {
+      "kind": "skill",
       "name": "react-best-practices",
       "origin": "inspired_by",
+      "dest": ".cursor/skills/stack/react/react-best-practices",
       "pin": null,
-      "dest": ".cursor/skills/stack/react/react-best-practices"
+      "contentHash": "b2032ef3cdcd1f1133837489553b525350fcb223eab5cae43eaf3b94e6a1067f"
     },
     {
+      "kind": "skill",
       "name": "react-conventions",
       "origin": "own",
+      "dest": ".cursor/skills/stack/react/react-conventions",
       "pin": null,
-      "dest": ".cursor/skills/stack/react/react-conventions"
+      "contentHash": "19968722d78c928c74a2e9a088220c0cbdad1fe66caa5ee4c68dae8785a2ad3f"
     },
     {
+      "kind": "skill",
       "name": "react-native-skills",
       "origin": "inspired_by",
+      "dest": ".cursor/skills/stack/react/react-native-skills",
       "pin": null,
-      "dest": ".cursor/skills/stack/react/react-native-skills"
+      "contentHash": "5f529eb4c902a1ade8c2d65be6b18391dc43a066e3e11361f7873100e0e6d06f"
     },
     {
+      "kind": "skill",
       "name": "react-view-transitions",
       "origin": "inspired_by",
+      "dest": ".cursor/skills/stack/react/react-view-transitions",
       "pin": null,
-      "dest": ".cursor/skills/stack/react/react-view-transitions"
+      "contentHash": "adbe125e846881b1c62c53eb45ad4a8c2a79d0795f85cdf6001abc59341fa6eb"
     },
     {
+      "kind": "skill",
       "name": "tailwind-design-system",
       "origin": "third_party",
+      "dest": ".cursor/skills/stack/tailwind/tailwind-design-system",
       "pin": "ec7a90c03fcb6a453bf79e14de611b23d04c1c53",
-      "dest": ".cursor/skills/stack/tailwind/tailwind-design-system"
+      "contentHash": "a8b77b5a49a30114736c01ce910e56494740f5ccbb447d218c70d4b768564b83"
     },
     {
+      "kind": "skill",
       "name": "typescript-conventions",
       "origin": "inspired_by",
+      "dest": ".cursor/skills/stack/typescript/typescript-conventions",
       "pin": null,
-      "dest": ".cursor/skills/stack/typescript/typescript-conventions"
+      "contentHash": "e846d8531170e8f3c73266ff7fb10264611a971d780af64a285b4789274699bc"
     },
     {
+      "kind": "skill",
       "name": "wait-what",
       "origin": "inspired_by",
+      "dest": ".cursor/skills/tools/wait-what",
       "pin": null,
-      "dest": ".cursor/skills/tools/wait-what"
+      "contentHash": "cf1e5e2c9023eb35be69b45bc8086402a06365a4e3475e48907fe062cc7665e3"
     },
     {
+      "kind": "skill",
       "name": "write-for-devs",
       "origin": "own",
+      "dest": ".cursor/skills/tools/write-for-devs",
       "pin": null,
-      "dest": ".cursor/skills/tools/write-for-devs"
+      "contentHash": "5454a998839b76b3c3b3cacf4c10fe3235f1a33d64d9572bc5696f6f20e7a42c"
     },
     {
-      "name": "write-for-humans",
-      "origin": "inspired_by",
-      "pin": null,
-      "dest": ".cursor/skills/tools/write-for-humans"
-    },
-    {
+      "kind": "skill",
       "name": "audit-testing",
       "origin": "own",
+      "dest": ".cursor/skills/validation/audit-testing",
       "pin": null,
-      "dest": ".cursor/skills/validation/audit-testing"
+      "contentHash": "9cbb2a7534d46d72a69c005b70a1190b59157dae3a279cb406a46745aeff1341"
     }
   ],
   "failed": [],

@@ -41,7 +41,7 @@ export function buildDocsView(input) {
 
   return {
     sidebar,
-    tree: buildTree(visible),
+    tree: buildTree(visible, headingByPath),
     stats: {
       docCount: docs.length,
     },
@@ -80,7 +80,7 @@ function buildSidebar(items) {
     .sort((left, right) => comparePosix(left.id, right.id));
 }
 
-function buildTree(items) {
+function buildTree(items, headingByPath) {
   const root = { dirs: new Map(), files: [] };
   for (const item of items) {
     const parts = item.relative.split("/").filter(Boolean);
@@ -97,16 +97,20 @@ function buildTree(items) {
     }
     node.files.push(item);
   }
-  return serializeTree(root);
+  return serializeTree(root, "", headingByPath);
 }
 
-function serializeTree(node) {
-  const directories = [...node.dirs.keys()].toSorted(comparePosix).map((name) => ({
-    name,
-    kind: "directory",
-    title: name,
-    children: serializeTree(node.dirs.get(name)),
-  }));
+function serializeTree(node, prefix, headingByPath) {
+  const directories = [...node.dirs.keys()].toSorted(comparePosix).map((name) => {
+    const id = prefix ? `${prefix}/${name}` : name;
+    return {
+      name,
+      kind: "directory",
+      id,
+      title: name,
+      children: serializeTree(node.dirs.get(name), id, headingByPath),
+    };
+  });
   const files = node.files
     .slice()
     .sort((left, right) => comparePosix(left.path, right.path))
@@ -116,8 +120,58 @@ function serializeTree(node) {
       path: item.path,
       title: item.title,
       updated: item.updated,
+      nested: item.nested,
+      sections: item.nested ? [] : titledSections(headingByPath[item.path]),
     }));
   return [...directories, ...files];
+}
+
+export function titledSections(body) {
+  if (typeof body !== "string") {
+    return [];
+  }
+  return docSections(body).filter((section) => section.title);
+}
+
+export function docSections(body) {
+  const markdown = stripFrontmatter(body);
+  const lines = markdown.split("\n");
+  const sections = [];
+  let current = { title: "", lines: [] };
+  let index = 0;
+  const flush = () => {
+    const bodyText = current.lines.join("\n").trim();
+    if (!current.title && !bodyText) {
+      return;
+    }
+    sections.push({
+      id: current.title ? slug(current.title, index) : "preface",
+      title: current.title,
+      body: bodyText,
+    });
+    if (current.title) {
+      index += 1;
+    }
+  };
+  for (const line of lines) {
+    const match = /^(#{1,6})\s+(.+)$/.exec(line.trimEnd());
+    if (match) {
+      flush();
+      current = { title: match[2].trim(), lines: [] };
+    } else {
+      current.lines.push(line);
+    }
+  }
+  flush();
+  return sections;
+}
+
+function slug(title, index) {
+  const stem = title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+  return `${stem || "section"}-${index}`;
 }
 
 function matchesQuery(item, query, headingByPath) {

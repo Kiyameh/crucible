@@ -1,21 +1,33 @@
-import { basenameOf, buildDocsView, firstHeadingOrBasename } from "./docs-viewer-model.mjs";
+import {
+  basenameOf,
+  buildDocsView,
+  docSections,
+  firstHeadingOrBasename,
+  titledSections,
+} from "./docs-viewer-model.mjs";
 
 let docs = [];
 let docsRoot = "docs";
 let query = "";
 let dirFilter = null;
 let selectedPath = null;
+let activeSectionId = null;
+const collapsedIds = new Set();
 let view = buildDocsView({ docs, docsRoot, query, dirFilter });
 const fileCache = new Map();
 
 const sidebarDirList = document.getElementById("sidebar-dir-list");
 const resetDirBtn = document.getElementById("reset-dir-btn");
 const docsTree = document.getElementById("docs-tree");
+const docsCaption = document.getElementById("docs-caption");
 const docSearch = document.getElementById("doc-search");
 const statTotalDocs = document.getElementById("stat-total-docs");
+const inspectorEl = document.getElementById("doc-inspector");
 const prevPath = document.getElementById("prev-path");
 const previewTitle = document.getElementById("preview-title");
+const prevUpdatedRow = document.getElementById("prev-updated-row");
 const prevUpdated = document.getElementById("prev-updated");
+const prevToc = document.getElementById("prev-toc");
 const prevBody = document.getElementById("prev-body");
 const expandDocBtn = document.getElementById("expand-doc-btn");
 const docModal = document.getElementById("doc-modal");
@@ -118,7 +130,7 @@ function renderMarkdown(source) {
       codeLines.push(line);
       continue;
     }
-    const heading = /^(#{1,4})\s+(.+)$/.exec(line);
+    const heading = /^(#{1,6})\s+(.+)$/.exec(line);
     if (heading) {
       closeList();
       const level = heading[1].length;
@@ -207,37 +219,85 @@ function emptyState() {
   return empty;
 }
 
-function treeButton(node) {
-  const isSelected = node.kind === "file" && node.path === selectedPath;
-  const btn = document.createElement("button");
-  btn.type = "button";
-  btn.className = isSelected
-    ? "w-full text-left px-gutter-md py-gutter-xs rounded-full bg-surface-container-lowest border border-primary"
-    : "w-full text-left px-gutter-md py-gutter-xs rounded-full text-on-surface hover:bg-surface-container";
-  const title = document.createElement("span");
-  title.className = node.kind === "directory" ? "font-label text-label-md" : "font-mono text-mono-sm";
-  title.textContent = node.title;
-  btn.append(title);
-  if (node.kind === "file") {
-    btn.addEventListener("click", () => {
-      selectedPath = node.path;
-      renderAll();
-    });
-  }
-  return btn;
+function selectFile(path, sectionId = null) {
+  selectedPath = path;
+  activeSectionId = sectionId;
+  renderAll();
 }
 
-function renderNode(node, depth) {
-  const wrap = document.createElement("div");
-  wrap.className = "flex flex-col gap-gutter-xs";
-  wrap.style.paddingLeft = depth > 0 ? `${depth * 12}px` : "0";
-  wrap.append(treeButton(node));
-  if (node.kind === "directory") {
-    for (const child of node.children ?? []) {
-      wrap.append(renderNode(child, depth + 1));
+function scrollToSection(sectionId) {
+  const node = document.getElementById(sectionId);
+  node?.scrollIntoView({ block: "nearest" });
+}
+
+function fileCard(node) {
+  const isSelected = node.path === selectedPath;
+  const card = document.createElement("article");
+  card.setAttribute("role", "button");
+  card.tabIndex = 0;
+  card.className = isSelected
+    ? "rounded-md bg-surface-container-lowest border-2 border-primary p-gutter-lg cursor-pointer flex flex-col gap-gutter-md"
+    : "rounded-md bg-surface-container-lowest border border-outline-variant hover:border-primary p-gutter-lg cursor-pointer flex flex-col gap-gutter-md";
+  const filename = document.createElement("span");
+  filename.className = "font-headline text-title-md";
+  filename.textContent = node.name;
+  card.append(filename);
+  if (!node.nested && node.sections.length > 0) {
+    const chips = document.createElement("div");
+    chips.className = "flex flex-wrap gap-gutter-xs";
+    for (const section of node.sections) {
+      const pill = document.createElement("button");
+      pill.type = "button";
+      const isSecActive = isSelected && activeSectionId === section.id;
+      pill.className = isSecActive
+        ? "px-gutter-md py-gutter-xs rounded-full bg-primary text-on-primary font-label text-label-sm"
+        : "px-gutter-md py-gutter-xs rounded-full bg-surface-container text-on-surface font-label text-label-sm";
+      pill.textContent = section.title;
+      pill.addEventListener("click", (event) => {
+        event.stopPropagation();
+        selectFile(node.path, section.id);
+      });
+      chips.append(pill);
     }
+    card.append(chips);
   }
-  return wrap;
+  card.addEventListener("click", () => {
+    selectFile(node.path);
+  });
+  card.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      selectFile(node.path);
+    }
+  });
+  return card;
+}
+
+function renderNode(node) {
+  if (node.kind === "directory") {
+    const details = document.createElement("details");
+    details.className = "flex flex-col gap-gutter-md";
+    details.open = !collapsedIds.has(node.id);
+    details.addEventListener("toggle", () => {
+      if (details.open) {
+        collapsedIds.delete(node.id);
+      } else {
+        collapsedIds.add(node.id);
+      }
+    });
+    const summary = document.createElement("summary");
+    summary.className =
+      "font-label text-label-sm text-on-surface-variant uppercase tracking-wider cursor-pointer select-none";
+    summary.textContent = node.title;
+    const body = document.createElement("div");
+    body.className = "flex flex-col gap-gutter-md pl-gutter-md";
+    for (const child of node.children ?? []) {
+      body.append(renderNode(child));
+    }
+    details.append(summary, body);
+    return details;
+  }
+  return fileCard(node);
 }
 
 function renderTree() {
@@ -249,47 +309,97 @@ function renderTree() {
     return;
   }
   for (const node of view.tree) {
-    docsTree.append(renderNode(node, 0));
+    docsTree.append(renderNode(node));
   }
 }
 
 function renderStats() {
   setText(statTotalDocs, String(view.stats.docCount));
+  setText(docsCaption, `${view.stats.docCount} documents`);
+}
+
+function sectionBlockClass(isHighlighted) {
+  return isHighlighted
+    ? "rounded-DEFAULT bg-surface-variant p-gutter-md flex flex-col gap-gutter-xs border border-primary"
+    : "rounded-DEFAULT bg-surface-container-low p-gutter-md flex flex-col gap-gutter-xs";
 }
 
 function paintMarkdown(target, source) {
-  target.innerHTML = renderMarkdown(source);
+  target.replaceChildren();
+  for (const section of docSections(source)) {
+    const block = document.createElement("div");
+    block.id = section.id;
+    block.className = sectionBlockClass(activeSectionId === section.id);
+    if (section.title) {
+      const heading = document.createElement("h4");
+      heading.className = "font-title text-title-sm";
+      heading.textContent = section.title;
+      block.append(heading);
+    }
+    if (section.body) {
+      const body = document.createElement("div");
+      body.className = "studio-md flex flex-col gap-gutter-sm font-body text-body-sm text-on-surface-variant";
+      body.innerHTML = renderMarkdown(section.body);
+      block.append(body);
+    }
+    target.append(block);
+  }
+  if (target === prevBody && activeSectionId) {
+    scrollToSection(activeSectionId);
+  }
+}
+
+function renderDocToc(sections, filePath) {
+  prevToc.replaceChildren();
+  for (const section of sections) {
+    const pill = document.createElement("button");
+    pill.type = "button";
+    const isSecActive = activeSectionId === section.id;
+    pill.className = isSecActive
+      ? "px-gutter-sm py-0.5 rounded-full bg-primary text-on-primary font-label text-label-sm"
+      : "px-gutter-sm py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label text-label-sm";
+    pill.textContent = section.title;
+    pill.addEventListener("click", () => {
+      selectFile(filePath, section.id);
+    });
+    prevToc.append(pill);
+  }
+}
+
+function fillPreview(meta, body) {
+  setText(previewTitle, firstHeadingOrBasename(body, meta.path));
+  setText(prevPath, meta.path);
+  renderDocToc(titledSections(body), meta.path);
+  paintMarkdown(prevBody, body);
 }
 
 function renderPreview() {
   const meta = selectedMeta();
   if (!meta) {
-    setText(prevPath, "");
-    setText(previewTitle, "");
-    prevUpdated.hidden = true;
-    prevBody.replaceChildren();
+    inspectorEl.hidden = true;
     return;
   }
+  inspectorEl.hidden = false;
   setText(prevPath, meta.path);
   setText(previewTitle, previewTitleFor(meta.path));
   if (meta.updated) {
-    prevUpdated.hidden = false;
+    prevUpdatedRow.hidden = false;
     prevUpdated.textContent = meta.updated;
   } else {
-    prevUpdated.hidden = true;
+    prevUpdatedRow.hidden = true;
   }
 
   const cached = fileCache.get(meta.path);
   if (typeof cached === "string") {
-    paintMarkdown(prevBody, cached);
+    fillPreview(meta, cached);
     return;
   }
+  prevToc.replaceChildren();
   prevBody.replaceChildren();
   loadFile(meta.path)
     .then((body) => {
       if (selectedPath === meta.path) {
-        setText(previewTitle, firstHeadingOrBasename(body, meta.path));
-        paintMarkdown(prevBody, body);
+        fillPreview(meta, body);
       }
     })
     .catch(() => {
@@ -374,12 +484,27 @@ function loadInventory() {
       docs = Array.isArray(payload.docs) ? payload.docs : [];
       docsRoot = root;
       selectedPath = null;
+      activeSectionId = null;
       renderAll();
+      prefetchTopLevel();
     })
     .catch(() => {
       docs = [];
       renderAll();
     });
+}
+
+function prefetchTopLevel() {
+  const snapshot = buildDocsView({ docs, docsRoot, query: "", dirFilter: null });
+  const paths = collectFiles(snapshot.tree)
+    .filter((node) => node.nested === false)
+    .map((node) => node.path);
+  if (paths.length === 0) {
+    return;
+  }
+  Promise.all(paths.map((path) => loadFile(path).catch(() => null))).then(() => {
+    renderAll();
+  });
 }
 
 loadInventory();

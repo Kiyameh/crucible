@@ -98,6 +98,40 @@ test("listing titles use basename; preview title uses heading or basename", () =
   assert.equal(firstHeadingOrBasename("no heading here\n", "notes/README.md"), "README.md");
 });
 
+test("first-level files expose titled sections from cached body; nested files do not", () => {
+  const view = buildDocsView({
+    docs: [{ path: "notes/README.md" }, { path: "notes/guides/install.md" }],
+    docsRoot: "notes",
+    query: "",
+    dirFilter: null,
+    headingByPath: {
+      "notes/README.md": "# Shop docs\n\nIntro.\n\n## Setup\n\nGo.\n",
+      "notes/guides/install.md": "# Install\n\n## Steps\n",
+    },
+  });
+  const readme = view.tree.find((node) => node.path === "notes/README.md");
+  assert.equal(readme?.nested, false);
+  assert.deepEqual(
+    (readme?.sections ?? []).map((section) => [section.id, section.title]),
+    [
+      ["shop-docs-0", "Shop docs"],
+      ["setup-1", "Setup"],
+    ],
+  );
+  const guides = view.tree.find((node) => node.name === "guides");
+  const install = (guides?.children ?? []).find((node) => node.path === "notes/guides/install.md");
+  assert.equal(install?.nested, true);
+  assert.deepEqual(install?.sections, []);
+});
+
+test("directory nodes carry a stable id at each depth", () => {
+  const view = buildDocsView({ docs, docsRoot: "notes", query: "", dirFilter: null });
+  const guides = view.tree.find((node) => node.name === "guides");
+  assert.equal(guides?.id, "guides");
+  const nested = (guides?.children ?? []).find((node) => node.name === "nested");
+  assert.equal(nested?.id, "guides/nested");
+});
+
 test("missing docs yield empty tree and zero stats", () => {
   const view = buildDocsView({ docs: [], docsRoot: "notes", query: "", dirFilter: null });
   assert.equal(view.sidebar.length, 0);

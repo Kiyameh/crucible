@@ -416,6 +416,7 @@ test("GET /rules.html is the Rules chrome", async () => {
     assert.match(response.body, /id="rule-search"/);
     assert.match(response.body, /id="filter-auto-btn"/);
     assert.match(response.body, /id="rules-cards-container"/);
+    assert.equal([...response.body.matchAll(/col-span-6/g)].length, 2);
     assert.match(response.body, /id="inspector-title"/);
     assert.match(response.body, /id="sidebar-rule-files"/);
     assert.match(response.body, /Search rules or globs/);
@@ -435,9 +436,13 @@ test("GET /docs.html is the Docs chrome", async () => {
     assert.match(response.body, /id="doc-search"/);
     assert.match(response.body, /id="sidebar-dir-list"/);
     assert.match(response.body, /id="docs-tree"/);
+    assert.equal([...response.body.matchAll(/col-span-6/g)].length, 2);
+    assert.match(response.body, /id="heading-doc-files"/);
     assert.equal(response.body.includes("id=\"glossary-section\""), false);
     assert.equal(response.body.includes("glossary, specs, context"), false);
     assert.match(response.body, /id="preview-title"/);
+    assert.match(response.body, /id="prev-toc"/);
+    assert.match(response.body, /id="doc-inspector"/);
     assert.match(response.body, /id="expand-doc-btn"/);
     assert.match(response.body, /id="doc-modal"/);
     assert.match(response.body, /Search docs/);
