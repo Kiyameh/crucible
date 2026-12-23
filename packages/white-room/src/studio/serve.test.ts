@@ -684,11 +684,13 @@ test("GET /settings.html is the Settings chrome", async () => {
     assert.match(response.body, /href="\/settings\.html"/);
     assert.match(response.body, currentNav("/settings.html"));
     assert.match(response.body, /id="settings-form"/);
-    assert.match(response.body, /id="source-list"/);
+    assert.match(response.body, /id="workspace-tabs"/);
     assert.match(response.body, /id="profile"/);
     assert.match(response.body, /id="userRoot"/);
-    assert.match(response.body, /id="add-linked-form"/);
+    assert.match(response.body, /id="add-workspace-form"/);
     assert.match(response.body, /id="appearance-cycle"/);
+    assert.equal(response.body.includes("id=\"source-list\""), false);
+    assert.equal(/[áéíóúñÁÉÍÓÚÑ]/.test(response.body), false);
   } finally {
     rmSync(project, { recursive: true, force: true });
   }

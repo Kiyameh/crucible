@@ -47,8 +47,8 @@
       <div class="flex-1 min-w-0 flex flex-col">
         <header class="bg-surface border-b border-outline-variant px-gutter-xl py-gutter-lg flex flex-wrap items-center justify-between gap-gutter-lg sticky top-0 z-20">
           <div>
-            <h2 class="font-headline text-headline-md text-on-surface">Settings</h2>
-            <p class="font-body text-body-sm text-on-surface-variant">Edit sources, overlay roots, and the user folder stored in .crucible/config.json.</p>
+            <h2 class="font-headline text-headline-md text-on-surface">Workspace settings</h2>
+            <p class="font-body text-body-sm text-on-surface-variant">Configure the agent profile, overlay roots, and skills layout for each loaded workspace.</p>
           </div>
           <div class="flex items-center gap-gutter-md flex-wrap">
             <button id="appearance-cycle" type="button" aria-label="Appearance: System" class="inline-flex items-center justify-center w-9 h-9 rounded-full border border-primary bg-surface-container-lowest text-on-surface hover:bg-surface-container">
@@ -56,60 +56,76 @@
             </button>
           </div>
         </header>
-        <main class="studio-main flex-1 p-gutter-xl">
-          <form id="settings-form" class="max-w-xl flex flex-col gap-gutter-lg rounded-md bg-surface-container-lowest border border-outline-variant p-gutter-xl">
-            <div class="flex flex-col gap-gutter-xs">
-              <label for="source-list" class="font-label text-label-sm text-on-surface-variant">Source</label>
-              <select id="source-list" name="source" class="studio-select py-gutter-xs rounded-full bg-surface border border-outline-variant font-body text-body-sm"></select>
+        <main class="studio-main flex-1 p-gutter-xl flex flex-col gap-gutter-lg max-w-4xl">
+          <div class="flex flex-wrap items-center gap-gutter-sm border-b border-outline-variant pb-gutter-md">
+            <div class="flex flex-wrap items-center gap-gutter-sm" role="tablist" aria-label="Loaded workspaces" id="workspace-tabs"></div>
+            <button id="add-workspace-btn" type="button" aria-label="Add workspace" class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-surface-container-low border border-outline-variant text-on-surface-variant hover:bg-surface-container hover:text-on-surface">
+              <span class="studio-icon" style="width:18px;height:18px;-webkit-mask-image:url(/icons/plus.svg);mask-image:url(/icons/plus.svg)" aria-hidden="true"></span>
+            </button>
+          </div>
+          <form id="add-workspace-form" hidden class="rounded-md bg-surface-container-low border border-outline-variant p-gutter-md flex flex-wrap items-start gap-gutter-md">
+            <label for="new-ws-name" class="font-label text-label-md text-on-surface shrink-0 pt-gutter-xs">See another workspace</label>
+            <div class="flex-1 min-w-[200px] flex flex-col gap-gutter-xs">
+              <input id="new-ws-name" name="workspaceName" type="text" autocomplete="off" placeholder="e.g. api-gateway" aria-describedby="new-ws-note" class="w-full rounded-full bg-surface-container-lowest border border-outline-variant px-gutter-md py-gutter-xs font-mono text-mono-md text-on-surface placeholder:text-on-surface-variant" />
+              <p id="new-ws-note" class="font-body text-body-sm text-on-surface-variant m-0">You can add more workspaces to the dashboard. The project <span id="new-ws-host-name" class="font-mono text-mono-sm text-on-surface font-bold">host</span> is the one that will host the data.</p>
             </div>
-            <div id="user-root-fields" class="flex flex-col gap-gutter-xs">
-              <label for="userRoot" class="font-label text-label-sm text-on-surface-variant">User root</label>
-              <input id="userRoot" name="userRoot" type="text" autocomplete="off" class="px-gutter-md py-gutter-xs rounded-full bg-surface border border-outline-variant font-mono text-mono-sm" />
-            </div>
-            <div class="flex flex-col gap-gutter-xs">
-              <label for="profile" class="font-label text-label-sm text-on-surface-variant">Agent profile</label>
-              <select id="profile" name="profile" class="studio-select py-gutter-xs rounded-full bg-surface border border-outline-variant font-body text-body-sm">
-                <option value="cursor">Cursor</option>
-                <option value="claude">Claude Code</option>
-                <option value="other">Other</option>
-              </select>
-            </div>
-            <div class="flex flex-col gap-gutter-xs">
-              <label for="skillsRoot" class="font-label text-label-sm text-on-surface-variant">Skills root</label>
-              <input id="skillsRoot" name="skillsRoot" type="text" autocomplete="off" class="px-gutter-md py-gutter-xs rounded-full bg-surface border border-outline-variant font-mono text-mono-sm" />
-            </div>
-            <div class="flex flex-col gap-gutter-xs">
-              <label for="rulesRoot" class="font-label text-label-sm text-on-surface-variant">Rules root</label>
-              <input id="rulesRoot" name="rulesRoot" type="text" autocomplete="off" class="px-gutter-md py-gutter-xs rounded-full bg-surface border border-outline-variant font-mono text-mono-sm" />
-            </div>
-            <div class="flex flex-col gap-gutter-xs">
-              <label for="docsRoot" class="font-label text-label-sm text-on-surface-variant">Docs root</label>
-              <input id="docsRoot" name="docsRoot" type="text" autocomplete="off" class="px-gutter-md py-gutter-xs rounded-full bg-surface border border-outline-variant font-mono text-mono-sm" />
-            </div>
-            <div class="flex flex-col gap-gutter-xs">
-              <label for="skillsLayout" class="font-label text-label-sm text-on-surface-variant">Skills layout</label>
-              <select id="skillsLayout" name="skillsLayout" class="studio-select py-gutter-xs rounded-full bg-surface border border-outline-variant font-body text-body-sm">
-                <option value="nested">nested</option>
-                <option value="flat">flat</option>
-              </select>
-            </div>
-            <p class="font-body text-body-sm text-on-surface-variant">Index file: <span id="indexFile" class="font-mono text-mono-sm">none</span></p>
-            <button id="remove-linked" type="button" class="self-start inline-flex items-center px-gutter-md py-gutter-xs rounded-full border border-outline-variant font-label text-label-md">Remove linked source</button>
-            <p id="settings-status" class="font-body text-body-sm" role="status"></p>
-            <button type="submit" class="self-start inline-flex items-center px-gutter-md py-gutter-xs rounded-full bg-primary text-on-primary font-label text-label-md">Save</button>
+            <button type="submit" class="inline-flex items-center justify-center px-gutter-md py-gutter-xs rounded-full bg-primary text-on-primary font-label text-label-md">Create</button>
+            <button id="cancel-add-ws" type="button" class="inline-flex items-center justify-center px-gutter-md py-gutter-xs rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface-variant font-label text-label-md">Cancel</button>
           </form>
-          <form id="add-linked-form" class="max-w-xl mt-gutter-xl flex flex-col gap-gutter-lg rounded-md bg-surface-container-lowest border border-outline-variant p-gutter-xl">
-            <h3 class="font-headline text-headline-sm m-0">Add linked clone</h3>
-            <div class="flex flex-col gap-gutter-xs">
-              <label for="linked-label" class="font-label text-label-sm text-on-surface-variant">Label</label>
-              <input id="linked-label" name="linkedLabel" type="text" autocomplete="off" class="px-gutter-md py-gutter-xs rounded-full bg-surface border border-outline-variant font-body text-body-sm" />
+          <section aria-labelledby="ws-form-title" class="rounded-md bg-surface-container-lowest border border-outline-variant p-gutter-xl flex flex-col gap-gutter-xl">
+            <div class="flex flex-wrap items-center justify-between gap-gutter-md pb-gutter-md border-b border-outline-variant">
+              <div class="flex items-center gap-gutter-sm min-w-0">
+                <h3 id="ws-form-title" class="font-headline text-headline-sm text-on-surface m-0">host</h3>
+                <span id="ws-host-chip" class="px-gutter-sm py-0.5 rounded-full bg-surface-variant text-primary font-mono text-mono-sm">host</span>
+              </div>
+              <span id="ws-profile-pill" class="px-gutter-md py-0.5 rounded-full bg-surface-container text-on-surface-variant font-mono text-mono-sm">profile: cursor</span>
             </div>
-            <div class="flex flex-col gap-gutter-xs">
-              <label for="linked-root" class="font-label text-label-sm text-on-surface-variant">Absolute path</label>
-              <input id="linked-root" name="linkedRoot" type="text" autocomplete="off" class="px-gutter-md py-gutter-xs rounded-full bg-surface border border-outline-variant font-mono text-mono-sm" />
-            </div>
-            <button type="submit" class="self-start inline-flex items-center px-gutter-md py-gutter-xs rounded-full bg-primary text-on-primary font-label text-label-md">Add linked source</button>
-          </form>
+            <form id="settings-form" class="flex flex-col gap-gutter-lg">
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-gutter-lg">
+                <div class="flex flex-col gap-gutter-xs">
+                  <label for="profile" class="font-label text-label-lg text-on-surface">Agent profile</label>
+                  <select id="profile" name="profile" class="studio-select w-full py-gutter-xs rounded-full bg-surface-container-lowest border border-outline-variant font-mono text-mono-md">
+                    <option value="cursor">cursor</option>
+                    <option value="claude">claude</option>
+                    <option value="other">other</option>
+                  </select>
+                  <span class="font-body text-body-sm text-on-surface-variant">Agent output format and conventions.</span>
+                </div>
+                <div class="flex flex-col gap-gutter-xs">
+                  <label for="skillsLayout" class="font-label text-label-lg text-on-surface">Skills layout</label>
+                  <select id="skillsLayout" name="skillsLayout" class="studio-select w-full py-gutter-xs rounded-full bg-surface-container-lowest border border-outline-variant font-mono text-mono-md">
+                    <option value="nested">nested</option>
+                    <option value="flat">flat</option>
+                  </select>
+                  <span class="font-body text-body-sm text-on-surface-variant">Category subfolders or a flat directory.</span>
+                </div>
+              </div>
+              <div class="flex flex-col gap-gutter-xs">
+                <label for="skillsRoot" class="font-label text-label-lg text-on-surface">Skills root</label>
+                <input id="skillsRoot" name="skillsRoot" type="text" autocomplete="off" class="w-full px-gutter-lg py-gutter-xs rounded-full bg-surface-container-lowest border border-outline-variant font-mono text-mono-md" />
+              </div>
+              <div class="flex flex-col gap-gutter-xs">
+                <label for="rulesRoot" class="font-label text-label-lg text-on-surface">Rules root</label>
+                <input id="rulesRoot" name="rulesRoot" type="text" autocomplete="off" class="w-full px-gutter-lg py-gutter-xs rounded-full bg-surface-container-lowest border border-outline-variant font-mono text-mono-md" />
+              </div>
+              <div class="flex flex-col gap-gutter-xs">
+                <label for="docsRoot" class="font-label text-label-lg text-on-surface">Docs root</label>
+                <input id="docsRoot" name="docsRoot" type="text" autocomplete="off" class="w-full px-gutter-lg py-gutter-xs rounded-full bg-surface-container-lowest border border-outline-variant font-mono text-mono-md" />
+              </div>
+              <div id="user-root-fields" class="flex flex-col gap-gutter-xs">
+                <label for="userRoot" class="font-label text-label-lg text-on-surface">User root</label>
+                <input id="userRoot" name="userRoot" type="text" autocomplete="off" class="w-full px-gutter-lg py-gutter-xs rounded-full bg-surface-container-lowest border border-outline-variant font-mono text-mono-md" />
+              </div>
+              <p class="font-body text-body-sm text-on-surface-variant">Index file: <span id="indexFile" class="font-mono text-mono-sm">none</span></p>
+              <div class="pt-gutter-md border-t border-outline-variant flex flex-wrap items-center justify-between gap-gutter-md">
+                <p id="settings-status" class="font-label text-label-md text-primary m-0" role="status"></p>
+                <div class="flex flex-wrap items-center gap-gutter-md">
+                  <button id="remove-linked" type="button" class="inline-flex items-center px-gutter-md py-gutter-xs rounded-full border border-outline-variant font-label text-label-md">Remove linked source</button>
+                  <button type="submit" class="inline-flex items-center px-gutter-xl py-gutter-sm rounded-full bg-primary text-on-primary font-label text-label-lg">Save</button>
+                </div>
+              </div>
+            </form>
+          </section>
         </main>
       </div>
     </div>

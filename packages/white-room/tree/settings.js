@@ -47,9 +47,9 @@ const USER_DEFAULTS = {
 };
 
 const form = document.getElementById("settings-form");
-const addLinkedForm = document.getElementById("add-linked-form");
+const addWorkspaceForm = document.getElementById("add-workspace-form");
 const status = document.getElementById("settings-status");
-const sourceList = document.getElementById("source-list");
+const tabs = document.getElementById("workspace-tabs");
 const profile = document.getElementById("profile");
 const skillsRoot = document.getElementById("skillsRoot");
 const rulesRoot = document.getElementById("rulesRoot");
@@ -59,8 +59,13 @@ const indexFile = document.getElementById("indexFile");
 const userRoot = document.getElementById("userRoot");
 const userRootFields = document.getElementById("user-root-fields");
 const removeLinked = document.getElementById("remove-linked");
-const linkedLabel = document.getElementById("linked-label");
-const linkedRoot = document.getElementById("linked-root");
+const newWorkspaceName = document.getElementById("new-ws-name");
+const cancelAdd = document.getElementById("cancel-add-ws");
+const addWorkspaceButton = document.getElementById("add-workspace-btn");
+const formTitle = document.getElementById("ws-form-title");
+const hostChip = document.getElementById("ws-host-chip");
+const profilePill = document.getElementById("ws-profile-pill");
+const hostNameNote = document.getElementById("new-ws-host-name");
 
 let currentConfig = null;
 let selectedId = null;
@@ -69,20 +74,32 @@ function selectedProject() {
   return currentConfig?.projects.find((project) => project.id === selectedId) ?? currentConfig?.projects[0];
 }
 
-function fillSources(config) {
-  sourceList.replaceChildren();
+function fillTabs(config) {
+  tabs.replaceChildren();
   for (const project of config.projects) {
-    const option = document.createElement("option");
-    option.value = project.id;
-    option.textContent = `${project.label} (${project.kind})`;
-    if (project.id === selectedId) {
-      option.selected = true;
-    }
-    sourceList.append(option);
+    const isActive = project.id === selectedId;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.role = "tab";
+    button.setAttribute("aria-selected", isActive ? "true" : "false");
+    button.setAttribute("aria-controls", "settings-form");
+    button.className = isActive
+      ? "inline-flex items-center px-gutter-md py-gutter-xs rounded-full bg-primary text-on-primary font-label text-label-md"
+      : "inline-flex items-center px-gutter-md py-gutter-xs rounded-full bg-surface-container-low border border-outline-variant text-on-surface-variant hover:bg-surface-container hover:text-on-surface font-label text-label-md";
+    button.textContent = project.label;
+    button.addEventListener("click", () => {
+      selectedId = project.id;
+      status.textContent = "";
+      applyConfig(currentConfig);
+    });
+    tabs.append(button);
   }
 }
 
 function fillForm(project) {
+  formTitle.textContent = project.label;
+  hostChip.hidden = project.kind !== "host";
+  profilePill.textContent = `profile: ${project.profile}`;
   profile.value = project.profile;
   skillsRoot.value = project.skillsRoot;
   rulesRoot.value = project.rulesRoot;
@@ -108,14 +125,7 @@ function applyProfileDefaults(name, kind) {
 
 profile.addEventListener("change", () => {
   applyProfileDefaults(profile.value, selectedProject()?.kind);
-});
-
-sourceList.addEventListener("change", () => {
-  selectedId = sourceList.value;
-  const project = selectedProject();
-  if (project) {
-    fillForm(project);
-  }
+  profilePill.textContent = `profile: ${profile.value}`;
 });
 
 async function loadConfig() {
@@ -131,7 +141,9 @@ function applyConfig(config) {
   if (!config.projects.some((project) => project.id === selectedId)) {
     selectedId = config.activeProjectId;
   }
-  fillSources(config);
+  fillTabs(config);
+  const host = config.projects.find((project) => project.kind === "host");
+  hostNameNote.textContent = host?.label ?? "host";
   const project = selectedProject();
   if (project) {
     fillForm(project);
@@ -173,7 +185,7 @@ form.addEventListener("submit", async (event) => {
       throw new Error(await response.text());
     }
     applyConfig(await response.json());
-    status.textContent = "Saved.";
+    status.textContent = `Saved settings for "${formTitle.textContent}"`;
   } catch (error) {
     status.textContent = error instanceof Error ? error.message : "Save failed";
   }
@@ -198,27 +210,43 @@ removeLinked.addEventListener("click", async () => {
   }
 });
 
-addLinkedForm.addEventListener("submit", async (event) => {
+addWorkspaceForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   status.textContent = "";
+  const name = newWorkspaceName.value.trim();
+  if (!name) {
+    return;
+  }
   try {
     const response = await fetch("/api/config", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        addLinked: { label: linkedLabel.value, root: linkedRoot.value },
-      }),
+      body: JSON.stringify({ addLinked: { label: name, root: name } }),
     });
     if (!response.ok) {
       throw new Error(await response.text());
     }
-    applyConfig(await response.json());
-    linkedLabel.value = "";
-    linkedRoot.value = "";
-    status.textContent = "Linked source added.";
+    const next = await response.json();
+    selectedId = next.projects.at(-1)?.id ?? selectedId;
+    newWorkspaceName.value = "";
+    addWorkspaceForm.hidden = true;
+    applyConfig(next);
+    status.textContent = `Added workspace "${name}"`;
   } catch (error) {
     status.textContent = error instanceof Error ? error.message : "Add failed";
   }
+});
+
+addWorkspaceButton.addEventListener("click", () => {
+  addWorkspaceForm.hidden = !addWorkspaceForm.hidden;
+  if (!addWorkspaceForm.hidden) {
+    newWorkspaceName.focus();
+  }
+});
+
+cancelAdd.addEventListener("click", () => {
+  newWorkspaceName.value = "";
+  addWorkspaceForm.hidden = true;
 });
 
 loadConfig()
