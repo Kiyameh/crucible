@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildRulesView } from "../../tree/rules-viewer-model.mjs";
+import { buildRulesView, canAcknowledge, memoryRecordFor } from "../../tree/rules-viewer-model.mjs";
 
 function rule(partial: Record<string, unknown>) {
   const filename = (partial.filename as string | undefined) ?? "extra.mdc";
@@ -149,6 +149,37 @@ test("sections split real markdown after frontmatter", () => {
   assert.equal(typing?.sections[0].body, "No any.");
   assert.equal(typing?.sections[1].body, "Return early.");
   assert.equal(typing?.summary, "No any.");
+});
+
+test("memoryRecordFor matches rule.path to record.locator and ignores other locators", () => {
+  const records = [
+    {
+      id: "rule-style",
+      locator: "kit/rules/style.mdc",
+      projectId: "host",
+      stale: true,
+      orphan: false,
+    },
+    {
+      id: "rule-other",
+      locator: "kit/rules/typing.mdc",
+      projectId: "host",
+      stale: false,
+      orphan: true,
+    },
+  ];
+  const matched = memoryRecordFor("kit/rules/style.mdc", records);
+  assert.equal(matched?.id, "rule-style");
+  assert.equal(matched?.stale, true);
+  assert.equal(memoryRecordFor("kit/rules/missing.mdc", records), null);
+  assert.equal(memoryRecordFor("kit/rules/typing.mdc", records)?.id, "rule-other");
+});
+
+test("canAcknowledge is true only for stale non-orphan records", () => {
+  assert.equal(canAcknowledge({ stale: true, orphan: false }), true);
+  assert.equal(canAcknowledge({ stale: false, orphan: false }), false);
+  assert.equal(canAcknowledge({ stale: true, orphan: true }), false);
+  assert.equal(canAcknowledge(null), false);
 });
 
 test("empty rules yield empty lists and zero stats", () => {

@@ -1,3 +1,5 @@
+export { canAcknowledge, memoryRecordFor } from "./memory-join.mjs";
+
 const DASH = "—";
 const INVOKE_LABEL = {
   always: "Auto-invoked",

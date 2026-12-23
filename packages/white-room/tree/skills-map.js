@@ -1,4 +1,11 @@
-import { buildMapView, dependencyEdges, ratingsFor, scoreFor } from "./skills-map-model.mjs";
+import {
+  buildMapView,
+  canAcknowledge,
+  dependencyEdges,
+  memoryRecordFor,
+  ratingsFor,
+  scoreFor,
+} from "./skills-map-model.mjs";
 
 const VOTES_KEY = "harness_studio_votes_v2";
 const LEGACY_VOTES_KEY = "harness_studio_votes_v1";
@@ -13,6 +20,12 @@ let selectedPath = null;
 let hoveredPath = null;
 let votes = loadVotes();
 let pending = null;
+let memoryRecords = [];
+let memoryLoading = false;
+let memoryError = "";
+let acknowledgePending = false;
+let acknowledgeError = "";
+let acknowledgeErrorPath = null;
 let view = emptyView();
 
 const sidebarList = document.getElementById("sidebar-category-list");
@@ -43,7 +56,10 @@ const ttRatingActions = document.getElementById("tt-rating-actions");
 const ttConfirmBtn = document.getElementById("tt-confirm-btn");
 const ttCancelBtn = document.getElementById("tt-cancel-btn");
 const ttRemoveLastBtn = document.getElementById("tt-remove-last-btn");
+const ttAcknowledgeBtn = document.getElementById("tt-acknowledge-btn");
+const ttMemoryError = document.getElementById("tt-memory-error");
 const ttCloseBtn = document.getElementById("tt-close-btn");
+const memoryStatus = document.getElementById("memory-status");
 
 function emptyView() {
   return buildMapView({ skills: [], query: "", categoryFilter: null, sortByRating: false, votes: {} });
@@ -385,6 +401,7 @@ function openSheet(skill, anchorEl) {
     );
   }
   renderSheetVote(skill);
+  renderAcknowledge();
   tooltipEl.hidden = false;
   const rect = anchorEl.getBoundingClientRect();
   const ttRect = tooltipEl.getBoundingClientRect();
@@ -573,7 +590,40 @@ document.addEventListener("harness-appearance-change", () => {
   requestAnimationFrame(drawDependencyEdges);
 });
 
-function loadInventory() {
+function memoryErrorMessage(error) {
+  return error instanceof Error && error.message ? error.message : "Memory failed";
+}
+
+async function throwHttpError(response) {
+  throw new Error((await response.text()).trim() || "Memory failed");
+}
+
+function renderMemoryStatus() {
+  if (memoryLoading) {
+    memoryStatus.hidden = false;
+    memoryStatus.textContent = "Loading memory…";
+    return;
+  }
+  if (memoryError) {
+    memoryStatus.hidden = false;
+    memoryStatus.textContent = memoryError;
+    return;
+  }
+  memoryStatus.hidden = true;
+  memoryStatus.textContent = "";
+}
+
+function renderAcknowledge() {
+  const record = selectedPath ? memoryRecordFor(selectedPath, memoryRecords) : null;
+  const visible = canAcknowledge(record) && !memoryLoading;
+  const sheetError = acknowledgeErrorPath === selectedPath ? acknowledgeError : "";
+  ttAcknowledgeBtn.hidden = !visible;
+  ttAcknowledgeBtn.disabled = acknowledgePending || memoryLoading;
+  ttMemoryError.hidden = !sheetError;
+  ttMemoryError.textContent = sheetError;
+}
+
+function fetchInventory() {
   fetch("/api/inventory")
     .then((response) => {
       if (!response.ok) {
@@ -591,5 +641,79 @@ function loadInventory() {
     });
 }
 
-loadInventory();
-document.addEventListener("crucible-source-change", loadInventory);
+function fetchMemory() {
+  memoryLoading = true;
+  memoryError = "";
+  acknowledgePending = false;
+  acknowledgeError = "";
+  acknowledgeErrorPath = null;
+  renderMemoryStatus();
+  renderAcknowledge();
+  fetch("/api/memory/skills")
+    .then(async (response) => {
+      if (!response.ok) {
+        await throwHttpError(response);
+      }
+      return response.json();
+    })
+    .then((payload) => {
+      memoryRecords = Array.isArray(payload.records) ? payload.records : [];
+      memoryLoading = false;
+      memoryError = "";
+      renderMemoryStatus();
+      renderAcknowledge();
+    })
+    .catch((error) => {
+      memoryRecords = [];
+      memoryLoading = false;
+      memoryError = memoryErrorMessage(error);
+      renderMemoryStatus();
+      renderAcknowledge();
+    });
+}
+
+function loadStudioData() {
+  fetchInventory();
+  fetchMemory();
+}
+
+ttAcknowledgeBtn.addEventListener("click", (event) => {
+  event.stopPropagation();
+  if (acknowledgePending || memoryLoading) {
+    return;
+  }
+  const record = selectedPath ? memoryRecordFor(selectedPath, memoryRecords) : null;
+  if (!canAcknowledge(record)) {
+    return;
+  }
+  acknowledgePending = true;
+  acknowledgeError = "";
+  acknowledgeErrorPath = selectedPath;
+  renderAcknowledge();
+  fetch("/api/memory/skills", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id: record.id }),
+  })
+    .then(async (response) => {
+      if (!response.ok) {
+        await throwHttpError(response);
+      }
+      return response.json();
+    })
+    .then((updated) => {
+      memoryRecords = memoryRecords.map((item) => (item.id === updated.id ? updated : item));
+      acknowledgePending = false;
+      acknowledgeError = "";
+      acknowledgeErrorPath = null;
+      renderAcknowledge();
+    })
+    .catch((error) => {
+      acknowledgePending = false;
+      acknowledgeError = memoryErrorMessage(error);
+      renderAcknowledge();
+    });
+});
+
+loadStudioData();
+document.addEventListener("crucible-source-change", loadStudioData);

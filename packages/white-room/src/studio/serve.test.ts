@@ -399,9 +399,13 @@ test("GET / is the Skills map chrome", async () => {
     assert.match(response.body, /id="tt-confirm-btn"/);
     assert.match(response.body, /id="tt-cancel-btn"/);
     assert.match(response.body, /id="tt-remove-last-btn"/);
+    assert.match(response.body, /id="tt-acknowledge-btn"/);
+    assert.match(response.body, /id="tt-memory-error"/);
+    assert.match(response.body, /id="memory-status"/);
     assert.match(response.body, />Confirm</);
     assert.match(response.body, />Cancel</);
     assert.match(response.body, /Remove last/);
+    assert.match(response.body, />Acknowledge</);
     assert.match(response.body, /fill="var\(--edge-depends\)"/);
     assert.equal(response.body.includes("#AC3400"), false);
     assert.equal(response.body.includes("Skills map will appear here."), false);
@@ -422,12 +426,36 @@ test("GET /rules.html is the Rules chrome", async () => {
     assert.equal([...response.body.matchAll(/col-span-6/g)].length, 2);
     assert.match(response.body, /id="inspector-title"/);
     assert.match(response.body, /id="sidebar-rule-files"/);
+    assert.match(response.body, /id="insp-acknowledge-btn"/);
+    assert.match(response.body, /id="insp-memory-error"/);
+    assert.match(response.body, /id="memory-status"/);
     assert.match(response.body, /Search rules or globs/);
     assert.match(response.body, /Auto-invoked only/);
+    assert.match(response.body, />Acknowledge</);
     assert.equal(response.body.includes("Rules viewer will appear here."), false);
   } finally {
     rmSync(project, { recursive: true, force: true });
   }
+});
+
+test("docs page does not call memory APIs", () => {
+  const html = readFileSync(path.join(shippedStudio, "docs.html"), "utf8");
+  const script = readFileSync(path.join(shippedStudio, "docs-viewer.js"), "utf8");
+  assert.equal(html.includes("/api/memory"), false);
+  assert.equal(script.includes("/api/memory"), false);
+});
+
+test("skills and rules pages fetch memory and omit node:fs", () => {
+  const skillsMap = readFileSync(path.join(shippedStudio, "skills-map.js"), "utf8");
+  const rulesViewer = readFileSync(path.join(shippedStudio, "rules-viewer.js"), "utf8");
+  assert.match(skillsMap, /\/api\/memory\/skills/);
+  assert.match(skillsMap, /crucible-source-change/);
+  assert.equal(skillsMap.includes("node:fs"), false);
+  assert.match(rulesViewer, /\/api\/memory\/rules/);
+  assert.match(rulesViewer, /crucible-source-change/);
+  assert.equal(rulesViewer.includes("node:fs"), false);
+  assert.equal(skillsMap.includes("/api/memory/rules"), false);
+  assert.equal(rulesViewer.includes("/api/memory/skills"), false);
 });
 
 test("GET /docs.html is the Docs chrome", async () => {

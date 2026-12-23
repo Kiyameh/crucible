@@ -1,10 +1,16 @@
-import { buildRulesView } from "./rules-viewer-model.mjs";
+import { buildRulesView, canAcknowledge, memoryRecordFor } from "./rules-viewer-model.mjs";
 
 let rules = [];
 let query = "";
 let onlyAuto = false;
 let selectedPath = null;
 let activeSectionId = null;
+let memoryRecords = [];
+let memoryLoading = false;
+let memoryError = "";
+let acknowledgePending = false;
+let acknowledgeError = "";
+let acknowledgeErrorPath = null;
 let view = buildRulesView({ rules: [], query: "", onlyAuto: false });
 
 const sidebarRuleFiles = document.getElementById("sidebar-rule-files");
@@ -24,6 +30,9 @@ const inspGlob = document.getElementById("insp-glob");
 const inspAuto = document.getElementById("insp-auto");
 const inspToc = document.getElementById("insp-toc");
 const inspBody = document.getElementById("insp-body");
+const inspAcknowledgeBtn = document.getElementById("insp-acknowledge-btn");
+const inspMemoryError = document.getElementById("insp-memory-error");
+const memoryStatus = document.getElementById("memory-status");
 
 function refreshView() {
   view = buildRulesView({ rules, query, onlyAuto });
@@ -206,6 +215,7 @@ function renderInspector() {
   const item = selectedRule();
   if (!item) {
     inspectorEl.hidden = true;
+    renderAcknowledge();
     return;
   }
   inspectorEl.hidden = false;
@@ -253,6 +263,7 @@ function renderInspector() {
     block.append(body);
     inspBody.append(block);
   }
+  renderAcknowledge();
 }
 
 function scrollToSection(sectionId) {
@@ -282,7 +293,40 @@ filterAutoBtn.addEventListener("click", () => {
   renderAll();
 });
 
-function loadInventory() {
+function memoryErrorMessage(error) {
+  return error instanceof Error && error.message ? error.message : "Memory failed";
+}
+
+async function throwHttpError(response) {
+  throw new Error((await response.text()).trim() || "Memory failed");
+}
+
+function renderMemoryStatus() {
+  if (memoryLoading) {
+    memoryStatus.hidden = false;
+    memoryStatus.textContent = "Loading memory…";
+    return;
+  }
+  if (memoryError) {
+    memoryStatus.hidden = false;
+    memoryStatus.textContent = memoryError;
+    return;
+  }
+  memoryStatus.hidden = true;
+  memoryStatus.textContent = "";
+}
+
+function renderAcknowledge() {
+  const record = selectedPath ? memoryRecordFor(selectedPath, memoryRecords) : null;
+  const visible = Boolean(selectedRule()) && canAcknowledge(record) && !memoryLoading;
+  const sheetError = acknowledgeErrorPath === selectedPath ? acknowledgeError : "";
+  inspAcknowledgeBtn.hidden = !visible;
+  inspAcknowledgeBtn.disabled = acknowledgePending || memoryLoading;
+  inspMemoryError.hidden = !sheetError;
+  inspMemoryError.textContent = sheetError;
+}
+
+function fetchInventory() {
   fetch("/api/inventory")
     .then((response) => {
       if (!response.ok) {
@@ -301,5 +345,79 @@ function loadInventory() {
     });
 }
 
-loadInventory();
-document.addEventListener("crucible-source-change", loadInventory);
+function fetchMemory() {
+  memoryLoading = true;
+  memoryError = "";
+  acknowledgePending = false;
+  acknowledgeError = "";
+  acknowledgeErrorPath = null;
+  renderMemoryStatus();
+  renderAcknowledge();
+  fetch("/api/memory/rules")
+    .then(async (response) => {
+      if (!response.ok) {
+        await throwHttpError(response);
+      }
+      return response.json();
+    })
+    .then((payload) => {
+      memoryRecords = Array.isArray(payload.records) ? payload.records : [];
+      memoryLoading = false;
+      memoryError = "";
+      renderMemoryStatus();
+      renderAcknowledge();
+    })
+    .catch((error) => {
+      memoryRecords = [];
+      memoryLoading = false;
+      memoryError = memoryErrorMessage(error);
+      renderMemoryStatus();
+      renderAcknowledge();
+    });
+}
+
+function loadStudioData() {
+  fetchInventory();
+  fetchMemory();
+}
+
+inspAcknowledgeBtn.addEventListener("click", (event) => {
+  event.stopPropagation();
+  if (acknowledgePending || memoryLoading) {
+    return;
+  }
+  const record = selectedPath ? memoryRecordFor(selectedPath, memoryRecords) : null;
+  if (!canAcknowledge(record)) {
+    return;
+  }
+  acknowledgePending = true;
+  acknowledgeError = "";
+  acknowledgeErrorPath = selectedPath;
+  renderAcknowledge();
+  fetch("/api/memory/rules", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id: record.id }),
+  })
+    .then(async (response) => {
+      if (!response.ok) {
+        await throwHttpError(response);
+      }
+      return response.json();
+    })
+    .then((updated) => {
+      memoryRecords = memoryRecords.map((item) => (item.id === updated.id ? updated : item));
+      acknowledgePending = false;
+      acknowledgeError = "";
+      acknowledgeErrorPath = null;
+      renderAcknowledge();
+    })
+    .catch((error) => {
+      acknowledgePending = false;
+      acknowledgeError = memoryErrorMessage(error);
+      renderAcknowledge();
+    });
+});
+
+loadStudioData();
+document.addEventListener("crucible-source-change", loadStudioData);

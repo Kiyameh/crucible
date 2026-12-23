@@ -76,6 +76,7 @@
           <div>
             <h2 class="font-headline text-headline-md text-on-surface">Skills map</h2>
             <p class="font-body text-body-sm text-on-surface-variant">Click a skill to inspect its sheet and cast a local vote. Columns follow categories on disk.</p>
+            <p id="memory-status" hidden class="font-label text-label-sm text-on-surface-variant" aria-live="polite"></p>
           </div>
           <div class="flex items-center gap-gutter-md flex-wrap">
             <div class="flex items-center gap-gutter-md px-gutter-md py-gutter-xs rounded-full bg-surface-container-low border border-outline-variant">
@@ -148,6 +149,8 @@
               <button id="tt-cancel-btn" type="button" class="inline-flex items-center px-gutter-md py-gutter-xs rounded-full bg-surface-container-lowest border border-outline-variant font-label text-label-md">Cancel</button>
             </div>
             <button id="tt-remove-last-btn" type="button" class="mt-gutter-sm inline-flex items-center px-gutter-md py-gutter-xs rounded-full bg-surface-container-lowest border border-outline-variant font-label text-label-md">Remove last</button>
+            <p id="tt-memory-error" hidden class="font-label text-label-sm mt-gutter-xs"></p>
+            <button id="tt-acknowledge-btn" type="button" hidden class="mt-gutter-sm inline-flex items-center px-gutter-md py-gutter-xs rounded-full bg-primary text-on-primary font-label text-label-md">Acknowledge</button>
           </aside>
         </main>
 

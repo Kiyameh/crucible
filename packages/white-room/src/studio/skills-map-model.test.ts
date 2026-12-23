@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   buildMapView,
+  canAcknowledge,
   dependencyEdges,
   iconForCategory,
+  memoryRecordFor,
 } from "../../tree/skills-map-model.mjs";
 
 function skill(partial: Record<string, unknown>) {
@@ -199,6 +201,38 @@ test("sidebar lists observed categories and omits empty canonical phases", () =>
     view.sidebar.some((item) => item.id === "concept" || item.id === "stack"),
     false,
   );
+});
+
+test("memoryRecordFor matches skill.path to record.locator and passes stale through", () => {
+  const records = [
+    {
+      id: "skill-a",
+      locator: "kit/skills/planning/prd",
+      projectId: "host",
+      stale: true,
+      orphan: false,
+    },
+    {
+      id: "skill-b",
+      locator: "kit/skills/web/tokens",
+      projectId: "host",
+      stale: false,
+      orphan: false,
+    },
+  ];
+  const matched = memoryRecordFor("kit/skills/planning/prd", records);
+  assert.equal(matched?.id, "skill-a");
+  assert.equal(matched?.stale, true);
+  assert.equal(matched?.orphan, false);
+  assert.equal(memoryRecordFor("kit/skills/missing", records), null);
+  assert.equal(memoryRecordFor("kit/skills/web/tokens", records)?.id, "skill-b");
+});
+
+test("canAcknowledge is true only for stale non-orphan records", () => {
+  assert.equal(canAcknowledge({ stale: true, orphan: false }), true);
+  assert.equal(canAcknowledge({ stale: false, orphan: false }), false);
+  assert.equal(canAcknowledge({ stale: true, orphan: true }), false);
+  assert.equal(canAcknowledge(null), false);
 });
 
 test("iconForCategory maps aliases case-insensitively and falls back", () => {

@@ -1,4 +1,4 @@
-Status: draft
+Status: approved
 
 ## Problem Statement
 
@@ -57,3 +57,4 @@ Join key is `projectId` + `locator` (`skill.path` / `rule.path`). v1 does not re
 ## Comments
 
 - 2026-12-24: Captured from conceptualize. Settled: Skills and Rules GET on load; loading/error required; no `fields` chrome; Acknowledge when stale.
+- 2026-12-24: Implemented Skills and Rules memory GET/join/Acknowledge. Status approved.

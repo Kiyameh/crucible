@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: done
 Category: enhancement
 Spec: ../spec.md
 
@@ -20,13 +20,13 @@ Skills page fetches `/api/memory/skills` on load and source switch, joins by loc
 
 ## Acceptance Criteria
 
-- [ ] Skills load triggers `GET /api/memory/skills` in addition to inventory.
-- [ ] Source switch refetches memory with inventory.
-- [ ] Join matches `skill.path` to `record.locator`.
-- [ ] Memory in flight and memory failure are visible; inventory still renders on memory failure.
-- [ ] Acknowledge appears only for a selected stale non-orphan skill and PATCHes `{ id }`.
-- [ ] No `fields` editor.
-- [ ] Automated tests pass for join helpers.
+- [x] Skills load triggers `GET /api/memory/skills` in addition to inventory.
+- [x] Source switch refetches memory with inventory.
+- [x] Join matches `skill.path` to `record.locator`.
+- [x] Memory in flight and memory failure are visible; inventory still renders on memory failure.
+- [x] Acknowledge appears only for a selected stale non-orphan skill and PATCHes `{ id }`.
+- [x] No `fields` editor.
+- [x] Automated tests pass for join helpers.
 
 ## Implementation & Testing Notes
 
@@ -34,3 +34,5 @@ Skills page fetches `/api/memory/skills` on load and source switch, joins by loc
 - Serve HTML landmark for Acknowledge is optional but useful.
 
 ## Comments
+
+- 2026-12-24: Skills GET `/api/memory/skills` on load and source switch; join by locator; Acknowledge on stale non-orphan sheets.

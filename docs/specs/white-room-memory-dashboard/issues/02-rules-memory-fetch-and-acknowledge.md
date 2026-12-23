@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: done
 Category: enhancement
 Spec: ../spec.md
 
@@ -20,16 +20,18 @@ Rules page fetches `/api/memory/rules` on load and source switch, joins by path,
 
 ## Acceptance Criteria
 
-- [ ] Rules load triggers `GET /api/memory/rules`.
-- [ ] Source switch refetches memory with inventory.
-- [ ] Join matches `rule.path` to `record.locator`.
-- [ ] Memory loading and error are visible; the rules list still renders on memory failure.
-- [ ] Acknowledge on the inspector for stale non-orphan rules PATCHes `{ id }`.
-- [ ] Docs page does not call `/api/memory/*`.
-- [ ] Automated tests pass for join helpers.
+- [x] Rules load triggers `GET /api/memory/rules`.
+- [x] Source switch refetches memory with inventory.
+- [x] Join matches `rule.path` to `record.locator`.
+- [x] Memory loading and error are visible; the rules list still renders on memory failure.
+- [x] Acknowledge on the inspector for stale non-orphan rules PATCHes `{ id }`.
+- [x] Docs page does not call `/api/memory/*`.
+- [x] Automated tests pass for join helpers.
 
 ## Implementation & Testing Notes
 
 - Prior art: `rules-viewer-model.test.ts`; Skills ticket 01 for Acknowledge UX.
 
 ## Comments
+
+- 2026-12-24: Rules GET `/api/memory/rules` on load and source switch; join by locator; Docs does not call memory APIs.
