@@ -3,7 +3,6 @@ import { buildMapView, dependencyEdges, ratingsFor, scoreFor } from "./skills-ma
 const VOTES_KEY = "harness_studio_votes_v2";
 const LEGACY_VOTES_KEY = "harness_studio_votes_v1";
 const DASH = "—";
-const CATEGORY_ICON = "layers-linked";
 
 let skills = [];
 let query = "";
@@ -100,8 +99,8 @@ function studioIcon(src, size, className = "studio-icon") {
   return el;
 }
 
-function iconImg(size) {
-  return studioIcon(`/icons/${CATEGORY_ICON}.svg`, size);
+function iconImg(size, icon) {
+  return studioIcon(`/icons/${icon}.svg`, size);
 }
 
 function rebuildView() {
@@ -119,7 +118,7 @@ function renderSidebar() {
       : "w-full flex items-center justify-between px-gutter-md py-gutter-xs rounded-full text-on-surface-variant hover:bg-surface-container";
     const left = document.createElement("span");
     left.className = "flex items-center gap-gutter-sm min-w-0";
-    left.append(iconImg(16));
+    left.append(iconImg(16, item.icon));
     const label = document.createElement("span");
     label.className = "font-label text-label-md";
     label.textContent = item.label ?? item.id;
@@ -153,7 +152,7 @@ function createColumn(col) {
   header.className = "flex items-center justify-between gap-gutter-xs pb-gutter-sm border-b border-outline-variant";
   const titleWrap = document.createElement("div");
   titleWrap.className = "flex items-center gap-gutter-xs min-w-0";
-  titleWrap.append(iconImg(16));
+  titleWrap.append(iconImg(16, col.icon));
   const heading = document.createElement("h4");
   heading.className = "font-title text-title-sm text-on-surface";
   heading.textContent = col.label;

@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
   buildMapView,
   dependencyEdges,
+  iconForCategory,
 } from "../../tree/skills-map-model.mjs";
 
 function skill(partial: Record<string, unknown>) {
@@ -198,4 +199,28 @@ test("sidebar lists observed categories and omits empty canonical phases", () =>
     view.sidebar.some((item) => item.id === "concept" || item.id === "stack"),
     false,
   );
+});
+
+test("iconForCategory maps aliases case-insensitively and falls back", () => {
+  assert.equal(iconForCategory("Development"), "tool");
+  assert.equal(iconForCategory("dev"), "tool");
+  assert.equal(iconForCategory("  QA "), "rosette-discount-check");
+  assert.equal(iconForCategory("uncategorized"), "layers-linked");
+  assert.equal(iconForCategory("not-a-known-bucket"), "layers-linked");
+});
+
+test("map columns and sidebar carry the icon for the category id", () => {
+  const view = buildMapView({
+    skills: [
+      skill({ name: "ship", category: "Distribution", path: "kit/skills/distribution/ship" }),
+      skill({ name: "odd", category: "mystery", path: "kit/skills/mystery/odd" }),
+    ],
+    query: "",
+    categoryFilter: null,
+    sortByRating: false,
+    votes: {},
+  });
+  assert.equal(view.columns.find((column) => column.id === "distribution")?.icon, "rocket");
+  assert.equal(view.columns.find((column) => column.id === "mystery")?.icon, "layers-linked");
+  assert.equal(view.sidebar.find((item) => item.id === "distribution")?.icon, "rocket");
 });
