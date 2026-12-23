@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: done
 Category: enhancement
 Spec: ../spec.md
 
@@ -20,18 +20,20 @@ Expose `GET`/`PATCH` `/api/memory/skills` and `/api/memory/rules`, return DTO `s
 
 ## Acceptance Criteria
 
-- [ ] `GET /api/memory/skills` mints records and returns DTO rows for the active project, including orphans, sorted by `locator`.
-- [ ] `GET /api/memory/rules` does the same for rules.
-- [ ] After a byte change, GET reports `stale: true` and the file `contentHash` is unchanged.
-- [ ] `PATCH` with `{ "id" }` on a non-orphan sets `contentHash` to the live hash and returns `stale: false`.
-- [ ] Unknown `id` → 404. Orphan `id` → 409. Invalid body → 400. Invalid envelope → 500 with file unchanged.
-- [ ] `GET /memory/skills.json` and `GET /memory/rules.json` → 403.
-- [ ] `GET /api/inventory` does not create memory files.
-- [ ] GET while another `activeProjectId` is selected does not rewrite host records.
-- [ ] Automated tests pass.
+- [x] `GET /api/memory/skills` mints records and returns DTO rows for the active project, including orphans, sorted by `locator`.
+- [x] `GET /api/memory/rules` does the same for rules.
+- [x] After a byte change, GET reports `stale: true` and the file `contentHash` is unchanged.
+- [x] `PATCH` with `{ "id" }` on a non-orphan sets `contentHash` to the live hash and returns `stale: false`.
+- [x] Unknown `id` → 404. Orphan `id` → 409. Invalid body → 400. Invalid envelope → 500 with file unchanged.
+- [x] `GET /memory/skills.json` and `GET /memory/rules.json` → 403.
+- [x] `GET /api/inventory` does not create memory files.
+- [x] GET while another `activeProjectId` is selected does not rewrite host records.
+- [x] Automated tests pass.
 
 ## Implementation & Testing Notes
 
 - Prior art: `serve.test.ts` config/inventory cases. Use temp host (and a second project in config for the isolation case).
 
 ## Comments
+
+- 2026-12-24: Implemented in `serve.mjs` + `memory-http.mjs`. Serve tests cover mint, stale, PATCH, 404/409/400/500, static deny, inventory non-write, and active-project isolation. `packages/white-room` npm test and typecheck pass.

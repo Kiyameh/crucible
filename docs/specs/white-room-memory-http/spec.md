@@ -1,4 +1,4 @@
-Status: draft
+Status: approved
 
 ## Problem Statement
 
@@ -81,3 +81,4 @@ type MemoryDto = {
 ## Comments
 
 - 2026-12-24: Captured from conceptualize. Settled: memory only via API; GET syncs active `projectId`; DTO ≠ file; PATCH acknowledge; static `memory/` denied.
+- 2026-12-24: Issue 01 done. Serve exposes GET/PATCH `/api/memory/skills|rules`, DTO stale/orphan, static `memory/` 403.

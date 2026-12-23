@@ -1123,3 +1123,375 @@ test("stale linked lockfile mismatch does not block saving the user source", asy
     rmSync(linkedRoot, { recursive: true, force: true });
   }
 });
+
+const LANTERN_SKILL = `---
+name: lantern
+---
+
+# Lantern
+`;
+const LANTERN_EDITED = `---
+name: lantern
+version: 2
+---
+
+# Lantern
+`;
+const SAFETY_RULE = `# Safety
+
+Do not skip checks.
+`;
+const LANTERN_HASH = "ab6442c309b8f8e1356bec5a42c122aac15b7a1c39785c71e999f72ec6dec4dc";
+const LANTERN_EDITED_HASH = "679fc34c7419cf1e72ac21978496ca0b5600427d5e43c91af4b9692af17c9d6e";
+const SAFETY_HASH = "892b01526e5e78a0d83c7483282ef16c76545ff6171d7d306d02648a8c4a3bdc";
+const MEMORY_UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function writeKitOverlay(project: string, extra: Record<string, unknown> = {}): void {
+  writeFile(
+    project,
+    ".crucible/config.json",
+    `${JSON.stringify({
+      version: 1,
+      activeProjectId: "host",
+      projects: [
+        {
+          id: "host",
+          kind: "host",
+          label: "Host",
+          profile: "other",
+          skillsRoot: "kit/skills",
+          rulesRoot: "kit/rules",
+          docsRoot: "notes",
+        },
+      ],
+      ...extra,
+    })}\n`,
+  );
+}
+
+function memoryEnvelope(project: string, kind: "skills" | "rules"): {
+  version: number;
+  records: Record<string, Record<string, unknown>>;
+} {
+  return JSON.parse(readFileSync(path.join(project, `.crucible/memory/${kind}.json`), "utf8"));
+}
+
+test("GET /api/memory/skills mints records for the active project", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "wr-memory-http-"));
+  try {
+    writeKitOverlay(project);
+    writeFile(project, "kit/skills/ops/lantern/SKILL.md", LANTERN_SKILL);
+    writeFile(project, "kit/skills/ops/beacon/SKILL.md", LANTERN_SKILL);
+    const response = await studioRequest(project, project, "/api/memory/skills");
+    assert.equal(response.status, 200);
+    assert.match(response.contentType ?? "", /json/);
+    const body = JSON.parse(response.body);
+    assert.equal(Array.isArray(body.records), true);
+    assert.equal(body.records.length, 2);
+    assert.deepEqual(
+      body.records.map((record: { locator: string }) => record.locator),
+      ["kit/skills/ops/beacon", "kit/skills/ops/lantern"],
+    );
+    for (const record of body.records) {
+      assert.match(record.id, MEMORY_UUID_RE);
+      assert.equal(record.projectId, "host");
+      assert.equal(record.contentHash, LANTERN_HASH);
+      assert.equal(record.authorId, "local");
+      assert.equal(record.stale, false);
+      assert.equal(record.orphan, false);
+      assert.deepEqual(record.fields, {});
+      assert.equal("stale" in memoryEnvelope(project, "skills").records[record.id], false);
+      assert.equal("orphan" in memoryEnvelope(project, "skills").records[record.id], false);
+    }
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("GET /api/memory/rules mints records for the active project", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "wr-memory-http-"));
+  try {
+    writeKitOverlay(project);
+    writeFile(project, "kit/rules/team/safety.md", SAFETY_RULE);
+    const response = await studioRequest(project, project, "/api/memory/rules");
+    assert.equal(response.status, 200);
+    const body = JSON.parse(response.body);
+    assert.equal(body.records.length, 1);
+    assert.equal(body.records[0].locator, "kit/rules/team/safety.md");
+    assert.equal(body.records[0].contentHash, SAFETY_HASH);
+    assert.equal(body.records[0].stale, false);
+    assert.equal(body.records[0].orphan, false);
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("second GET /api/memory/skills keeps the same id and contentHash", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "wr-memory-http-"));
+  try {
+    writeKitOverlay(project);
+    writeFile(project, "kit/skills/ops/lantern/SKILL.md", LANTERN_SKILL);
+    await withStudio(project, async (request) => {
+      const first = JSON.parse((await request("/api/memory/skills")).body).records[0];
+      const second = JSON.parse((await request("/api/memory/skills")).body).records[0];
+      assert.equal(second.id, first.id);
+      assert.equal(second.contentHash, first.contentHash);
+    });
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("edited skill is stale on GET and disk contentHash stays frozen", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "wr-memory-http-"));
+  try {
+    writeKitOverlay(project);
+    writeFile(project, "kit/skills/ops/lantern/SKILL.md", LANTERN_SKILL);
+    await withStudio(project, async (request) => {
+      const minted = JSON.parse((await request("/api/memory/skills")).body).records[0];
+      writeFile(project, "kit/skills/ops/lantern/SKILL.md", LANTERN_EDITED);
+      const stale = JSON.parse((await request("/api/memory/skills")).body).records[0];
+      assert.equal(stale.id, minted.id);
+      assert.equal(stale.stale, true);
+      assert.equal(stale.orphan, false);
+      assert.equal(stale.contentHash, LANTERN_HASH);
+      assert.equal(memoryEnvelope(project, "skills").records[minted.id].contentHash, LANTERN_HASH);
+    });
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("PATCH acknowledge updates contentHash and returns stale false", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "wr-memory-http-"));
+  try {
+    writeKitOverlay(project);
+    writeFile(project, "kit/skills/ops/lantern/SKILL.md", LANTERN_SKILL);
+    await withStudio(project, async (request) => {
+      const minted = JSON.parse((await request("/api/memory/skills")).body).records[0];
+      writeFile(project, "kit/skills/ops/lantern/SKILL.md", LANTERN_EDITED);
+      const patched = await request("/api/memory/skills", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: minted.id }),
+      });
+      assert.equal(patched.status, 200);
+      const record = JSON.parse(patched.body);
+      assert.equal(record.id, minted.id);
+      assert.equal(record.contentHash, LANTERN_EDITED_HASH);
+      assert.equal(record.stale, false);
+      assert.equal(record.orphan, false);
+      assert.equal(record.authorId, "local");
+      assert.equal(memoryEnvelope(project, "skills").records[minted.id].contentHash, LANTERN_EDITED_HASH);
+      assert.equal("stale" in memoryEnvelope(project, "skills").records[minted.id], false);
+    });
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("PATCH unknown id is 404", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "wr-memory-http-"));
+  try {
+    writeKitOverlay(project);
+    writeFile(project, "kit/skills/ops/lantern/SKILL.md", LANTERN_SKILL);
+    await withStudio(project, async (request) => {
+      await request("/api/memory/skills");
+      const missing = await request("/api/memory/skills", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: "11111111-1111-4111-8111-111111111111" }),
+      });
+      assert.equal(missing.status, 404);
+    });
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("GET includes orphans and PATCH of an orphan is 409", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "wr-memory-http-"));
+  try {
+    writeKitOverlay(project);
+    writeFile(project, "kit/skills/ops/lantern/SKILL.md", LANTERN_SKILL);
+    await withStudio(project, async (request) => {
+      const minted = JSON.parse((await request("/api/memory/skills")).body).records[0];
+      rmSync(path.join(project, "kit/skills/ops/lantern"), { recursive: true, force: true });
+      const listed = JSON.parse((await request("/api/memory/skills")).body).records;
+      assert.equal(listed.length, 1);
+      assert.equal(listed[0].id, minted.id);
+      assert.equal(listed[0].orphan, true);
+      assert.equal(listed[0].stale, false);
+      const patched = await request("/api/memory/skills", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: minted.id }),
+      });
+      assert.equal(patched.status, 409);
+    });
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("PATCH invalid JSON is 400 and missing id is 400", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "wr-memory-http-"));
+  try {
+    writeKitOverlay(project);
+    writeFile(project, "kit/skills/ops/lantern/SKILL.md", LANTERN_SKILL);
+    await withStudio(project, async (request) => {
+      const invalid = await request("/api/memory/skills", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: "{",
+      });
+      assert.equal(invalid.status, 400);
+      const missingId = await request("/api/memory/skills", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      assert.equal(missingId.status, 400);
+    });
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("corrupt skills.json is 500 and the file bytes are unchanged", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "wr-memory-http-"));
+  try {
+    writeKitOverlay(project);
+    writeFile(project, "kit/skills/ops/lantern/SKILL.md", LANTERN_SKILL);
+    const corrupt = '{"version":1,"records":{';
+    writeFile(project, ".crucible/memory/skills.json", corrupt);
+    const response = await studioRequest(project, project, "/api/memory/skills");
+    assert.equal(response.status, 500);
+    assert.equal(readFileSync(path.join(project, ".crucible/memory/skills.json"), "utf8"), corrupt);
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("GET /memory/skills.json and /memory/rules.json are forbidden as static files", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "wr-memory-http-"));
+  try {
+    writeFile(project, "memory/skills.json", '{"leaked":true}\n');
+    writeFile(project, "memory/rules.json", '{"leaked":true}\n');
+    const skills = await studioRequest(project, project, "/memory/skills.json");
+    assert.equal(skills.status, 403);
+    assert.equal(skills.body.includes("leaked"), false);
+    const rules = await studioRequest(project, project, "/memory/rules.json");
+    assert.equal(rules.status, 403);
+    assert.equal(rules.body.includes("leaked"), false);
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("GET /api/inventory does not create memory files", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "wr-memory-http-"));
+  try {
+    writeKitOverlay(project);
+    writeFile(project, "kit/skills/ops/lantern/SKILL.md", LANTERN_SKILL);
+    const response = await studioRequest(project, project, "/api/inventory");
+    assert.equal(response.status, 200);
+    assert.equal(existsSync(path.join(project, ".crucible/memory")), false);
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("GET memory with activeProjectId user does not rewrite host records", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "wr-memory-http-"));
+  const userRoot = mkdtempSync(path.join(tmpdir(), "wr-memory-user-"));
+  try {
+    writeFile(
+      project,
+      ".crucible/config.json",
+      `${JSON.stringify({
+        version: 1,
+        activeProjectId: "host",
+        projects: [
+          {
+            id: "host",
+            kind: "host",
+            label: "Host",
+            profile: "other",
+            skillsRoot: "kit/skills",
+            rulesRoot: "kit/rules",
+            docsRoot: "notes",
+          },
+          {
+            id: "user",
+            kind: "user",
+            label: "User",
+            profile: "other",
+            skillsRoot: "skills",
+            rulesRoot: "rules",
+            docsRoot: "notes",
+            root: userRoot,
+          },
+        ],
+      })}\n`,
+    );
+    writeFile(project, "kit/skills/ops/lantern/SKILL.md", LANTERN_SKILL);
+    writeFile(userRoot, "skills/ops/beacon/SKILL.md", LANTERN_SKILL);
+    await withStudio(project, async (request) => {
+      const hostListed = JSON.parse((await request("/api/memory/skills")).body).records;
+      assert.equal(hostListed.length, 1);
+      assert.equal(hostListed[0].projectId, "host");
+      const hostId = hostListed[0].id;
+      const hostLocator = hostListed[0].locator;
+      await request("/api/projects", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ activeProjectId: "user" }),
+      });
+      const userListed = JSON.parse((await request("/api/memory/skills")).body).records;
+      assert.equal(userListed.every((record: { projectId: string }) => record.projectId === "user"), true);
+      assert.equal(
+        userListed.some((record: { locator: string }) => record.locator === hostLocator),
+        false,
+      );
+      const disk = memoryEnvelope(project, "skills").records[hostId];
+      assert.equal(disk.locator, hostLocator);
+      assert.equal(disk.projectId, "host");
+      assert.equal(disk.contentHash, LANTERN_HASH);
+      const wrongProject = await request("/api/memory/skills", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: hostId }),
+      });
+      assert.equal(wrongProject.status, 404);
+    });
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+    rmSync(userRoot, { recursive: true, force: true });
+  }
+});
+
+test("non-GET non-PATCH memory methods are 405 with Allow GET, PATCH", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "wr-memory-http-"));
+  try {
+    writeKitOverlay(project);
+    const started = await startStudioServer({
+      port: 0,
+      projectRoot: project,
+      studioRoot: project,
+      homedir: FAKE_HOME,
+    });
+    try {
+      const response = await fetch(`http://${started.host}:${started.port}/api/memory/skills`, {
+        method: "POST",
+      });
+      assert.equal(response.status, 405);
+      assert.equal(response.headers.get("allow"), "GET, PATCH");
+    } finally {
+      await started.close();
+    }
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
