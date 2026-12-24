@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: done
 Category: enhancement
 Spec: ../spec.md
 
@@ -21,16 +21,16 @@ Serve `GET`/`PATCH /api/memory/tags` and skill `addTag`/`removeTag`, including u
 
 ## Acceptance Criteria
 
-- [ ] `GET /api/memory/tags` returns active-`projectId` tags sorted by `label`; omits other projects; does not mint skills.
-- [ ] `createTag` trims label, mints UUID, 400 on empty, 409 on case-insensitive duplicate in that project.
-- [ ] `updateTag` renames; 404 unknown/wrong project; 409 duplicate; 400 empty.
-- [ ] `deleteTag` removes the tag and strips `tagId` from skill `tagIds` of that `projectId` only; 404 unknown/wrong project.
-- [ ] Switching `activeProjectId` does not rewrite the other project’s tag records.
-- [ ] `addTag` / `removeTag` on `/api/memory/skills`: 404 skill or tag (wrong project counts as missing tag); 409 orphan; add/remove idempotent 200.
-- [ ] Score/acknowledge ops still work. Rules PATCH with tag ops → 400.
-- [ ] `GET /memory/tags.json` → 403. Invalid tags envelope → 500, no write.
-- [ ] Unknown method on `/api/memory/tags` → 405 with `Allow: GET, PATCH`.
-- [ ] Automated tests pass.
+- [x] `GET /api/memory/tags` returns active-`projectId` tags sorted by `label`; omits other projects; does not mint skills.
+- [x] `createTag` trims label, mints UUID, 400 on empty, 409 on case-insensitive duplicate in that project.
+- [x] `updateTag` renames; 404 unknown/wrong project; 409 duplicate; 400 empty.
+- [x] `deleteTag` removes the tag and strips `tagId` from skill `tagIds` of that `projectId` only; 404 unknown/wrong project.
+- [x] Switching `activeProjectId` does not rewrite the other project’s tag records.
+- [x] `addTag` / `removeTag` on `/api/memory/skills`: 404 skill or tag (wrong project counts as missing tag); 409 orphan; add/remove idempotent 200.
+- [x] Score/acknowledge ops still work. Rules PATCH with tag ops → 400.
+- [x] `GET /memory/tags.json` → 403. Invalid tags envelope → 500, no write.
+- [x] Unknown method on `/api/memory/tags` → 405 with `Allow: GET, PATCH`.
+- [x] Automated tests pass.
 
 ## Implementation & Testing Notes
 
@@ -40,3 +40,4 @@ Serve `GET`/`PATCH /api/memory/tags` and skill `addTag`/`removeTag`, including u
 ## Comments
 
 - 2026-12-24: Sliced from spec. HTTP contract; UI deferred.
+- 2026-12-24: Implemented GET/PATCH tags and skill addTag/removeTag. No picker chrome.

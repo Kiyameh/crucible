@@ -7,6 +7,7 @@ const MEMORY_DIR = ".crucible/memory";
 const ENVELOPE_FILES = {
   skills: "skills.json",
   rules: "rules.json",
+  tags: "tags.json",
 };
 
 export function createFsMetadataRepository(projectRoot, options = {}) {

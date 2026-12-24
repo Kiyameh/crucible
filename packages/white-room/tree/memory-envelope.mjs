@@ -20,13 +20,35 @@ const skillMemoryRecordSchema = z
   .object({
     ...identityFields,
     scores: z.array(SCORE),
+    tagIds: z.array(z.string()),
   })
   .strict();
 
 const ruleMemoryRecordSchema = z.object(identityFields).strict();
 
+const tagMemoryRecordSchema = z
+  .object({
+    id: z.string().uuid(),
+    projectId: z.string().min(1),
+    label: z.string().min(1),
+    authorId: z.string().min(1),
+    createdAt: z.string().regex(ISO_UTC),
+    updatedAt: z.string().regex(ISO_UTC),
+  })
+  .strict();
+
+function recordSchemaFor(kind) {
+  if (kind === "skills") {
+    return skillMemoryRecordSchema;
+  }
+  if (kind === "tags") {
+    return tagMemoryRecordSchema;
+  }
+  return ruleMemoryRecordSchema;
+}
+
 function envelopeSchemaFor(kind) {
-  const recordSchema = kind === "skills" ? skillMemoryRecordSchema : ruleMemoryRecordSchema;
+  const recordSchema = recordSchemaFor(kind);
   return z
     .object({
       version: z.literal(1),

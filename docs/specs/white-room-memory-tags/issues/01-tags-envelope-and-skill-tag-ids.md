@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: done
 Category: enhancement
 Spec: ../spec.md
 
@@ -23,14 +23,14 @@ Add `tags.json` envelope (Zod + FS kind), scaffold it on install, and require `t
 
 ## Acceptance Criteria
 
-- [ ] First install writes `.crucible/memory/tags.json` with `{ version: 1, records: {} }` when missing.
-- [ ] Second install keeps existing `tags.json` records (same preserve path as skills/rules).
-- [ ] Skill mint writes `tagIds: []` and keeps `scores`.
-- [ ] Locator match and unique-hash rebind keep `tagIds`.
-- [ ] Rule records with `tagIds` fail parse; file bytes unchanged.
-- [ ] Invalid tags JSON throws; file bytes unchanged.
-- [ ] Tag record key must equal `id` (UUID).
-- [ ] Automated tests pass.
+- [x] First install writes `.crucible/memory/tags.json` with `{ version: 1, records: {} }` when missing.
+- [x] Second install keeps existing `tags.json` records (same preserve path as skills/rules).
+- [x] Skill mint writes `tagIds: []` and keeps `scores`.
+- [x] Locator match and unique-hash rebind keep `tagIds`.
+- [x] Rule records with `tagIds` fail parse; file bytes unchanged.
+- [x] Invalid tags JSON throws; file bytes unchanged.
+- [x] Tag record key must equal `id` (UUID).
+- [x] Automated tests pass.
 
 ## Implementation & Testing Notes
 
@@ -40,3 +40,4 @@ Add `tags.json` envelope (Zod + FS kind), scaffold it on install, and require `t
 ## Comments
 
 - 2026-12-24: Sliced from spec. Disk/schema/install only.
+- 2026-12-24: Implemented tags envelope, FS kind, install scaffold, and skill `tagIds` mint/preserve.

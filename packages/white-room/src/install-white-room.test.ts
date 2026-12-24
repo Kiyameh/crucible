@@ -32,8 +32,12 @@ test("first install writes empty memory envelopes", () => {
     const rules = JSON.parse(
       readFileSync(path.join(dest, ".crucible", "memory", "rules.json"), "utf8"),
     );
+    const tags = JSON.parse(
+      readFileSync(path.join(dest, ".crucible", "memory", "tags.json"), "utf8"),
+    );
     assert.deepEqual(skills, { version: 1, records: {} });
     assert.deepEqual(rules, { version: 1, records: {} });
+    assert.deepEqual(tags, { version: 1, records: {} });
   } finally {
     rmSync(dest, { recursive: true, force: true });
   }
@@ -301,12 +305,30 @@ test("runCli reinstall without --agent keeps minted memory records", async () =>
           updatedAt: "2026-12-24T00:00:00.000Z",
           fields: {},
           scores: [],
+          tagIds: ["22222222-2222-4222-8222-222222222222"],
+        },
+      },
+    };
+    const catalog = {
+      version: 1,
+      records: {
+        "22222222-2222-4222-8222-222222222222": {
+          id: "22222222-2222-4222-8222-222222222222",
+          projectId: "host",
+          label: "ops",
+          authorId: "local",
+          createdAt: "2026-12-24T00:00:00.000Z",
+          updatedAt: "2026-12-24T00:00:00.000Z",
         },
       },
     };
     writeFileSync(
       path.join(dest, ".crucible", "memory", "skills.json"),
       `${JSON.stringify(minted, null, 2)}\n`,
+    );
+    writeFileSync(
+      path.join(dest, ".crucible", "memory", "tags.json"),
+      `${JSON.stringify(catalog, null, 2)}\n`,
     );
     writeFileSync(path.join(dest, ".crucible", "stale.txt"), "leftover");
     await runCli({
@@ -326,6 +348,10 @@ test("runCli reinstall without --agent keeps minted memory records", async () =>
       readFileSync(path.join(dest, ".crucible", "memory", "skills.json"), "utf8"),
     );
     assert.deepEqual(preserved, minted);
+    const preservedTags = JSON.parse(
+      readFileSync(path.join(dest, ".crucible", "memory", "tags.json"), "utf8"),
+    );
+    assert.deepEqual(preservedTags, catalog);
     assert.equal(existsSync(path.join(dest, ".crucible", "serve.mjs")), true);
     assert.equal(existsSync(path.join(dest, ".crucible", "config.json")), true);
   } finally {

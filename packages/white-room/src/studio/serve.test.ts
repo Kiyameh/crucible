@@ -1202,7 +1202,7 @@ function writeKitOverlay(project: string, extra: Record<string, unknown> = {}): 
   );
 }
 
-function memoryEnvelope(project: string, kind: "skills" | "rules"): {
+function memoryEnvelope(project: string, kind: "skills" | "rules" | "tags"): {
   version: number;
   records: Record<string, Record<string, unknown>>;
 } {
@@ -1234,7 +1234,9 @@ test("GET /api/memory/skills mints records for the active project", async () => 
       assert.equal(record.orphan, false);
       assert.deepEqual(record.fields, {});
       assert.deepEqual(record.scores, []);
+      assert.deepEqual(record.tagIds, []);
       assert.deepEqual(memoryEnvelope(project, "skills").records[record.id].scores, []);
+      assert.deepEqual(memoryEnvelope(project, "skills").records[record.id].tagIds, []);
       assert.equal("stale" in memoryEnvelope(project, "skills").records[record.id], false);
       assert.equal("orphan" in memoryEnvelope(project, "skills").records[record.id], false);
     }
@@ -1625,12 +1627,16 @@ test("GET /memory/skills.json and /memory/rules.json are forbidden as static fil
   try {
     writeFile(project, "memory/skills.json", '{"leaked":true}\n');
     writeFile(project, "memory/rules.json", '{"leaked":true}\n');
+    writeFile(project, "memory/tags.json", '{"leaked":true}\n');
     const skills = await studioRequest(project, project, "/memory/skills.json");
     assert.equal(skills.status, 403);
     assert.equal(skills.body.includes("leaked"), false);
     const rules = await studioRequest(project, project, "/memory/rules.json");
     assert.equal(rules.status, 403);
     assert.equal(rules.body.includes("leaked"), false);
+    const tags = await studioRequest(project, project, "/memory/tags.json");
+    assert.equal(tags.status, 403);
+    assert.equal(tags.body.includes("leaked"), false);
   } finally {
     rmSync(project, { recursive: true, force: true });
   }
@@ -1730,6 +1736,524 @@ test("non-GET non-PATCH memory methods are 405 with Allow GET, PATCH", async () 
     });
     try {
       const response = await fetch(`http://${started.host}:${started.port}/api/memory/skills`, {
+        method: "POST",
+      });
+      assert.equal(response.status, 405);
+      assert.equal(response.headers.get("allow"), "GET, PATCH");
+    } finally {
+      await started.close();
+    }
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("GET /api/memory/tags lists active project tags sorted by label without minting skills", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "wr-memory-http-"));
+  try {
+    writeKitOverlay(project);
+    writeFile(project, "kit/skills/ops/lantern/SKILL.md", LANTERN_SKILL);
+    writeFile(
+      project,
+      ".crucible/memory/tags.json",
+      `${JSON.stringify({
+        version: 1,
+        records: {
+          "11111111-1111-4111-8111-111111111111": {
+            id: "11111111-1111-4111-8111-111111111111",
+            projectId: "host",
+            label: "zeta",
+            authorId: "local",
+            createdAt: "2026-12-24T00:00:00.000Z",
+            updatedAt: "2026-12-24T00:00:00.000Z",
+          },
+          "22222222-2222-4222-8222-222222222222": {
+            id: "22222222-2222-4222-8222-222222222222",
+            projectId: "host",
+            label: "alpha",
+            authorId: "local",
+            createdAt: "2026-12-24T00:00:00.000Z",
+            updatedAt: "2026-12-24T00:00:00.000Z",
+          },
+          "33333333-3333-4333-8333-333333333333": {
+            id: "33333333-3333-4333-8333-333333333333",
+            projectId: "user",
+            label: "beta",
+            authorId: "local",
+            createdAt: "2026-12-24T00:00:00.000Z",
+            updatedAt: "2026-12-24T00:00:00.000Z",
+          },
+        },
+      })}\n`,
+    );
+    const response = await studioRequest(project, project, "/api/memory/tags");
+    assert.equal(response.status, 200);
+    const body = JSON.parse(response.body);
+    assert.deepEqual(
+      body.records.map((record: { label: string; projectId: string }) => [record.label, record.projectId]),
+      [
+        ["alpha", "host"],
+        ["zeta", "host"],
+      ],
+    );
+    assert.equal("stale" in body.records[0], false);
+    assert.equal("orphan" in body.records[0], false);
+    assert.equal(existsSync(path.join(project, ".crucible/memory/skills.json")), false);
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("PATCH createTag trims, mints UUID, rejects empty and duplicate labels", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "wr-memory-http-"));
+  try {
+    writeKitOverlay(project);
+    await withStudio(project, async (request) => {
+      const created = await request("/api/memory/tags", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ op: "createTag", label: "  Ops  " }),
+      });
+      assert.equal(created.status, 200);
+      const tag = JSON.parse(created.body);
+      assert.match(tag.id, MEMORY_UUID_RE);
+      assert.equal(tag.label, "Ops");
+      assert.equal(tag.projectId, "host");
+      assert.equal(tag.authorId, "local");
+      assert.equal(String(tag.createdAt).endsWith("Z"), true);
+      assert.equal(tag.updatedAt, tag.createdAt);
+      const empty = await request("/api/memory/tags", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ op: "createTag", label: "   " }),
+      });
+      assert.equal(empty.status, 400);
+      const duplicate = await request("/api/memory/tags", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ op: "createTag", label: "ops" }),
+      });
+      assert.equal(duplicate.status, 409);
+      assert.equal(Object.keys(memoryEnvelope(project, "tags").records).length, 1);
+    });
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("PATCH updateTag renames and rejects empty, duplicate, and unknown ids", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "wr-memory-http-"));
+  try {
+    writeKitOverlay(project);
+    await withStudio(project, async (request) => {
+      const first = JSON.parse(
+        (
+          await request("/api/memory/tags", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ op: "createTag", label: "alpha" }),
+          })
+        ).body,
+      );
+      const second = JSON.parse(
+        (
+          await request("/api/memory/tags", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ op: "createTag", label: "beta" }),
+          })
+        ).body,
+      );
+      const renamed = await request("/api/memory/tags", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ op: "updateTag", id: first.id, label: "  Gamma  " }),
+      });
+      assert.equal(renamed.status, 200);
+      assert.equal(JSON.parse(renamed.body).label, "Gamma");
+      assert.equal(JSON.parse(renamed.body).id, first.id);
+      const empty = await request("/api/memory/tags", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ op: "updateTag", id: first.id, label: " " }),
+      });
+      assert.equal(empty.status, 400);
+      const duplicate = await request("/api/memory/tags", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ op: "updateTag", id: first.id, label: "BETA" }),
+      });
+      assert.equal(duplicate.status, 409);
+      const missing = await request("/api/memory/tags", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          op: "updateTag",
+          id: "11111111-1111-4111-8111-111111111111",
+          label: "delta",
+        }),
+      });
+      assert.equal(missing.status, 404);
+      const same = await request("/api/memory/tags", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ op: "updateTag", id: second.id, label: "beta" }),
+      });
+      assert.equal(same.status, 200);
+      assert.equal(JSON.parse(same.body).updatedAt, second.updatedAt);
+    });
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("PATCH deleteTag cascades tagIds only for the same projectId", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "wr-memory-http-"));
+  const userRoot = mkdtempSync(path.join(tmpdir(), "wr-memory-user-"));
+  try {
+    writeFile(
+      project,
+      ".crucible/config.json",
+      `${JSON.stringify({
+        version: 1,
+        activeProjectId: "host",
+        projects: [
+          {
+            id: "host",
+            kind: "host",
+            label: "Host",
+            profile: "other",
+            skillsRoot: "kit/skills",
+            rulesRoot: "kit/rules",
+            docsRoot: "notes",
+          },
+          {
+            id: "user",
+            kind: "user",
+            label: "User",
+            profile: "other",
+            skillsRoot: "skills",
+            rulesRoot: "rules",
+            docsRoot: "notes",
+            root: userRoot,
+          },
+        ],
+      })}\n`,
+    );
+    writeFile(project, "kit/skills/ops/lantern/SKILL.md", LANTERN_SKILL);
+    writeFile(userRoot, "skills/ops/beacon/SKILL.md", LANTERN_SKILL);
+    await withStudio(project, async (request) => {
+      const hostTag = JSON.parse(
+        (
+          await request("/api/memory/tags", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ op: "createTag", label: "shared-name" }),
+          })
+        ).body,
+      );
+      const hostSkill = JSON.parse((await request("/api/memory/skills")).body).records[0];
+      await request("/api/memory/skills", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: hostSkill.id, op: "addTag", tagId: hostTag.id }),
+      });
+      await request("/api/projects", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ activeProjectId: "user" }),
+      });
+      const userTag = JSON.parse(
+        (
+          await request("/api/memory/tags", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ op: "createTag", label: "shared-name" }),
+          })
+        ).body,
+      );
+      const userSkill = JSON.parse((await request("/api/memory/skills")).body).records[0];
+      await request("/api/memory/skills", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: userSkill.id, op: "addTag", tagId: userTag.id }),
+      });
+      await request("/api/projects", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ activeProjectId: "host" }),
+      });
+      const deleted = await request("/api/memory/tags", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ op: "deleteTag", id: hostTag.id }),
+      });
+      assert.equal(deleted.status, 200);
+      assert.equal(JSON.parse(deleted.body).id, hostTag.id);
+      assert.equal(hostTag.id in memoryEnvelope(project, "tags").records, false);
+      assert.equal(userTag.id in memoryEnvelope(project, "tags").records, true);
+      assert.deepEqual(memoryEnvelope(project, "skills").records[hostSkill.id].tagIds, []);
+      assert.deepEqual(memoryEnvelope(project, "skills").records[userSkill.id].tagIds, [userTag.id]);
+      const missing = await request("/api/memory/tags", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ op: "deleteTag", id: userTag.id }),
+      });
+      assert.equal(missing.status, 404);
+      assert.equal(userTag.id in memoryEnvelope(project, "tags").records, true);
+    });
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+    rmSync(userRoot, { recursive: true, force: true });
+  }
+});
+
+test("GET tags after switching source leaves the other project catalog on disk", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "wr-memory-http-"));
+  const userRoot = mkdtempSync(path.join(tmpdir(), "wr-memory-user-"));
+  try {
+    writeFile(
+      project,
+      ".crucible/config.json",
+      `${JSON.stringify({
+        version: 1,
+        activeProjectId: "host",
+        projects: [
+          {
+            id: "host",
+            kind: "host",
+            label: "Host",
+            profile: "other",
+            skillsRoot: "kit/skills",
+            rulesRoot: "kit/rules",
+            docsRoot: "notes",
+          },
+          {
+            id: "user",
+            kind: "user",
+            label: "User",
+            profile: "other",
+            skillsRoot: "skills",
+            rulesRoot: "rules",
+            docsRoot: "notes",
+            root: userRoot,
+          },
+        ],
+      })}\n`,
+    );
+    await withStudio(project, async (request) => {
+      const hostTag = JSON.parse(
+        (
+          await request("/api/memory/tags", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ op: "createTag", label: "host-only" }),
+          })
+        ).body,
+      );
+      await request("/api/projects", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ activeProjectId: "user" }),
+      });
+      const listed = JSON.parse((await request("/api/memory/tags")).body).records;
+      assert.equal(listed.length, 0);
+      const disk = memoryEnvelope(project, "tags").records[hostTag.id];
+      assert.equal(disk.label, "host-only");
+      assert.equal(disk.projectId, "host");
+    });
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+    rmSync(userRoot, { recursive: true, force: true });
+  }
+});
+
+test("PATCH addTag and removeTag are idempotent and reject unknown or orphan skills", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "wr-memory-http-"));
+  try {
+    writeKitOverlay(project);
+    writeFile(project, "kit/skills/ops/lantern/SKILL.md", LANTERN_SKILL);
+    await withStudio(project, async (request) => {
+      const tag = JSON.parse(
+        (
+          await request("/api/memory/tags", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ op: "createTag", label: "ops" }),
+          })
+        ).body,
+      );
+      const skill = JSON.parse((await request("/api/memory/skills")).body).records[0];
+      const added = await request("/api/memory/skills", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: skill.id, op: "addTag", tagId: tag.id }),
+      });
+      assert.equal(added.status, 200);
+      assert.deepEqual(JSON.parse(added.body).tagIds, [tag.id]);
+      const again = await request("/api/memory/skills", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: skill.id, op: "addTag", tagId: tag.id }),
+      });
+      assert.equal(again.status, 200);
+      assert.equal(JSON.parse(again.body).updatedAt, JSON.parse(added.body).updatedAt);
+      const unknownTag = await request("/api/memory/skills", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: skill.id,
+          op: "addTag",
+          tagId: "11111111-1111-4111-8111-111111111111",
+        }),
+      });
+      assert.equal(unknownTag.status, 404);
+      const removed = await request("/api/memory/skills", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: skill.id, op: "removeTag", tagId: tag.id }),
+      });
+      assert.equal(removed.status, 200);
+      assert.deepEqual(JSON.parse(removed.body).tagIds, []);
+      const removeAgain = await request("/api/memory/skills", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: skill.id, op: "removeTag", tagId: tag.id }),
+      });
+      assert.equal(removeAgain.status, 200);
+      const missingSkill = await request("/api/memory/skills", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: "11111111-1111-4111-8111-111111111111",
+          op: "addTag",
+          tagId: tag.id,
+        }),
+      });
+      assert.equal(missingSkill.status, 404);
+      rmSync(path.join(project, "kit/skills/ops/lantern"), { recursive: true, force: true });
+      const orphan = await request("/api/memory/skills", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: skill.id, op: "addTag", tagId: tag.id }),
+      });
+      assert.equal(orphan.status, 409);
+    });
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("PATCH addTag of another project tag is 404 and rules tag ops are 400", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "wr-memory-http-"));
+  const userRoot = mkdtempSync(path.join(tmpdir(), "wr-memory-user-"));
+  try {
+    writeFile(
+      project,
+      ".crucible/config.json",
+      `${JSON.stringify({
+        version: 1,
+        activeProjectId: "host",
+        projects: [
+          {
+            id: "host",
+            kind: "host",
+            label: "Host",
+            profile: "other",
+            skillsRoot: "kit/skills",
+            rulesRoot: "kit/rules",
+            docsRoot: "notes",
+          },
+          {
+            id: "user",
+            kind: "user",
+            label: "User",
+            profile: "other",
+            skillsRoot: "skills",
+            rulesRoot: "rules",
+            docsRoot: "notes",
+            root: userRoot,
+          },
+        ],
+      })}\n`,
+    );
+    writeFile(project, "kit/skills/ops/lantern/SKILL.md", LANTERN_SKILL);
+    writeFile(project, "kit/rules/team/safety.md", SAFETY_RULE);
+    writeFile(userRoot, "skills/ops/beacon/SKILL.md", LANTERN_SKILL);
+    await withStudio(project, async (request) => {
+      const hostTag = JSON.parse(
+        (
+          await request("/api/memory/tags", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ op: "createTag", label: "ops" }),
+          })
+        ).body,
+      );
+      await request("/api/projects", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ activeProjectId: "user" }),
+      });
+      const userSkill = JSON.parse((await request("/api/memory/skills")).body).records[0];
+      const cross = await request("/api/memory/skills", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: userSkill.id, op: "addTag", tagId: hostTag.id }),
+      });
+      assert.equal(cross.status, 404);
+      await request("/api/projects", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ activeProjectId: "host" }),
+      });
+      const rule = JSON.parse((await request("/api/memory/rules")).body).records[0];
+      const add = await request("/api/memory/rules", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: rule.id, op: "addTag", tagId: hostTag.id }),
+      });
+      assert.equal(add.status, 400);
+      const remove = await request("/api/memory/rules", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: rule.id, op: "removeTag", tagId: hostTag.id }),
+      });
+      assert.equal(remove.status, 400);
+      assert.equal("tagIds" in memoryEnvelope(project, "rules").records[rule.id], false);
+    });
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+    rmSync(userRoot, { recursive: true, force: true });
+  }
+});
+
+test("corrupt tags.json is 500 and the file bytes are unchanged", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "wr-memory-http-"));
+  try {
+    writeKitOverlay(project);
+    const corrupt = '{"version":1,"records":{';
+    writeFile(project, ".crucible/memory/tags.json", corrupt);
+    const response = await studioRequest(project, project, "/api/memory/tags");
+    assert.equal(response.status, 500);
+    assert.equal(readFileSync(path.join(project, ".crucible/memory/tags.json"), "utf8"), corrupt);
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("non-GET non-PATCH tags methods are 405 with Allow GET, PATCH", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "wr-memory-http-"));
+  try {
+    writeKitOverlay(project);
+    const started = await startStudioServer({
+      port: 0,
+      projectRoot: project,
+      studioRoot: project,
+      homedir: FAKE_HOME,
+    });
+    try {
+      const response = await fetch(`http://${started.host}:${started.port}/api/memory/tags`, {
         method: "POST",
       });
       assert.equal(response.status, 405);

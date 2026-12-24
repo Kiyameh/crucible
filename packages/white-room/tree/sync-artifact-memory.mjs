@@ -59,6 +59,7 @@ async function syncKind(repository, kind, items, projectId, hashLocatorOf) {
     };
     if (kind === "skills") {
       minted.scores = [];
+      minted.tagIds = [];
     }
     records[id] = minted;
   }

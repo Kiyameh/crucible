@@ -41,6 +41,39 @@ export function parseMemoryPatchBody(kind, parsed) {
     }
     return { kind: "ok", op, id: parsed.id };
   }
+  if (op === "addTag" || op === "removeTag") {
+    if (keys.length !== 3 || typeof parsed.tagId !== "string" || !parsed.tagId) {
+      return { kind: "invalid" };
+    }
+    return { kind: "ok", op, id: parsed.id, tagId: parsed.tagId };
+  }
+  return { kind: "invalid" };
+}
+
+export function parseTagsPatchBody(parsed) {
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return { kind: "invalid" };
+  }
+  const keys = Object.keys(parsed);
+  const op = parsed.op;
+  if (op === "createTag") {
+    if (keys.length !== 2 || typeof parsed.label !== "string") {
+      return { kind: "invalid" };
+    }
+    return { kind: "ok", op, label: parsed.label };
+  }
+  if (op === "updateTag") {
+    if (keys.length !== 3 || typeof parsed.id !== "string" || !parsed.id || typeof parsed.label !== "string") {
+      return { kind: "invalid" };
+    }
+    return { kind: "ok", op, id: parsed.id, label: parsed.label };
+  }
+  if (op === "deleteTag") {
+    if (keys.length !== 2 || typeof parsed.id !== "string" || !parsed.id) {
+      return { kind: "invalid" };
+    }
+    return { kind: "ok", op, id: parsed.id };
+  }
   return { kind: "invalid" };
 }
 
@@ -130,5 +163,176 @@ function toMemoryDto(record, locators, liveHashes) {
   if (Array.isArray(record.scores)) {
     dto.scores = record.scores;
   }
+  if (Array.isArray(record.tagIds)) {
+    dto.tagIds = record.tagIds;
+  }
   return dto;
+}
+
+function normalizeLabel(label) {
+  return label.trim();
+}
+
+function labelKey(label) {
+  return normalizeLabel(label).toLowerCase();
+}
+
+function toTagDto(record) {
+  return {
+    id: record.id,
+    projectId: record.projectId,
+    label: record.label,
+    authorId: record.authorId,
+    createdAt: record.createdAt,
+    updatedAt: record.updatedAt,
+  };
+}
+
+function duplicateLabel(records, projectId, key, exceptId) {
+  return Object.values(records).some(
+    (record) =>
+      record.projectId === projectId &&
+      record.id !== exceptId &&
+      labelKey(record.label) === key,
+  );
+}
+
+export async function listTagDtos(repository, projectId) {
+  const envelope = await repository.loadEnvelope("tags");
+  return Object.values(envelope.records)
+    .filter((record) => record.projectId === projectId)
+    .map(toTagDto)
+    .sort((left, right) => left.label.localeCompare(right.label));
+}
+
+export async function createTag(repository, projectId, label) {
+  const trimmed = normalizeLabel(label);
+  if (!trimmed) {
+    return { kind: "empty" };
+  }
+  const envelope = await repository.loadEnvelope("tags");
+  if (duplicateLabel(envelope.records, projectId, labelKey(trimmed))) {
+    return { kind: "duplicate" };
+  }
+  const now = new Date().toISOString();
+  const id = crypto.randomUUID();
+  const record = {
+    id,
+    projectId,
+    label: trimmed,
+    authorId: AUTHOR_ID,
+    createdAt: now,
+    updatedAt: now,
+  };
+  await repository.saveEnvelope("tags", {
+    version: 1,
+    records: { ...envelope.records, [id]: record },
+  });
+  return { kind: "ok", record: toTagDto(record) };
+}
+
+export async function updateTag(repository, projectId, id, label) {
+  const trimmed = normalizeLabel(label);
+  if (!trimmed) {
+    return { kind: "empty" };
+  }
+  const envelope = await repository.loadEnvelope("tags");
+  const record = envelope.records[id];
+  if (!record || record.projectId !== projectId) {
+    return { kind: "missing" };
+  }
+  if (duplicateLabel(envelope.records, projectId, labelKey(trimmed), id)) {
+    return { kind: "duplicate" };
+  }
+  if (record.label === trimmed) {
+    return { kind: "ok", record: toTagDto(record) };
+  }
+  const next = {
+    ...record,
+    label: trimmed,
+    authorId: AUTHOR_ID,
+    updatedAt: new Date().toISOString(),
+  };
+  await repository.saveEnvelope("tags", {
+    version: 1,
+    records: { ...envelope.records, [id]: next },
+  });
+  return { kind: "ok", record: toTagDto(next) };
+}
+
+export async function deleteTag(repository, projectId, id) {
+  const envelope = await repository.loadEnvelope("tags");
+  const record = envelope.records[id];
+  if (!record || record.projectId !== projectId) {
+    return { kind: "missing" };
+  }
+  const records = { ...envelope.records };
+  delete records[id];
+  const skills = await repository.loadEnvelope("skills");
+  const nextSkills = { ...skills.records };
+  let skillsChanged = false;
+  for (const [skillId, skill] of Object.entries(nextSkills)) {
+    if (skill.projectId !== projectId || !Array.isArray(skill.tagIds) || !skill.tagIds.includes(id)) {
+      continue;
+    }
+    nextSkills[skillId] = {
+      ...skill,
+      tagIds: skill.tagIds.filter((tagId) => tagId !== id),
+    };
+    skillsChanged = true;
+  }
+  await repository.saveEnvelope("tags", { version: 1, records });
+  if (skillsChanged) {
+    await repository.saveEnvelope("skills", { version: 1, records: nextSkills });
+  }
+  return { kind: "ok", record: { id } };
+}
+
+export async function applySkillTagOp(repository, inventoryItems, projectId, command) {
+  const envelope = await repository.loadEnvelope("skills");
+  const record = envelope.records[command.id];
+  if (!record || record.projectId !== projectId) {
+    return { kind: "missing" };
+  }
+  const locators = new Set(inventoryItems.map((item) => item.path));
+  if (!locators.has(record.locator)) {
+    return { kind: "orphan" };
+  }
+  const tagIds = Array.isArray(record.tagIds) ? [...record.tagIds] : [];
+  if (command.op === "addTag") {
+    const tags = await repository.loadEnvelope("tags");
+    const tag = tags.records[command.tagId];
+    if (!tag || tag.projectId !== projectId) {
+      return { kind: "missing" };
+    }
+    if (tagIds.includes(command.tagId)) {
+      const liveHash = await repository.hashFile(hashLocatorFor("skills", record.locator));
+      return {
+        kind: "ok",
+        record: toMemoryDto(record, locators, new Map([[record.locator, liveHash]])),
+      };
+    }
+    tagIds.push(command.tagId);
+  } else if (!tagIds.includes(command.tagId)) {
+    const liveHash = await repository.hashFile(hashLocatorFor("skills", record.locator));
+    return {
+      kind: "ok",
+      record: toMemoryDto(record, locators, new Map([[record.locator, liveHash]])),
+    };
+  } else {
+    const index = tagIds.indexOf(command.tagId);
+    tagIds.splice(index, 1);
+  }
+  const next = {
+    ...record,
+    tagIds,
+    updatedAt: new Date().toISOString(),
+    authorId: AUTHOR_ID,
+  };
+  await repository.saveEnvelope("skills", {
+    version: 1,
+    records: { ...envelope.records, [command.id]: next },
+  });
+  const liveHash = await repository.hashFile(hashLocatorFor("skills", next.locator));
+  return { kind: "ok", record: toMemoryDto(next, locators, new Map([[next.locator, liveHash]])) };
 }
