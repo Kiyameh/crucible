@@ -10,10 +10,15 @@ import {
   scoreFor,
   scoreListsByLocator,
   skillsWithJoinedCategories,
+  visibleSuggestedCategories,
   withSearchParam,
 } from "./skills-map-model.mjs";
 
 const DASH = "—";
+const COPY_PROMPT_RESET_MS = 2000;
+const COPY_PROMPT_LABEL = "Copy";
+const COPIED_PROMPT_LABEL = "Copied";
+let copyPromptTimer = null;
 
 let skills = [];
 let query = "";
@@ -28,6 +33,10 @@ let sheetScorePath = null;
 let scoreErrorTimer = null;
 let memoryRecords = [];
 let categoryRecords = [];
+let categoryCreatePending = false;
+let categoryCreateError = "";
+let pendingDeleteCategoryId = null;
+let categoryDeletePending = false;
 let tagRecords = [];
 let memoryLoading = false;
 let memoryError = "";
@@ -52,6 +61,13 @@ const dependencySvg = document.getElementById("dependency-svg");
 const graphCanvas = document.getElementById("graph-canvas");
 const skillSearch = document.getElementById("skill-search");
 const sortRatingBtn = document.getElementById("sort-rating-btn");
+const manageCategoriesBtn = document.getElementById("manage-categories-btn");
+const addCategoryPanel = document.getElementById("add-category-panel");
+const addCategoryCancelBtn = document.getElementById("add-category-cancel-btn");
+const suggestedCategoriesList = document.getElementById("suggested-categories-list");
+const copyAgentPromptBtn = document.getElementById("copy-agent-prompt-btn");
+const copyAgentPromptLabel = document.getElementById("copy-agent-prompt-label");
+const agentPromptText = document.getElementById("agent-prompt-text");
 const toggleLinesBtn = document.getElementById("toggle-lines-btn");
 const toggleLinesLabel = document.getElementById("toggle-lines-label");
 const statTotalSkills = document.getElementById("stat-total-skills");
@@ -118,6 +134,7 @@ function rebuildView() {
     categoryFilter,
     sortByRating,
     votes: votesFromMemory(),
+    catalog: categoryRecords.map((record) => ({ id: record.id, label: record.label })),
   });
 }
 
@@ -171,10 +188,7 @@ function createColumn(col) {
   heading.className = "font-title text-title-sm text-on-surface";
   heading.textContent = col.label;
   titleWrap.append(heading);
-  const count = document.createElement("span");
-  count.className = "font-mono text-mono-sm text-on-surface-variant tabular-nums";
-  count.textContent = String(col.skills.length);
-  header.append(titleWrap, count);
+  header.append(titleWrap, createColumnMeta(col));
   const list = document.createElement("div");
   list.className = "flex flex-col gap-gutter-xs flex-1";
   for (const item of col.skills) {
@@ -182,6 +196,84 @@ function createColumn(col) {
   }
   article.append(header, list);
   return article;
+}
+
+function createColumnMeta(col) {
+  if (isAddCategoryPanelOpen() && col.catalogId) {
+    return createCategoryDeleteControl(col.catalogId);
+  }
+  const count = document.createElement("span");
+  count.className = "font-mono text-mono-sm text-on-surface-variant tabular-nums";
+  count.textContent = String(col.skills.length);
+  return count;
+}
+
+function createCategoryDeleteControl(catalogId) {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.disabled = categoryDeletePending;
+  if (pendingDeleteCategoryId === catalogId) {
+    btn.setAttribute("aria-label", "Confirm delete category");
+    btn.className =
+      "inline-flex items-center px-gutter-sm py-0.5 rounded-full bg-surface-container-lowest border border-primary text-primary font-label text-label-sm shrink-0";
+    btn.textContent = "Sure?";
+    btn.addEventListener("click", (event) => {
+      event.stopPropagation();
+      submitDeleteCategory(catalogId);
+    });
+    return btn;
+  }
+  btn.setAttribute("aria-label", "Delete category");
+  btn.className =
+    "inline-flex items-center justify-center w-7 h-7 rounded-full text-primary hover:bg-surface-container shrink-0";
+  btn.append(studioIcon("/icons/trash.svg", 14, "studio-icon text-primary"));
+  btn.addEventListener("click", (event) => {
+    event.stopPropagation();
+    pendingDeleteCategoryId = catalogId;
+    renderGrids();
+  });
+  return btn;
+}
+
+function submitDeleteCategory(catalogId) {
+  if (!catalogId || categoryDeletePending) {
+    return;
+  }
+  categoryDeletePending = true;
+  renderGrids();
+  fetch("/api/memory/categories", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ op: "deleteCategory", id: catalogId }),
+  })
+    .then(async (response) => {
+      if (!response.ok) {
+        await throwHttpError(response);
+      }
+    })
+    .then(() => {
+      const deleted = categoryRecords.find((record) => record.id === catalogId);
+      const deletedSlug = String(deleted?.label ?? "")
+        .trim()
+        .toLowerCase();
+      categoryRecords = categoryRecords.filter((record) => record.id !== catalogId);
+      memoryRecords = memoryRecords.map((record) =>
+        record.categoryId === catalogId ? { ...record, categoryId: null } : record,
+      );
+      pendingDeleteCategoryId = null;
+      categoryDeletePending = false;
+      if (categoryFilter && categoryFilter === deletedSlug) {
+        categoryFilter = null;
+      }
+      renderAll();
+    })
+    .catch((error) => {
+      categoryDeletePending = false;
+      pendingDeleteCategoryId = null;
+      categoryCreateError = memoryErrorMessage(error);
+      renderGrids();
+      renderMemoryStatus();
+    });
 }
 
 function createCard(item) {
@@ -230,8 +322,116 @@ function createCard(item) {
   return card;
 }
 
+function createSuggestedCard(item) {
+  const card = document.createElement("article");
+  card.className =
+    "rounded-md border border-dashed border-outline-variant bg-surface-container-low/40 p-gutter-md flex flex-col justify-between gap-gutter-md min-h-[10rem]";
+  const header = document.createElement("div");
+  header.className =
+    "flex items-center justify-between pb-gutter-xs border-b border-dashed border-outline-variant";
+  const titleWrap = document.createElement("div");
+  titleWrap.className = "flex items-center gap-1.5 min-w-0";
+  const icon = iconImg(16, item.icon);
+  icon.classList.add("text-on-surface-variant", "shrink-0");
+  const title = document.createElement("span");
+  title.className = "font-title text-title-sm text-on-surface truncate";
+  title.textContent = item.label;
+  titleWrap.append(icon, title);
+  const count = document.createElement("span");
+  count.className = "font-mono text-mono-sm text-on-surface-variant shrink-0";
+  count.textContent = "0";
+  header.append(titleWrap, count);
+  const body = document.createElement("div");
+  body.className = "flex-1 flex items-center justify-center text-center py-gutter-xs";
+  const hint = document.createElement("span");
+  hint.className = "font-body text-body-sm text-on-surface-variant";
+  hint.textContent = "Suggested";
+  body.append(hint);
+  const add = document.createElement("button");
+  add.type = "button";
+  add.className =
+    "w-full inline-flex items-center justify-center gap-1 px-gutter-md py-gutter-xs rounded-full bg-surface-container-lowest border border-outline-variant text-primary";
+  add.disabled = categoryCreatePending;
+  add.addEventListener("click", () => {
+    submitCreateCategory(item.label);
+  });
+  add.append(studioIcon("/icons/plus.svg", 14), document.createTextNode("Add"));
+  card.append(header, body, add);
+  return card;
+}
+
+function submitCreateCategory(raw) {
+  const trimmed = (raw ?? "").trim();
+  if (!trimmed || categoryCreatePending) {
+    return;
+  }
+  categoryCreatePending = true;
+  categoryCreateError = "";
+  renderMemoryStatus();
+  renderSuggestedCategories();
+  fetch("/api/memory/categories", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ op: "createCategory", label: trimmed }),
+  })
+    .then(async (response) => {
+      if (!response.ok) {
+        await throwHttpError(response);
+      }
+      return response.json();
+    })
+    .then((record) => {
+      categoryRecords = [...categoryRecords, record];
+      categoryCreatePending = false;
+      const nameInput = document.getElementById("new-cat-name");
+      if (nameInput) {
+        nameInput.value = "";
+      }
+      renderAll();
+      renderMemoryStatus();
+    })
+    .catch((error) => {
+      categoryCreatePending = false;
+      categoryCreateError = memoryErrorMessage(error);
+      renderSuggestedCategories();
+      renderMemoryStatus();
+    });
+}
+
+function clipSuggestedToFirstRow() {
+  const cards = [...suggestedCategoriesList.children];
+  if (cards.length === 0) {
+    return;
+  }
+  const firstTop = cards[0].offsetTop;
+  for (const card of cards) {
+    const overflow = card.offsetTop > firstTop;
+    card.toggleAttribute("inert", overflow);
+    if (overflow) {
+      card.setAttribute("aria-hidden", "true");
+    } else {
+      card.removeAttribute("aria-hidden");
+    }
+  }
+}
+
+function renderSuggestedCategories() {
+  const labels = categoryRecords.map((record) => record.label);
+  const customCard = document.getElementById("add-category-form");
+  suggestedCategoriesList.replaceChildren(
+    customCard,
+    ...visibleSuggestedCategories(labels).map(createSuggestedCard),
+  );
+  const submit = customCard.querySelector('button[type="submit"]');
+  if (submit) {
+    submit.disabled = categoryCreatePending;
+  }
+  requestAnimationFrame(clipSuggestedToFirstRow);
+}
+
 function renderGrids() {
   categoriesGrid.replaceChildren(...(view.columns ?? []).map(createColumn));
+  renderSuggestedCategories();
   requestAnimationFrame(drawDependencyEdges);
 }
 
@@ -894,10 +1094,64 @@ skillSearch.addEventListener("input", (event) => {
   closeTooltip();
   renderAll();
 });
+const MANAGE_CATEGORIES_BTN_CLOSED =
+  "inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface hover:bg-surface-container-low";
+const MANAGE_CATEGORIES_BTN_OPEN =
+  "inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-surface-container border border-primary text-primary";
+
+function isAddCategoryPanelOpen() {
+  return addCategoryPanel.classList.contains("is-open");
+}
+
+function setAddCategoryPanelOpen(open) {
+  addCategoryPanel.classList.toggle("is-open", open);
+  addCategoryPanel.setAttribute("aria-hidden", open ? "false" : "true");
+  addCategoryPanel.toggleAttribute("inert", !open);
+  manageCategoriesBtn.setAttribute("aria-expanded", open ? "true" : "false");
+  manageCategoriesBtn.className = open ? MANAGE_CATEGORIES_BTN_OPEN : MANAGE_CATEGORIES_BTN_CLOSED;
+  if (!open) {
+    pendingDeleteCategoryId = null;
+  }
+  renderGrids();
+  if (open) {
+    requestAnimationFrame(clipSuggestedToFirstRow);
+  }
+}
+
 sortRatingBtn.addEventListener("click", () => {
   sortByRating = !sortByRating;
   sortRatingBtn.setAttribute("aria-pressed", sortByRating ? "true" : "false");
   renderAll();
+});
+manageCategoriesBtn.addEventListener("click", () => {
+  setAddCategoryPanelOpen(!isAddCategoryPanelOpen());
+});
+addCategoryCancelBtn.addEventListener("click", () => {
+  setAddCategoryPanelOpen(false);
+  manageCategoriesBtn.focus();
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || !isAddCategoryPanelOpen()) {
+    return;
+  }
+  setAddCategoryPanelOpen(false);
+  manageCategoriesBtn.focus();
+});
+document.getElementById("add-category-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  submitCreateCategory(document.getElementById("new-cat-name").value);
+});
+copyAgentPromptBtn.addEventListener("click", () => {
+  navigator.clipboard
+    .writeText(agentPromptText.value)
+    .then(() => {
+      copyAgentPromptLabel.textContent = COPIED_PROMPT_LABEL;
+      clearTimeout(copyPromptTimer);
+      copyPromptTimer = setTimeout(() => {
+        copyAgentPromptLabel.textContent = COPY_PROMPT_LABEL;
+      }, COPY_PROMPT_RESET_MS);
+    })
+    .catch(() => {});
 });
 toggleLinesBtn.addEventListener("click", () => {
   showAllLines = !showAllLines;
@@ -965,6 +1219,11 @@ function renderMemoryStatus() {
   if (memoryError) {
     memoryStatus.hidden = false;
     memoryStatus.textContent = memoryError;
+    return;
+  }
+  if (categoryCreateError) {
+    memoryStatus.hidden = false;
+    memoryStatus.textContent = categoryCreateError;
     return;
   }
   memoryStatus.hidden = true;
@@ -1105,6 +1364,10 @@ ttAcknowledgeBtn.addEventListener("click", (event) => {
       renderAcknowledge();
     });
 });
+
+new ResizeObserver(() => {
+  clipSuggestedToFirstRow();
+}).observe(suggestedCategoriesList);
 
 loadStudioData();
 document.addEventListener("crucible-source-change", loadStudioData);

@@ -394,6 +394,26 @@ test("GET / is the Skills map chrome", async () => {
     assert.equal(response.body.includes("id=\"stack-grid\""), false);
     assert.match(response.body, /id="dependency-svg"/);
     assert.match(response.body, /Search skills/);
+    assert.match(response.body, /id="manage-categories-btn"/);
+    assert.match(response.body, /Manage categories/);
+    assert.match(response.body, /id="add-category-panel"/);
+    assert.match(response.body, /add-category-panel-inner/);
+    assert.match(response.body, /id="heading-add-category"/);
+    assert.match(response.body, />Add category</);
+    assert.match(response.body, /id="add-category-cancel-btn"/);
+    assert.match(response.body, />Cancel</);
+    assert.match(response.body, /Ask your agent to categorize your skills/);
+    assert.match(response.body, /id="copy-agent-prompt-btn"/);
+    assert.match(response.body, /id="agent-prompt-text"/);
+    assert.match(response.body, /id="suggested-categories-list"/);
+    assert.match(response.body, /suggested-categories-list/);
+    assert.match(response.body, /aria-label="Suggested categories"/);
+    assert.match(response.body, /id="add-category-form"/);
+    assert.match(response.body, /id="new-cat-name"/);
+    assert.match(response.body, /placeholder="My custom category"/);
+    assert.match(response.body, /Create custom/);
+    assert.match(response.body, /layers-linked\.svg/);
+    assert.match(response.body, /id="add-category-form"[^>]*border-outline-variant/);
     assert.match(response.body, /Depends on/);
     assert.match(response.body, /id="tt-used-it-btn"/);
     assert.match(response.body, /id="tt-tag-row"/);
@@ -463,9 +483,10 @@ test("skills and rules pages fetch memory and omit node:fs", () => {
   assert.match(skillsMap, /\/api\/memory\/categories/);
   assert.match(skillsMap, /\/api\/memory\/tags/);
   assert.match(skillsMap, /crucible-source-change/);
-  assert.equal(skillsMap.includes("createCategory"), false);
+  assert.match(skillsMap, /createCategory/);
   assert.equal(skillsMap.includes("updateCategory"), false);
-  assert.equal(skillsMap.includes("deleteCategory"), false);
+  assert.match(skillsMap, /deleteCategory/);
+  assert.match(skillsMap, /Sure\?/);
   assert.equal(skillsMap.includes('"setCategory"'), false);
   assert.match(skillsMap, /createTag/);
   assert.match(skillsMap, /addTag/);
@@ -517,7 +538,7 @@ test("GET serves vendored svg and font MIME types", async () => {
     const svg = await studioRequest(project, shippedStudio, "/icons/heart.svg");
     assert.equal(svg.status, 200);
     assert.match(svg.contentType ?? "", /svg/);
-    for (const name of ["sun.svg", "moon.svg", "device-desktop.svg", "logotipo.svg", "imagotipo.svg"]) {
+    for (const name of ["sun.svg", "moon.svg", "device-desktop.svg", "logotipo.svg", "imagotipo.svg", "folder-plus.svg"]) {
       const icon = await studioRequest(project, shippedStudio, `/icons/${name}`);
       assert.equal(icon.status, 200);
       assert.match(icon.contentType ?? "", /svg/);
@@ -527,6 +548,9 @@ test("GET serves vendored svg and font MIME types", async () => {
     assert.match(css.body, /mask-size/);
     assert.match(css.body, /html\.dark/);
     assert.match(css.body, /@view-transition/);
+    assert.match(css.body, /\.suggested-categories-list/);
+    assert.match(css.body, /grid-auto-rows: 0/);
+    assert.match(css.body, /#new-cat-name::placeholder/);
     const font = await studioRequest(project, shippedStudio, "/fonts/geist-400.woff2");
     assert.equal(font.status, 200);
     assert.match(font.contentType ?? "", /woff2/);

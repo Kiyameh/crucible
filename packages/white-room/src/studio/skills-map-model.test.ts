@@ -8,6 +8,8 @@ import {
   dependencyEdges,
   iconForCategory,
   memoryRecordFor,
+  SUGGESTED_CATEGORIES,
+  visibleSuggestedCategories,
   nextSheetScoreState,
   SCORE_ERROR_MS,
   scoreFor,
@@ -50,7 +52,7 @@ const sample = [
   }),
 ];
 
-test("buildMapView columns equal observed category ids with uncategorized last", () => {
+test("buildMapView columns follow canonical families with uncategorized last", () => {
   const view = buildMapView({
     skills: sample,
     query: "",
@@ -61,7 +63,7 @@ test("buildMapView columns equal observed category ids with uncategorized last",
 
   assert.deepEqual(
     view.columns.map((column) => column.id),
-    ["experimental", "planning", "quality", "web", "uncategorized"],
+    ["quality", "planning", "web", "experimental", "uncategorized"],
   );
   assert.equal(view.columns.at(-1)?.id, "uncategorized");
   assert.equal(view.columns.find((column) => column.id === "planning")?.skills[0].name, "prd");
@@ -203,7 +205,7 @@ test("sidebar lists observed categories and omits empty canonical phases", () =>
   });
   assert.deepEqual(
     view.sidebar.map((item) => item.id),
-    ["planning", "quality"],
+    ["quality", "planning"],
   );
   assert.equal(
     view.sidebar.some((item) => item.id === "concept" || item.id === "stack"),
@@ -298,6 +300,82 @@ test("skillsWithJoinedCategories uses catalog labels and uncategorized for null 
     votes: {},
   });
   assert.equal(byLabel.columns[0]?.skills[0].name, "prd");
+});
+
+test("buildMapView includes empty catalog labels as available columns", () => {
+  const view = buildMapView({
+    skills: sample.slice(0, 1),
+    query: "",
+    categoryFilter: null,
+    sortByRating: false,
+    votes: {},
+    catalog: [
+      { id: "design-id", label: "Design" },
+      { id: "planning-id", label: "Planning" },
+    ],
+  });
+  assert.deepEqual(
+    view.columns.map((column) => column.id),
+    ["design", "planning"],
+  );
+  assert.equal(view.columns.find((column) => column.id === "design")?.skills.length, 0);
+  assert.equal(view.columns.find((column) => column.id === "design")?.catalogId, "design-id");
+  assert.equal(view.columns.find((column) => column.id === "planning")?.catalogId, "planning-id");
+  assert.equal(view.sidebar.find((item) => item.id === "design")?.count, 0);
+});
+
+test("uncategorized columns have no catalogId", () => {
+  const view = buildMapView({
+    skills: [skill({ name: "odd", category: "uncategorized", path: "kit/skills/odd" })],
+    query: "",
+    categoryFilter: null,
+    sortByRating: false,
+    votes: {},
+    catalog: [{ id: "design-id", label: "Design" }],
+  });
+  assert.equal(view.columns.find((column) => column.id === "uncategorized")?.catalogId, null);
+});
+
+test("SUGGESTED_CATEGORIES follow the canonical map order", () => {
+  assert.deepEqual(
+    SUGGESTED_CATEGORIES.map((item) => item.label),
+    [
+      "Concept",
+      "Design",
+      "Development",
+      "Validation",
+      "Distribution",
+      "Documentation",
+      "Config",
+      "Planning",
+      "Tools",
+      "Stack",
+      "Native",
+      "Rules",
+      "Domain",
+      "Performance",
+      "Desktop",
+    ],
+  );
+});
+
+test("visibleSuggestedCategories hides aliases of existing labels", () => {
+  const labels = visibleSuggestedCategories(["dev", "docs"]).map((item) => item.label);
+  assert.equal(labels.includes("Development"), false);
+  assert.equal(labels.includes("Documentation"), false);
+  assert.equal(labels.includes("Concept"), true);
+});
+
+test("visibleSuggestedCategories hides a family when an alias is present", () => {
+  const labels = visibleSuggestedCategories(["React"]).map((item) => item.label);
+  assert.equal(labels.includes("Stack"), false);
+});
+
+test("visibleSuggestedCategories keeps the catalog when existing labels are unknown", () => {
+  assert.equal(
+    visibleSuggestedCategories(["mystery"]).length,
+    SUGGESTED_CATEGORIES.length,
+  );
 });
 
 test("iconForCategory maps aliases case-insensitively and falls back", () => {

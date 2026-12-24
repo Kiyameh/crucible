@@ -103,6 +103,10 @@
               <span class="studio-icon text-rating" style="width:16px;height:16px;-webkit-mask-image:url(/icons/heart.svg);mask-image:url(/icons/heart.svg)" aria-hidden="true"></span>
               <span class="font-label text-label-md">Top rated</span>
             </button>
+            <button id="manage-categories-btn" type="button" aria-expanded="false" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface hover:bg-surface-container-low">
+              <span class="studio-icon" style="width:16px;height:16px;-webkit-mask-image:url(/icons/folder-plus.svg);mask-image:url(/icons/folder-plus.svg)" aria-hidden="true"></span>
+              <span class="font-label text-label-md">Manage categories</span>
+            </button>
             <button id="toggle-lines-btn" type="button" aria-pressed="true" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-xs rounded-full bg-primary text-on-primary">
               <span class="studio-icon" style="width:18px;height:18px;-webkit-mask-image:url(/icons/affiliate.svg);mask-image:url(/icons/affiliate.svg)" aria-hidden="true"></span>
               <span id="toggle-lines-label" class="font-label text-label-md">Routes visible</span>
@@ -121,6 +125,48 @@
             </defs>
             <g id="svg-edges-layer"></g>
           </svg>
+          <section id="add-category-panel" class="add-category-panel relative z-30" aria-labelledby="heading-add-category" aria-hidden="true" inert>
+            <div class="add-category-panel-inner flex flex-col gap-gutter-md">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-gutter-sm">
+                  <span class="w-2.5 h-2.5 rounded-full bg-primary"></span>
+                  <h3 id="heading-add-category" class="font-headline text-headline-sm text-on-surface">Add category</h3>
+                </div>
+                <button id="add-category-cancel-btn" type="button" aria-label="Cancel add category" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface-variant hover:text-on-surface hover:border-outline">
+                  <span class="studio-icon" style="width:16px;height:16px;-webkit-mask-image:url(/icons/x.svg);mask-image:url(/icons/x.svg)" aria-hidden="true"></span>
+                  <span class="font-label text-label-md">Cancel</span>
+                </button>
+              </div>
+              <div class="w-full rounded-md bg-surface-container-low border border-outline-variant p-gutter-md flex flex-col gap-gutter-sm">
+                <div class="flex items-center justify-between gap-gutter-sm">
+                  <div class="flex items-center gap-gutter-xs">
+                    <span class="studio-icon text-secondary" style="width:16px;height:16px;-webkit-mask-image:url(/icons/robot.svg);mask-image:url(/icons/robot.svg)" aria-hidden="true"></span>
+                    <h4 class="font-title text-title-sm text-on-surface">Ask your agent to categorize your skills</h4>
+                  </div>
+                  <button id="copy-agent-prompt-btn" type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface hover:border-primary hover:text-primary shrink-0">
+                    <span class="studio-icon" style="width:15px;height:15px;-webkit-mask-image:url(/icons/copy.svg);mask-image:url(/icons/copy.svg)" aria-hidden="true"></span>
+                    <span id="copy-agent-prompt-label" class="font-label text-label-sm">Copy</span>
+                  </button>
+                </div>
+                <textarea id="agent-prompt-text" readonly rows="5" aria-label="Agent prompt to categorize skills" class="w-full rounded-md bg-surface-container-lowest border border-outline-variant px-gutter-md py-gutter-sm font-mono text-mono-sm text-on-surface-variant focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus:border-primary resize-none">Inspect all SKILL.md files under skills/ in this workspace. Group them into logical categories based on their responsibilities, propose any new categories if 2 or more skills share an uncovered concern, and output a JSON map of { category, skills[] }.</textarea>
+              </div>
+              <div id="suggested-categories-list" class="suggested-categories-list grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-x-gutter-md items-stretch" aria-label="Suggested categories">
+                <form id="add-category-form" class="rounded-md border border-dashed border-outline-variant bg-surface-container-low/40 p-gutter-md flex flex-col justify-between gap-gutter-md min-h-[10rem]">
+                  <div class="flex items-center gap-gutter-xs pb-gutter-xs border-b border-dashed border-outline-variant">
+                    <span class="studio-icon text-on-surface-variant shrink-0" style="width:16px;height:16px;-webkit-mask-image:url(/icons/layers-linked.svg);mask-image:url(/icons/layers-linked.svg)" aria-hidden="true"></span>
+                    <input id="new-cat-name" type="text" placeholder="My custom category" aria-label="New category name" class="w-full min-w-0 rounded-full bg-surface-container-lowest border border-outline-variant px-gutter-sm py-gutter-xs font-title text-label-md text-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus:border-primary" />
+                  </div>
+                  <div class="flex-1 flex items-center justify-center text-center py-gutter-xs">
+                    <span class="font-body text-body-sm text-on-surface-variant">Create custom</span>
+                  </div>
+                  <button type="submit" class="w-full inline-flex items-center justify-center gap-1 px-gutter-md py-gutter-xs rounded-full bg-surface-container-lowest border border-outline-variant text-primary">
+                    <span class="studio-icon" style="width:14px;height:14px;-webkit-mask-image:url(/icons/plus.svg);mask-image:url(/icons/plus.svg)" aria-hidden="true"></span>
+                    Add
+                  </button>
+                </form>
+              </div>
+            </div>
+          </section>
           <section aria-labelledby="heading-categories" class="relative z-0">
             <h3 id="heading-categories" class="font-title text-title-sm mb-gutter-md">Categories</h3>
             <div id="categories-grid" class="grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-gutter-md"></div>

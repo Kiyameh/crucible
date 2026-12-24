@@ -124,6 +124,59 @@ const CATEGORY_ICONS = {
   general: DEFAULT_CATEGORY_ICON,
 };
 
+const CANONICAL_CATEGORY_LABELS = [
+  "Concept",
+  "Design",
+  "Development",
+  "Validation",
+  "Distribution",
+  "Documentation",
+  "Config",
+  "Planning",
+  "Tools",
+  "Stack",
+  "Native",
+  "Rules",
+  "Domain",
+  "Performance",
+  "Desktop",
+];
+
+const CANONICAL_ICON_RANK = new Map(
+  CANONICAL_CATEGORY_LABELS.map((label, index) => [CATEGORY_ICONS[categoryId(label)], index]),
+);
+const UNKNOWN_CATEGORY_RANK = CANONICAL_CATEGORY_LABELS.length;
+
+export const SUGGESTED_CATEGORIES = CANONICAL_CATEGORY_LABELS.map((label) => {
+  const icon = CATEGORY_ICONS[categoryId(label)];
+  return {
+    label,
+    icon,
+    aliases: Object.keys(CATEGORY_ICONS).filter((key) => CATEGORY_ICONS[key] === icon),
+  };
+});
+
+export function visibleSuggestedCategories(existingLabels) {
+  const taken = new Set();
+  for (const raw of existingLabels ?? []) {
+    const id = categoryId(raw);
+    if (!id) {
+      continue;
+    }
+    taken.add(id);
+    const icon = CATEGORY_ICONS[id];
+    if (icon && icon !== DEFAULT_CATEGORY_ICON) {
+      taken.add(icon);
+    }
+  }
+  return SUGGESTED_CATEGORIES.filter((item) => {
+    if (taken.has(item.icon) || taken.has(categoryId(item.label))) {
+      return false;
+    }
+    return !item.aliases.some((alias) => taken.has(alias));
+  });
+}
+
 export function iconForCategory(category) {
   const id = categoryId(category);
   return CATEGORY_ICONS[id] ?? DEFAULT_CATEGORY_ICON;
@@ -156,7 +209,8 @@ export function buildMapView(input) {
     visible.sort((left, right) => comparePosix(left.path, right.path));
   }
 
-  let columns = columnsFor(visible);
+  const catalog = query ? [] : catalogEntries(input);
+  let columns = columnsFor(visible, catalog);
   if (categoryFilter) {
     columns = columns.filter((column) => column.id === categoryFilter);
   }
@@ -172,7 +226,7 @@ export function buildMapView(input) {
       depCount,
       avgRating: skillMeans.length === 0 ? null : mean(skillMeans),
     },
-    sidebar: buildSidebar(skills, categoryFilter),
+    sidebar: buildSidebar(skills, categoryFilter, catalogEntries(input)),
   };
 }
 
@@ -243,7 +297,31 @@ function categoryId(display) {
   return (display ?? "").trim().toLowerCase();
 }
 
-function columnsFor(skills) {
+function catalogEntries(input) {
+  if (Array.isArray(input?.catalog)) {
+    return input.catalog;
+  }
+  return (input?.catalogLabels ?? []).map((label) => ({ id: null, label }));
+}
+
+function columnRecord(id, label, catalogId) {
+  return {
+    id,
+    label,
+    icon: iconForCategory(id),
+    skills: [],
+    catalogId: catalogId ?? null,
+  };
+}
+
+function columnsFor(skills, catalog = []) {
+  const catalogBySlug = new Map();
+  for (const entry of catalog) {
+    const slug = categoryId(entry?.label);
+    if (slug && !catalogBySlug.has(slug)) {
+      catalogBySlug.set(slug, entry);
+    }
+  }
   const byId = new Map();
   const order = [];
   const pathSorted = skills.slice().sort((left, right) => comparePosix(left.path, right.path));
@@ -253,14 +331,19 @@ function columnsFor(skills) {
       continue;
     }
     if (!byId.has(id)) {
-      byId.set(id, {
-        id,
-        label: String(item.category).trim(),
-        icon: iconForCategory(id),
-        skills: [],
-      });
+      const catalogId = id === UNCATEGORIZED ? null : (catalogBySlug.get(id)?.id ?? null);
+      byId.set(id, columnRecord(id, String(item.category).trim(), catalogId));
       order.push(id);
     }
+  }
+  for (const entry of catalog) {
+    const label = String(entry?.label ?? "").trim();
+    const id = categoryId(label);
+    if (!id || id === UNCATEGORIZED || byId.has(id)) {
+      continue;
+    }
+    byId.set(id, columnRecord(id, label, entry.id ?? null));
+    order.push(id);
   }
   for (const item of skills) {
     const id = categoryId(item.category);
@@ -270,12 +353,35 @@ function columnsFor(skills) {
     }
   }
   const rest = order.filter((id) => id !== UNCATEGORIZED);
+  rest.sort(compareCategoryIds);
   const tail = order.filter((id) => id === UNCATEGORIZED);
   return [...rest, ...tail].map((id) => byId.get(id));
 }
 
-function buildSidebar(skills, categoryFilter) {
-  return columnsFor(skills.slice().sort((left, right) => comparePosix(left.path, right.path))).map(
+function compareCategoryIds(left, right) {
+  const rankDelta = categorySortRank(left) - categorySortRank(right);
+  if (rankDelta !== 0) {
+    return rankDelta;
+  }
+  return comparePosix(left, right);
+}
+
+function categorySortRank(id) {
+  if (id === UNCATEGORIZED) {
+    return Number.POSITIVE_INFINITY;
+  }
+  const icon = CATEGORY_ICONS[id];
+  if (icon && icon !== DEFAULT_CATEGORY_ICON && CANONICAL_ICON_RANK.has(icon)) {
+    return CANONICAL_ICON_RANK.get(icon);
+  }
+  return UNKNOWN_CATEGORY_RANK;
+}
+
+function buildSidebar(skills, categoryFilter, catalogLabels = []) {
+  return columnsFor(
+    skills.slice().sort((left, right) => comparePosix(left.path, right.path)),
+    catalogLabels,
+  ).map(
     (column) => ({
       id: column.id,
       label: column.label,
