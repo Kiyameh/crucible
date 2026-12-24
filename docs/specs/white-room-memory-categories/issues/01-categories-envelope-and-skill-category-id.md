@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: done
 Category: enhancement
 Spec: ../spec.md
 
@@ -23,14 +23,14 @@ Add `categories.json` envelope (Zod + FS kind), scaffold it on install, and requ
 
 ## Acceptance Criteria
 
-- [ ] First install writes `.crucible/memory/categories.json` with `{ version: 1, records: {} }` when missing.
-- [ ] Second install keeps existing `categories.json` records.
-- [ ] Skill mint writes `categoryId: null` and keeps `scores` / `tagIds`.
-- [ ] Locator match and unique-hash rebind keep `categoryId`.
-- [ ] Rule records with `categoryId` fail parse; file bytes unchanged.
-- [ ] Invalid categories JSON throws; file bytes unchanged.
-- [ ] Category record key must equal `id` (UUID).
-- [ ] Automated tests pass.
+- [x] First install writes `.crucible/memory/categories.json` with `{ version: 1, records: {} }` when missing.
+- [x] Second install keeps existing `categories.json` records.
+- [x] Skill mint writes `categoryId: null` and keeps `scores` / `tagIds`.
+- [x] Locator match and unique-hash rebind keep `categoryId`.
+- [x] Rule records with `categoryId` fail parse; file bytes unchanged.
+- [x] Invalid categories JSON throws; file bytes unchanged.
+- [x] Category record key must equal `id` (UUID).
+- [x] Automated tests pass.
 
 ## Implementation & Testing Notes
 
@@ -39,3 +39,4 @@ Add `categories.json` envelope (Zod + FS kind), scaffold it on install, and requ
 ## Comments
 
 - 2026-12-24: Sliced from spec. Disk/schema/install only.
+- 2026-12-24: Implemented. Envelope kind `categories`, skill mint `categoryId: null`, install scaffold, preserve of `memory/`.

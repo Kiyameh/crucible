@@ -9,6 +9,7 @@ const MEMORY_DIR = "memory";
 const SKILLS_ENVELOPE = "skills.json";
 const RULES_ENVELOPE = "rules.json";
 const TAGS_ENVELOPE = "tags.json";
+const CATEGORIES_ENVELOPE = "categories.json";
 
 export function installWhiteRoom(input: { packageRoot: string; target: string }): void {
   const source = path.join(input.packageRoot, "tree");
@@ -38,7 +39,7 @@ function writeEmptyMemoryEnvelopes(dest: string): void {
   const dir = path.join(dest, MEMORY_DIR);
   mkdirSync(dir, { recursive: true });
   const body = `${JSON.stringify(EMPTY_MEMORY_ENVELOPE, null, 2)}\n`;
-  for (const name of [SKILLS_ENVELOPE, RULES_ENVELOPE, TAGS_ENVELOPE]) {
+  for (const name of [SKILLS_ENVELOPE, RULES_ENVELOPE, TAGS_ENVELOPE, CATEGORIES_ENVELOPE]) {
     const file = path.join(dir, name);
     if (existsSync(file)) {
       continue;

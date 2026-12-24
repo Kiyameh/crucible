@@ -35,9 +35,13 @@ test("first install writes empty memory envelopes", () => {
     const tags = JSON.parse(
       readFileSync(path.join(dest, ".crucible", "memory", "tags.json"), "utf8"),
     );
+    const categories = JSON.parse(
+      readFileSync(path.join(dest, ".crucible", "memory", "categories.json"), "utf8"),
+    );
     assert.deepEqual(skills, { version: 1, records: {} });
     assert.deepEqual(rules, { version: 1, records: {} });
     assert.deepEqual(tags, { version: 1, records: {} });
+    assert.deepEqual(categories, { version: 1, records: {} });
   } finally {
     rmSync(dest, { recursive: true, force: true });
   }
@@ -306,6 +310,7 @@ test("runCli reinstall without --agent keeps minted memory records", async () =>
           fields: {},
           scores: [],
           tagIds: ["22222222-2222-4222-8222-222222222222"],
+          categoryId: "33333333-3333-4333-8333-333333333333",
         },
       },
     };
@@ -322,6 +327,19 @@ test("runCli reinstall without --agent keeps minted memory records", async () =>
         },
       },
     };
+    const categories = {
+      version: 1,
+      records: {
+        "33333333-3333-4333-8333-333333333333": {
+          id: "33333333-3333-4333-8333-333333333333",
+          projectId: "host",
+          label: "craft",
+          authorId: "local",
+          createdAt: "2026-12-24T00:00:00.000Z",
+          updatedAt: "2026-12-24T00:00:00.000Z",
+        },
+      },
+    };
     writeFileSync(
       path.join(dest, ".crucible", "memory", "skills.json"),
       `${JSON.stringify(minted, null, 2)}\n`,
@@ -329,6 +347,10 @@ test("runCli reinstall without --agent keeps minted memory records", async () =>
     writeFileSync(
       path.join(dest, ".crucible", "memory", "tags.json"),
       `${JSON.stringify(catalog, null, 2)}\n`,
+    );
+    writeFileSync(
+      path.join(dest, ".crucible", "memory", "categories.json"),
+      `${JSON.stringify(categories, null, 2)}\n`,
     );
     writeFileSync(path.join(dest, ".crucible", "stale.txt"), "leftover");
     await runCli({
@@ -352,6 +374,10 @@ test("runCli reinstall without --agent keeps minted memory records", async () =>
       readFileSync(path.join(dest, ".crucible", "memory", "tags.json"), "utf8"),
     );
     assert.deepEqual(preservedTags, catalog);
+    const preservedCategories = JSON.parse(
+      readFileSync(path.join(dest, ".crucible", "memory", "categories.json"), "utf8"),
+    );
+    assert.deepEqual(preservedCategories, categories);
     assert.equal(existsSync(path.join(dest, ".crucible", "serve.mjs")), true);
     assert.equal(existsSync(path.join(dest, ".crucible", "config.json")), true);
   } finally {

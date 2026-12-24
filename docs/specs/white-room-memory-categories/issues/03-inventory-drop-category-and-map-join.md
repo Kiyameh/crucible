@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: done
 Category: enhancement
 Spec: ../spec.md
 
@@ -24,14 +24,14 @@ Stop deriving skill `category` from disk, omit it from inventory, and join the m
 
 ## Acceptance Criteria
 
-- [ ] Inventory skill objects have no `category` property; frontmatter `category` and parent folders do not affect inventory.
-- [ ] Inventory tests no longer expect folder or metadata category strings.
-- [ ] Skills page GETs `/api/memory/categories` on load and source switch (with inventory and skill memory).
-- [ ] Map columns, sidebar, filter, search, and sheet category text use joined catalog labels; `null` or unknown `categoryId` → `uncategorized` last.
-- [ ] `iconForCategory` still uses the label slug.
-- [ ] Catalog/memory failure leaves the map visible (uncategorized) with visible error chrome.
-- [ ] No category editor landmarks required in HTML.
-- [ ] Automated tests pass.
+- [x] Inventory skill objects have no `category` property; frontmatter `category` and parent folders do not affect inventory.
+- [x] Inventory tests no longer expect folder or metadata category strings.
+- [x] Skills page GETs `/api/memory/categories` on load and source switch (with inventory and skill memory).
+- [x] Map columns, sidebar, filter, search, and sheet category text use joined catalog labels; `null` or unknown `categoryId` → `uncategorized` last.
+- [x] `iconForCategory` still uses the label slug.
+- [x] Catalog/memory failure leaves the map visible (uncategorized) with visible error chrome.
+- [x] No category editor landmarks required in HTML.
+- [x] Automated tests pass.
 
 ## Implementation & Testing Notes
 
@@ -41,3 +41,4 @@ Stop deriving skill `category` from disk, omit it from inventory, and join the m
 ## Comments
 
 - 2026-12-24: Sliced from spec. Discovery + map join; editor deferred.
+- 2026-12-24: Implemented. Inventory omits `category`; map joins catalog labels; no editor chrome.

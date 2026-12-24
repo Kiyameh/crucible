@@ -1,4 +1,6 @@
-export { canAcknowledge, memoryRecordFor, scoreListsByLocator } from "./memory-join.mjs";
+import { canAcknowledge, memoryRecordFor, scoreListsByLocator } from "./memory-join.mjs";
+
+export { canAcknowledge, memoryRecordFor, scoreListsByLocator };
 
 const UNCATEGORIZED = "uncategorized";
 const MIN_RATING = 1;
@@ -182,6 +184,19 @@ export function relatedPaths(focusPath, skills) {
     }
   }
   return related;
+}
+
+export function skillsWithJoinedCategories(skills, memoryRecords, categoryRecords) {
+  const catalogById = new Map((categoryRecords ?? []).map((record) => [record.id, record]));
+  return (skills ?? []).map((skill) => {
+    const record = memoryRecordFor(skill.path, memoryRecords ?? []);
+    const categoryId = record && typeof record.categoryId === "string" ? record.categoryId : null;
+    const catalog = categoryId ? catalogById.get(categoryId) : undefined;
+    return {
+      ...skill,
+      category: catalog ? catalog.label : UNCATEGORIZED,
+    };
+  });
 }
 
 export function matchesQuery(skill, query) {

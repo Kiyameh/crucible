@@ -15,14 +15,20 @@ import {
 import { createFsMetadataRepository } from "./fs-metadata-repository.mjs";
 import {
   acknowledgeMemory,
+  applySkillCategoryOp,
   applySkillScoreOp,
   applySkillTagOp,
+  createCategory,
   createTag,
+  deleteCategory,
   deleteTag,
+  listCategoryDtos,
   listMemoryDtos,
   listTagDtos,
+  parseCategoriesPatchBody,
   parseMemoryPatchBody,
   parseTagsPatchBody,
+  updateCategory,
   updateTag,
 } from "./memory-http.mjs";
 import { indexFilePaths, readInventory } from "./read-inventory.mjs";
@@ -122,6 +128,10 @@ async function handleRequest(request, response, context) {
       await handleTags(request, response, context);
       return;
     }
+    if (url.pathname === "/api/memory/categories") {
+      await handleCategories(request, response, context);
+      return;
+    }
     const memoryKind = MEMORY_KINDS[url.pathname];
     if (memoryKind) {
       await handleMemory(request, response, context, memoryKind);
@@ -207,7 +217,9 @@ async function handleMemory(request, response, context, kind) {
       ? await acknowledgeMemory(synced.repository, kind, synced.items, synced.projectId, command.id)
       : command.op === "addTag" || command.op === "removeTag"
         ? await applySkillTagOp(synced.repository, synced.items, synced.projectId, command)
-        : await applySkillScoreOp(synced.repository, synced.items, synced.projectId, command);
+        : command.op === "setCategory" || command.op === "clearCategory"
+          ? await applySkillCategoryOp(synced.repository, synced.items, synced.projectId, command)
+          : await applySkillScoreOp(synced.repository, synced.items, synced.projectId, command);
   if (result.kind === "missing") {
     throw new HttpError(404, "Not found");
   }
@@ -250,6 +262,51 @@ async function handleTags(request, response, context) {
       : command.op === "updateTag"
         ? await updateTag(repository, active.id, command.id, command.label)
         : await deleteTag(repository, active.id, command.id);
+  if (result.kind === "empty") {
+    throw new HttpError(400, "Invalid memory patch");
+  }
+  if (result.kind === "duplicate") {
+    throw new HttpError(409, "Conflict");
+  }
+  if (result.kind === "missing") {
+    throw new HttpError(404, "Not found");
+  }
+  sendText(response, 200, APPLICATION_JSON, `${JSON.stringify(result.record)}\n`);
+}
+
+async function handleCategories(request, response, context) {
+  const method = request.method ?? "GET";
+  if (!MEMORY_METHODS.has(method)) {
+    response.setHeader("Allow", "GET, PATCH");
+    sendText(response, 405, TEXT_PLAIN, "Method not allowed");
+    return;
+  }
+  const config = loadConfig(context);
+  const active = activeProjectOf(config);
+  const diskRoot = diskRootFor(active, context.projectRoot);
+  const repository = createFsMetadataRepository(context.projectRoot, { contentRoot: diskRoot });
+  if (method === "GET") {
+    const records = await listCategoryDtos(repository, active.id);
+    sendText(response, 200, APPLICATION_JSON, `${JSON.stringify({ records })}\n`);
+    return;
+  }
+  const raw = await readRequestBody(request);
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    throw new HttpError(400, "Invalid JSON");
+  }
+  const command = parseCategoriesPatchBody(parsed);
+  if (command.kind === "invalid") {
+    throw new HttpError(400, "Invalid memory patch");
+  }
+  const result =
+    command.op === "createCategory"
+      ? await createCategory(repository, active.id, command.label)
+      : command.op === "updateCategory"
+        ? await updateCategory(repository, active.id, command.id, command.label)
+        : await deleteCategory(repository, active.id, command.id);
   if (result.kind === "empty") {
     throw new HttpError(400, "Invalid memory patch");
   }

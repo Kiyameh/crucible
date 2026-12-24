@@ -21,6 +21,7 @@ const skillMemoryRecordSchema = z
     ...identityFields,
     scores: z.array(SCORE),
     tagIds: z.array(z.string()),
+    categoryId: z.string().uuid().nullable(),
   })
   .strict();
 
@@ -41,7 +42,7 @@ function recordSchemaFor(kind) {
   if (kind === "skills") {
     return skillMemoryRecordSchema;
   }
-  if (kind === "tags") {
+  if (kind === "tags" || kind === "categories") {
     return tagMemoryRecordSchema;
   }
   return ruleMemoryRecordSchema;

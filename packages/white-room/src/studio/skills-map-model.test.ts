@@ -8,6 +8,7 @@ import {
   memoryRecordFor,
   scoreFor,
   scoreListsByLocator,
+  skillsWithJoinedCategories,
 } from "../../tree/skills-map-model.mjs";
 
 function skill(partial: Record<string, unknown>) {
@@ -247,6 +248,51 @@ test("canAcknowledge is true only for stale non-orphan records", () => {
   assert.equal(canAcknowledge({ stale: false, orphan: false }), false);
   assert.equal(canAcknowledge({ stale: true, orphan: true }), false);
   assert.equal(canAcknowledge(null), false);
+});
+
+test("skillsWithJoinedCategories uses catalog labels and uncategorized for null or unknown", () => {
+  const skills = [
+    skill({ name: "prd", category: "planning", path: "kit/skills/planning/prd" }),
+    skill({ name: "odd", category: "experimental", path: "kit/skills/experimental/odd" }),
+    skill({ name: "orphan", category: "ops", path: "kit/skills/orphan" }),
+  ];
+  const joined = skillsWithJoinedCategories(
+    skills,
+    [
+      { locator: "kit/skills/planning/prd", categoryId: "11111111-1111-4111-8111-111111111111" },
+      { locator: "kit/skills/experimental/odd", categoryId: "99999999-9999-4999-8999-999999999999" },
+      { locator: "kit/skills/orphan", categoryId: null },
+    ],
+    [
+      {
+        id: "11111111-1111-4111-8111-111111111111",
+        label: "Planning",
+      },
+    ],
+  );
+  assert.equal(joined[0]?.category, "Planning");
+  assert.equal(joined[1]?.category, "uncategorized");
+  assert.equal(joined[2]?.category, "uncategorized");
+  const view = buildMapView({
+    skills: joined,
+    query: "",
+    categoryFilter: null,
+    sortByRating: false,
+    votes: {},
+  });
+  assert.deepEqual(
+    view.columns.map((column) => column.id),
+    ["planning", "uncategorized"],
+  );
+  assert.equal(view.columns.at(-1)?.id, "uncategorized");
+  const byLabel = buildMapView({
+    skills: joined,
+    query: "planning",
+    categoryFilter: null,
+    sortByRating: false,
+    votes: {},
+  });
+  assert.equal(byLabel.columns[0]?.skills[0].name, "prd");
 });
 
 test("iconForCategory maps aliases case-insensitively and falls back", () => {

@@ -4,7 +4,6 @@ import path from "node:path";
 import { activeProjectOf, loadWhiteRoomConfig } from "./config.mjs";
 
 const SKILL_FILENAME = "SKILL.md";
-const UNCATEGORIZED = "uncategorized";
 const MAX_SKILL_DEPTH = 3;
 const INDEX_FILENAMES = ["CLAUDE.md", "AGENTS.md"];
 
@@ -45,19 +44,9 @@ function readSkills(projectRoot, overlay) {
       continue;
     }
     const frontmatter = parseFrontmatter(readFileSync(file, "utf8"));
-    const metadataCategory = frontmatter.category?.trim();
-    let category;
-    if (metadataCategory) {
-      category = metadataCategory;
-    } else if (depth === 1) {
-      category = UNCATEGORIZED;
-    } else {
-      category = parts[parts.length - 2];
-    }
     const skill = {
       name: frontmatter.name ?? path.basename(path.dirname(file)),
       description: frontmatter.description ?? "",
-      category,
       dependencies: frontmatter.dependencies,
       path: posixPath(path.join(overlay.skillsRoot, relativeDir)),
     };
@@ -290,9 +279,6 @@ function parseFrontmatter(text) {
   }
   if (fields.updated) {
     parsed.updated = fields.updated;
-  }
-  if (fields.category) {
-    parsed.category = fields.category;
   }
   return parsed;
 }

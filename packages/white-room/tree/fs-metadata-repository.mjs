@@ -8,6 +8,7 @@ const ENVELOPE_FILES = {
   skills: "skills.json",
   rules: "rules.json",
   tags: "tags.json",
+  categories: "categories.json",
 };
 
 export function createFsMetadataRepository(projectRoot, options = {}) {

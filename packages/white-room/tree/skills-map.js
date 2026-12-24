@@ -5,6 +5,7 @@ import {
   memoryRecordFor,
   scoreFor,
   scoreListsByLocator,
+  skillsWithJoinedCategories,
 } from "./skills-map-model.mjs";
 
 const DASH = "—";
@@ -18,6 +19,7 @@ let selectedPath = null;
 let hoveredPath = null;
 let pending = null;
 let memoryRecords = [];
+let categoryRecords = [];
 let memoryLoading = false;
 let memoryError = "";
 let acknowledgePending = false;
@@ -86,8 +88,18 @@ function iconImg(size, icon) {
   return studioIcon(`/icons/${icon}.svg`, size);
 }
 
+function mappedSkills() {
+  return skillsWithJoinedCategories(skills, memoryRecords, categoryRecords);
+}
+
 function rebuildView() {
-  view = buildMapView({ skills, query, categoryFilter, sortByRating, votes: votesFromMemory() });
+  view = buildMapView({
+    skills: mappedSkills(),
+    query,
+    categoryFilter,
+    sortByRating,
+    votes: votesFromMemory(),
+  });
 }
 
 function renderSidebar() {
@@ -209,7 +221,7 @@ function renderGrids() {
 }
 
 function skillByPath(path) {
-  return skills.find((item) => item.path === path);
+  return mappedSkills().find((item) => item.path === path);
 }
 
 function drawDependencyEdges() {
@@ -223,7 +235,7 @@ function drawDependencyEdges() {
   document.querySelectorAll("[data-skill-path]").forEach((el) => {
     cardMap[el.getAttribute("data-skill-path")] = el;
   });
-  const edges = dependencyEdges(skills);
+  const edges = dependencyEdges(mappedSkills());
   for (const edge of edges) {
     const sourceEl = cardMap[edge.from];
     const targetEl = cardMap[edge.to];
@@ -647,6 +659,15 @@ function fetchInventory() {
     });
 }
 
+function fetchMemoryPayload(url) {
+  return fetch(url).then(async (response) => {
+    if (!response.ok) {
+      await throwHttpError(response);
+    }
+    return response.json();
+  });
+}
+
 function fetchMemory() {
   memoryLoading = true;
   memoryError = "";
@@ -656,37 +677,35 @@ function fetchMemory() {
   scorePatchPending = false;
   renderMemoryStatus();
   renderAcknowledge();
-  fetch("/api/memory/skills")
-    .then(async (response) => {
-      if (!response.ok) {
-        await throwHttpError(response);
-      }
-      return response.json();
-    })
-    .then((payload) => {
-      memoryRecords = Array.isArray(payload.records) ? payload.records : [];
-      memoryLoading = false;
-      memoryError = "";
-      renderAll();
-      renderMemoryStatus();
-      renderAcknowledge();
-      const skill = selectedPath ? skillByPath(selectedPath) : null;
-      if (skill) {
-        renderSheetVote(skill);
-      }
-    })
-    .catch((error) => {
+  Promise.allSettled([
+    fetchMemoryPayload("/api/memory/skills"),
+    fetchMemoryPayload("/api/memory/categories"),
+  ]).then(([skillsResult, categoriesResult]) => {
+    const errors = [];
+    if (skillsResult.status === "fulfilled") {
+      memoryRecords = Array.isArray(skillsResult.value.records) ? skillsResult.value.records : [];
+    } else {
       memoryRecords = [];
-      memoryLoading = false;
-      memoryError = memoryErrorMessage(error);
-      renderAll();
-      renderMemoryStatus();
-      renderAcknowledge();
-      const skill = selectedPath ? skillByPath(selectedPath) : null;
-      if (skill) {
-        renderSheetVote(skill);
-      }
-    });
+      errors.push(memoryErrorMessage(skillsResult.reason));
+    }
+    if (categoriesResult.status === "fulfilled") {
+      categoryRecords = Array.isArray(categoriesResult.value.records)
+        ? categoriesResult.value.records
+        : [];
+    } else {
+      categoryRecords = [];
+      errors.push(memoryErrorMessage(categoriesResult.reason));
+    }
+    memoryLoading = false;
+    memoryError = errors.join(" ");
+    renderAll();
+    renderMemoryStatus();
+    renderAcknowledge();
+    const skill = selectedPath ? skillByPath(selectedPath) : null;
+    if (skill) {
+      renderSheetVote(skill);
+    }
+  });
 }
 
 function loadStudioData() {

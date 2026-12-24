@@ -35,7 +35,7 @@ function writeOverlay(
   );
 }
 
-test("readInventory lists skills with category from parent folder at depth 2 and 3", async () => {
+test("readInventory lists skills at depth 2 and 3 without a category field", async () => {
   const project = mkdtempSync(path.join(tmpdir(), "crucible-inventory-"));
   try {
     writeOverlay(project);
@@ -71,14 +71,14 @@ React
     const byName = new Map(inventory.skills.map((skill) => [skill.name, skill]));
     const bootstrap = byName.get("bootstrap");
     assert.equal(bootstrap?.description, "Wire the kit.");
-    assert.equal(bootstrap?.category, "ops");
+    assert.equal("category" in (bootstrap ?? {}), false);
     assert.equal("phase" in (bootstrap ?? {}), false);
     assert.equal("technology" in (bootstrap ?? {}), false);
     assert.equal(bootstrap?.version, "1.5.0");
     assert.equal(bootstrap?.updated, "2026-12-20");
     assert.deepEqual(bootstrap?.dependencies, []);
     const conventions = byName.get("conventions");
-    assert.equal(conventions?.category, "react");
+    assert.equal("category" in (conventions ?? {}), false);
     assert.deepEqual(conventions?.dependencies, ["bootstrap"]);
     assert.equal("version" in (conventions ?? {}), false);
     assert.equal("failed" in inventory, false);
@@ -87,7 +87,7 @@ React
   }
 });
 
-test("readInventory treats depth-1 skills without metadata category as uncategorized", async () => {
+test("readInventory lists depth-1 skills without a category field", async () => {
   const project = mkdtempSync(path.join(tmpdir(), "crucible-inventory-"));
   try {
     writeOverlay(project);
@@ -103,14 +103,14 @@ description: Lint the kit.
     const inventory = await readInventory(project);
     assert.equal(inventory.skills.length, 1);
     assert.equal(inventory.skills[0]?.name, "lint-kit");
-    assert.equal(inventory.skills[0]?.category, "uncategorized");
+    assert.equal("category" in (inventory.skills[0] ?? {}), false);
     assert.equal(inventory.skills[0]?.path, "kit/skills/lint-kit");
   } finally {
     rmSync(project, { recursive: true, force: true });
   }
 });
 
-test("readInventory uses frontmatter category over the parent folder", async () => {
+test("readInventory ignores frontmatter category and parent folders", async () => {
   const project = mkdtempSync(path.join(tmpdir(), "crucible-inventory-"));
   try {
     writeOverlay(project);
@@ -126,7 +126,8 @@ metadata:
 `,
     );
     const inventory = await readInventory(project);
-    assert.equal(inventory.skills[0]?.category, "platform");
+    assert.equal(inventory.skills[0]?.name, "bootstrap");
+    assert.equal("category" in (inventory.skills[0] ?? {}), false);
   } finally {
     rmSync(project, { recursive: true, force: true });
   }
@@ -176,7 +177,7 @@ test("readInventory skips hidden names and ignores skillsLayout", async () => {
       inventory.skills.map((skill) => skill.name),
       ["bootstrap"],
     );
-    assert.equal(inventory.skills[0]?.category, "ops");
+    assert.equal("category" in (inventory.skills[0] ?? {}), false);
   } finally {
     rmSync(project, { recursive: true, force: true });
   }

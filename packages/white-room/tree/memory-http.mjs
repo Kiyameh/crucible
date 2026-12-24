@@ -47,6 +47,18 @@ export function parseMemoryPatchBody(kind, parsed) {
     }
     return { kind: "ok", op, id: parsed.id, tagId: parsed.tagId };
   }
+  if (op === "setCategory") {
+    if (keys.length !== 3 || typeof parsed.categoryId !== "string" || !parsed.categoryId) {
+      return { kind: "invalid" };
+    }
+    return { kind: "ok", op, id: parsed.id, categoryId: parsed.categoryId };
+  }
+  if (op === "clearCategory") {
+    if (keys.length !== 2) {
+      return { kind: "invalid" };
+    }
+    return { kind: "ok", op, id: parsed.id };
+  }
   return { kind: "invalid" };
 }
 
@@ -165,6 +177,9 @@ function toMemoryDto(record, locators, liveHashes) {
   }
   if (Array.isArray(record.tagIds)) {
     dto.tagIds = record.tagIds;
+  }
+  if ("categoryId" in record) {
+    dto.categoryId = record.categoryId;
   }
   return dto;
 }
@@ -286,6 +301,170 @@ export async function deleteTag(repository, projectId, id) {
     await repository.saveEnvelope("skills", { version: 1, records: nextSkills });
   }
   return { kind: "ok", record: { id } };
+}
+
+export function parseCategoriesPatchBody(parsed) {
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return { kind: "invalid" };
+  }
+  const keys = Object.keys(parsed);
+  const op = parsed.op;
+  if (op === "createCategory") {
+    if (keys.length !== 2 || typeof parsed.label !== "string") {
+      return { kind: "invalid" };
+    }
+    return { kind: "ok", op, label: parsed.label };
+  }
+  if (op === "updateCategory") {
+    if (keys.length !== 3 || typeof parsed.id !== "string" || !parsed.id || typeof parsed.label !== "string") {
+      return { kind: "invalid" };
+    }
+    return { kind: "ok", op, id: parsed.id, label: parsed.label };
+  }
+  if (op === "deleteCategory") {
+    if (keys.length !== 2 || typeof parsed.id !== "string" || !parsed.id) {
+      return { kind: "invalid" };
+    }
+    return { kind: "ok", op, id: parsed.id };
+  }
+  return { kind: "invalid" };
+}
+
+function toCategoryDto(record) {
+  return toTagDto(record);
+}
+
+export async function listCategoryDtos(repository, projectId) {
+  const envelope = await repository.loadEnvelope("categories");
+  return Object.values(envelope.records)
+    .filter((record) => record.projectId === projectId)
+    .map(toCategoryDto)
+    .sort((left, right) => left.label.localeCompare(right.label));
+}
+
+export async function createCategory(repository, projectId, label) {
+  const trimmed = normalizeLabel(label);
+  if (!trimmed) {
+    return { kind: "empty" };
+  }
+  const envelope = await repository.loadEnvelope("categories");
+  if (duplicateLabel(envelope.records, projectId, labelKey(trimmed))) {
+    return { kind: "duplicate" };
+  }
+  const now = new Date().toISOString();
+  const id = crypto.randomUUID();
+  const record = {
+    id,
+    projectId,
+    label: trimmed,
+    authorId: AUTHOR_ID,
+    createdAt: now,
+    updatedAt: now,
+  };
+  await repository.saveEnvelope("categories", {
+    version: 1,
+    records: { ...envelope.records, [id]: record },
+  });
+  return { kind: "ok", record: toCategoryDto(record) };
+}
+
+export async function updateCategory(repository, projectId, id, label) {
+  const trimmed = normalizeLabel(label);
+  if (!trimmed) {
+    return { kind: "empty" };
+  }
+  const envelope = await repository.loadEnvelope("categories");
+  const record = envelope.records[id];
+  if (!record || record.projectId !== projectId) {
+    return { kind: "missing" };
+  }
+  if (duplicateLabel(envelope.records, projectId, labelKey(trimmed), id)) {
+    return { kind: "duplicate" };
+  }
+  if (record.label === trimmed) {
+    return { kind: "ok", record: toCategoryDto(record) };
+  }
+  const next = {
+    ...record,
+    label: trimmed,
+    authorId: AUTHOR_ID,
+    updatedAt: new Date().toISOString(),
+  };
+  await repository.saveEnvelope("categories", {
+    version: 1,
+    records: { ...envelope.records, [id]: next },
+  });
+  return { kind: "ok", record: toCategoryDto(next) };
+}
+
+export async function deleteCategory(repository, projectId, id) {
+  const envelope = await repository.loadEnvelope("categories");
+  const record = envelope.records[id];
+  if (!record || record.projectId !== projectId) {
+    return { kind: "missing" };
+  }
+  const records = { ...envelope.records };
+  delete records[id];
+  const skills = await repository.loadEnvelope("skills");
+  const nextSkills = { ...skills.records };
+  let skillsChanged = false;
+  for (const [skillId, skill] of Object.entries(nextSkills)) {
+    if (skill.projectId !== projectId || skill.categoryId !== id) {
+      continue;
+    }
+    nextSkills[skillId] = {
+      ...skill,
+      categoryId: null,
+    };
+    skillsChanged = true;
+  }
+  await repository.saveEnvelope("categories", { version: 1, records });
+  if (skillsChanged) {
+    await repository.saveEnvelope("skills", { version: 1, records: nextSkills });
+  }
+  return { kind: "ok", record: { id } };
+}
+
+export async function applySkillCategoryOp(repository, inventoryItems, projectId, command) {
+  const envelope = await repository.loadEnvelope("skills");
+  const record = envelope.records[command.id];
+  if (!record || record.projectId !== projectId) {
+    return { kind: "missing" };
+  }
+  const locators = new Set(inventoryItems.map((item) => item.path));
+  if (!locators.has(record.locator)) {
+    return { kind: "orphan" };
+  }
+  let nextCategoryId = record.categoryId ?? null;
+  if (command.op === "setCategory") {
+    const categories = await repository.loadEnvelope("categories");
+    const category = categories.records[command.categoryId];
+    if (!category || category.projectId !== projectId) {
+      return { kind: "missing" };
+    }
+    nextCategoryId = command.categoryId;
+  } else {
+    nextCategoryId = null;
+  }
+  if (record.categoryId === nextCategoryId) {
+    const liveHash = await repository.hashFile(hashLocatorFor("skills", record.locator));
+    return {
+      kind: "ok",
+      record: toMemoryDto(record, locators, new Map([[record.locator, liveHash]])),
+    };
+  }
+  const next = {
+    ...record,
+    categoryId: nextCategoryId,
+    updatedAt: new Date().toISOString(),
+    authorId: AUTHOR_ID,
+  };
+  await repository.saveEnvelope("skills", {
+    version: 1,
+    records: { ...envelope.records, [command.id]: next },
+  });
+  const liveHash = await repository.hashFile(hashLocatorFor("skills", next.locator));
+  return { kind: "ok", record: toMemoryDto(next, locators, new Map([[next.locator, liveHash]])) };
 }
 
 export async function applySkillTagOp(repository, inventoryItems, projectId, command) {
