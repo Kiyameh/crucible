@@ -403,6 +403,19 @@ test("GET / is the Skills map chrome", async () => {
     assert.match(response.body, /id="add-category-cancel-btn"/);
     assert.match(response.body, />Cancel</);
     assert.match(response.body, /Ask your agent to categorize your skills/);
+    assert.match(response.body, /id="agent-prompt-panel"/);
+    assert.match(response.body, /id="hide-agent-prompt-btn"/);
+    assert.match(response.body, />hide</);
+    assert.match(response.body, /id="hide-agent-prompt-btn"[^>]*ml-gutter-md/);
+    assert.match(response.body, /id="show-agent-prompt-btn"/);
+    assert.match(response.body, /aria-label="Show agent prompt"/);
+    assert.match(response.body, /id="show-agent-prompt-btn"[^>]*border-outline-variant/);
+    assert.ok(
+      response.body.indexOf('id="heading-add-category"') <
+        response.body.indexOf('id="show-agent-prompt-btn"') &&
+        response.body.indexOf('id="show-agent-prompt-btn"') <
+          response.body.indexOf('id="add-category-cancel-btn"'),
+    );
     assert.match(response.body, /id="copy-agent-prompt-btn"/);
     assert.match(response.body, /id="agent-prompt-text"/);
     assert.match(response.body, /id="suggested-categories-list"/);
@@ -487,7 +500,10 @@ test("skills and rules pages fetch memory and omit node:fs", () => {
   assert.equal(skillsMap.includes("updateCategory"), false);
   assert.match(skillsMap, /deleteCategory/);
   assert.match(skillsMap, /Sure\?/);
-  assert.equal(skillsMap.includes('"setCategory"'), false);
+  assert.match(skillsMap, /from "\/vendor\/sortable\.esm\.js"/);
+  assert.match(skillsMap, /Sortable\.create/);
+  assert.match(skillsMap, /setCategory/);
+  assert.match(skillsMap, /clearCategory/);
   assert.match(skillsMap, /createTag/);
   assert.match(skillsMap, /addTag/);
   assert.match(skillsMap, /removeTag/);
@@ -495,6 +511,22 @@ test("skills and rules pages fetch memory and omit node:fs", () => {
   assert.match(skillsMap, /appendScore/);
   assert.match(skillsMap, /removeLastScore/);
   assert.match(skillsMap, /SCORE_ERROR_MS/);
+  assert.match(skillsMap, /harness_studio_agent_prompt_hidden/);
+  assert.match(skillsMap, /showStudioHelp/);
+  assert.match(skillsMap, /Drag a skill onto a category column/);
+  assert.match(skillsMap, /function drawDependencyEdges\(\) \{\s*if \(isAddCategoryPanelOpen\(\) \|\| categoryPanelAnimating\)/);
+  assert.match(skillsMap, /addCategoryPanel.addEventListener\("transitionend"/);
+  assert.match(skillsMap, /grid-template-rows/);
+  const chrome = readFileSync(path.join(shippedStudio, "chrome.js"), "utf8");
+  const help = readFileSync(path.join(shippedStudio, "help.mjs"), "utf8");
+  assert.match(chrome, /mountStudioHelpCard/);
+  assert.match(help, /studio-help-card/);
+  assert.match(help, /Don't show again/);
+  assert.match(help, /harness_studio_help_enabled/);
+  assert.match(help, /harness_studio_help_dismissed/);
+  assert.equal(help.includes("harness_studio_help_session"), false);
+  assert.match(help, /studio-help-close-btn[\s\S]*hideStudioHelp\(\)/);
+  assert.match(help, /studio-help-mute-btn[\s\S]*muteCurrent\(\)/);
   assert.equal(skillsMap.includes("harness_studio_votes_v1"), false);
   assert.equal(skillsMap.includes("harness_studio_votes_v2"), false);
   assert.equal(skillsMap.includes("node:fs"), false);
@@ -557,6 +589,12 @@ test("GET serves vendored svg and font MIME types", async () => {
     const moduleFile = await studioRequest(project, shippedStudio, "/skills-map-model.mjs");
     assert.equal(moduleFile.status, 200);
     assert.match(moduleFile.contentType ?? "", /javascript/);
+    const sortable = await studioRequest(project, shippedStudio, "/vendor/sortable.esm.js");
+    assert.equal(sortable.status, 200);
+    assert.match(sortable.contentType ?? "", /javascript/);
+    assert.match(sortable.body, /Sortable 1\.15\.7/);
+    assert.match(css.body, /\.category-skill-list/);
+    assert.match(css.body, /#studio-help-card/);
   } finally {
     rmSync(project, { recursive: true, force: true });
   }
@@ -807,6 +845,8 @@ test("GET /settings.html is the Settings chrome", async () => {
     assert.match(response.body, /id="userRoot"/);
     assert.match(response.body, /id="add-workspace-form"/);
     assert.match(response.body, /id="appearance-cycle"/);
+    assert.match(response.body, /id="help-enabled-checkbox"/);
+    assert.match(response.body, /Show help cards/);
     assert.equal(response.body.includes("id=\"source-list\""), false);
     assert.equal(/[áéíóúñÁÉÍÓÚÑ]/.test(response.body), false);
   } finally {

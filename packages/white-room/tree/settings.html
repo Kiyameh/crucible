@@ -59,6 +59,13 @@
           </div>
         </header>
         <main class="studio-main flex-1 p-gutter-xl flex flex-col gap-gutter-lg max-w-4xl">
+          <section aria-labelledby="help-settings-title" class="rounded-md bg-surface-container-lowest border border-outline-variant p-gutter-lg flex flex-col gap-gutter-sm">
+            <h3 id="help-settings-title" class="font-headline text-headline-sm text-on-surface m-0">Help</h3>
+            <label class="flex items-center gap-gutter-sm font-label text-label-md text-on-surface">
+              <input id="help-enabled-checkbox" type="checkbox" class="accent-primary" />
+              Show help cards
+            </label>
+          </section>
           <div class="flex flex-wrap items-center gap-gutter-sm border-b border-outline-variant pb-gutter-md">
             <div class="flex flex-wrap items-center gap-gutter-sm" role="tablist" aria-label="Loaded workspaces" id="workspace-tabs"></div>
             <button id="add-workspace-btn" type="button" aria-label="Add workspace" class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-surface-container-low border border-outline-variant text-on-surface-variant hover:bg-surface-container hover:text-on-surface">

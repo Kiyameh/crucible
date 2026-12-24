@@ -13,11 +13,14 @@ import {
   visibleSuggestedCategories,
   withSearchParam,
 } from "./skills-map-model.mjs";
+import Sortable from "/vendor/sortable.esm.js";
+import { hideStudioHelp, showStudioHelp } from "./help.mjs";
 
 const DASH = "—";
 const COPY_PROMPT_RESET_MS = 2000;
 const COPY_PROMPT_LABEL = "Copy";
 const COPIED_PROMPT_LABEL = "Copied";
+const AGENT_PROMPT_HIDDEN_KEY = "harness_studio_agent_prompt_hidden";
 let copyPromptTimer = null;
 
 let skills = [];
@@ -37,6 +40,12 @@ let categoryCreatePending = false;
 let categoryCreateError = "";
 let pendingDeleteCategoryId = null;
 let categoryDeletePending = false;
+let categoryPanelAnimating = false;
+let categoryPanelMotionTimer = 0;
+const ADD_CATEGORY_PANEL_MS = 220;
+let columnSortables = [];
+let skillDragMoved = false;
+let categoryAssignPending = false;
 let tagRecords = [];
 let memoryLoading = false;
 let memoryError = "";
@@ -68,6 +77,9 @@ const suggestedCategoriesList = document.getElementById("suggested-categories-li
 const copyAgentPromptBtn = document.getElementById("copy-agent-prompt-btn");
 const copyAgentPromptLabel = document.getElementById("copy-agent-prompt-label");
 const agentPromptText = document.getElementById("agent-prompt-text");
+const agentPromptPanel = document.getElementById("agent-prompt-panel");
+const hideAgentPromptBtn = document.getElementById("hide-agent-prompt-btn");
+const showAgentPromptBtn = document.getElementById("show-agent-prompt-btn");
 const toggleLinesBtn = document.getElementById("toggle-lines-btn");
 const toggleLinesLabel = document.getElementById("toggle-lines-label");
 const statTotalSkills = document.getElementById("stat-total-skills");
@@ -190,7 +202,9 @@ function createColumn(col) {
   titleWrap.append(heading);
   header.append(titleWrap, createColumnMeta(col));
   const list = document.createElement("div");
-  list.className = "flex flex-col gap-gutter-xs flex-1";
+  list.className = "category-skill-list flex flex-col gap-gutter-xs flex-1";
+  list.dataset.catalogId = col.catalogId ?? "";
+  list.setAttribute("aria-label", `${col.label} skills`);
   for (const item of col.skills) {
     list.append(createCard(item));
   }
@@ -283,6 +297,9 @@ function createCard(item) {
   card.dataset.skillPath = item.path;
   card.className =
     "skill-card rounded-DEFAULT bg-surface-container-lowest px-gutter-sm py-1.5 border border-outline-variant hover:border-primary cursor-pointer flex items-center justify-between gap-gutter-xs";
+  if (isAddCategoryPanelOpen()) {
+    card.classList.add("is-draggable");
+  }
   const name = document.createElement("span");
   name.className = "font-title text-label-md text-on-surface";
   name.textContent = item.name;
@@ -307,6 +324,10 @@ function createCard(item) {
   });
   card.addEventListener("click", (event) => {
     event.stopPropagation();
+    if (skillDragMoved) {
+      skillDragMoved = false;
+      return;
+    }
     selectedPath = item.path;
     updateHighlightAndEdges();
     openSheet(item, card);
@@ -429,8 +450,93 @@ function renderSuggestedCategories() {
   requestAnimationFrame(clipSuggestedToFirstRow);
 }
 
+function destroyColumnSortables() {
+  for (const sortable of columnSortables) {
+    sortable.destroy();
+  }
+  columnSortables = [];
+}
+
+function bindColumnSortables() {
+  destroyColumnSortables();
+  if (!isAddCategoryPanelOpen()) {
+    return;
+  }
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  for (const list of categoriesGrid.querySelectorAll(".category-skill-list")) {
+    columnSortables.push(
+      Sortable.create(list, {
+        group: "skill-categories",
+        animation: reducedMotion ? 0 : 150,
+        sort: false,
+        forceFallback: true,
+        fallbackOnBody: true,
+        delay: 0,
+        delayOnTouchOnly: true,
+        emptyInsertThreshold: 40,
+        ghostClass: "skill-card-ghost",
+        chosenClass: "skill-card-chosen",
+        onStart() {
+          skillDragMoved = false;
+        },
+        onMove() {
+          skillDragMoved = true;
+          return !categoryAssignPending;
+        },
+        onEnd(event) {
+          submitSkillCategoryDrop(event);
+        },
+      }),
+    );
+  }
+}
+
+function submitSkillCategoryDrop(event) {
+  if (event.from === event.to) {
+    return;
+  }
+  const path = event.item?.dataset?.skillPath;
+  const record = path ? memoryRecordFor(path, memoryRecords) : null;
+  const destCatalogId = event.to?.dataset?.catalogId || null;
+  if (!record || categoryAssignPending) {
+    renderAll();
+    return;
+  }
+  if ((record.categoryId ?? null) === destCatalogId) {
+    return;
+  }
+  categoryAssignPending = true;
+  const body = destCatalogId
+    ? { id: record.id, op: "setCategory", categoryId: destCatalogId }
+    : { id: record.id, op: "clearCategory" };
+  fetch("/api/memory/skills", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  })
+    .then(async (response) => {
+      if (!response.ok) {
+        await throwHttpError(response);
+      }
+      return response.json();
+    })
+    .then((updated) => {
+      memoryRecords = memoryRecords.map((item) => (item.id === updated.id ? updated : item));
+      categoryAssignPending = false;
+      renderAll();
+    })
+    .catch((error) => {
+      categoryAssignPending = false;
+      categoryCreateError = memoryErrorMessage(error);
+      renderAll();
+      renderMemoryStatus();
+    });
+}
+
 function renderGrids() {
+  destroyColumnSortables();
   categoriesGrid.replaceChildren(...(view.columns ?? []).map(createColumn));
+  bindColumnSortables();
   renderSuggestedCategories();
   requestAnimationFrame(drawDependencyEdges);
 }
@@ -440,6 +546,12 @@ function skillByPath(path) {
 }
 
 function drawDependencyEdges() {
+  if (isAddCategoryPanelOpen() || categoryPanelAnimating) {
+    svgEdgesLayer.replaceChildren();
+    dependencySvg.hidden = true;
+    return;
+  }
+  dependencySvg.hidden = false;
   const canvasRect = graphCanvas.getBoundingClientRect();
   dependencySvg.setAttribute("width", String(canvasRect.width));
   dependencySvg.setAttribute("height", String(canvasRect.height));
@@ -1103,17 +1215,36 @@ function isAddCategoryPanelOpen() {
   return addCategoryPanel.classList.contains("is-open");
 }
 
+function settleCategoryPanelMotion() {
+  if (!categoryPanelAnimating) {
+    return;
+  }
+  categoryPanelAnimating = false;
+  clearTimeout(categoryPanelMotionTimer);
+  drawDependencyEdges();
+}
+
 function setAddCategoryPanelOpen(open) {
   addCategoryPanel.classList.toggle("is-open", open);
   addCategoryPanel.setAttribute("aria-hidden", open ? "false" : "true");
   addCategoryPanel.toggleAttribute("inert", !open);
   manageCategoriesBtn.setAttribute("aria-expanded", open ? "true" : "false");
   manageCategoriesBtn.className = open ? MANAGE_CATEGORIES_BTN_OPEN : MANAGE_CATEGORIES_BTN_CLOSED;
+  categoryPanelAnimating = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  clearTimeout(categoryPanelMotionTimer);
+  if (categoryPanelAnimating) {
+    categoryPanelMotionTimer = setTimeout(settleCategoryPanelMotion, ADD_CATEGORY_PANEL_MS);
+  }
   if (!open) {
     pendingDeleteCategoryId = null;
+    hideStudioHelp();
   }
   renderGrids();
   if (open) {
+    showStudioHelp({
+      id: "manage-categories",
+      text: "Drag a skill onto a category column to assign it. Drop it on uncategorized to remove it.",
+    });
     requestAnimationFrame(clipSuggestedToFirstRow);
   }
 }
@@ -1122,6 +1253,12 @@ sortRatingBtn.addEventListener("click", () => {
   sortByRating = !sortByRating;
   sortRatingBtn.setAttribute("aria-pressed", sortByRating ? "true" : "false");
   renderAll();
+});
+addCategoryPanel.addEventListener("transitionend", (event) => {
+  if (event.target !== addCategoryPanel || event.propertyName !== "grid-template-rows") {
+    return;
+  }
+  settleCategoryPanelMotion();
 });
 manageCategoriesBtn.addEventListener("click", () => {
   setAddCategoryPanelOpen(!isAddCategoryPanelOpen());
@@ -1141,6 +1278,40 @@ document.getElementById("add-category-form").addEventListener("submit", (event) 
   event.preventDefault();
   submitCreateCategory(document.getElementById("new-cat-name").value);
 });
+function readAgentPromptHidden() {
+  try {
+    return localStorage.getItem(AGENT_PROMPT_HIDDEN_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function writeAgentPromptHidden(hidden) {
+  try {
+    localStorage.setItem(AGENT_PROMPT_HIDDEN_KEY, hidden ? "1" : "0");
+  } catch {
+    /* ignore quota */
+  }
+}
+
+function applyAgentPromptHidden(hidden) {
+  agentPromptPanel.hidden = hidden;
+  agentPromptPanel.toggleAttribute("inert", hidden);
+  showAgentPromptBtn.hidden = !hidden;
+  showAgentPromptBtn.setAttribute("aria-expanded", hidden ? "false" : "true");
+}
+
+hideAgentPromptBtn.addEventListener("click", () => {
+  writeAgentPromptHidden(true);
+  applyAgentPromptHidden(true);
+  showAgentPromptBtn.focus();
+});
+showAgentPromptBtn.addEventListener("click", () => {
+  writeAgentPromptHidden(false);
+  applyAgentPromptHidden(false);
+  hideAgentPromptBtn.focus();
+});
+applyAgentPromptHidden(readAgentPromptHidden());
 copyAgentPromptBtn.addEventListener("click", () => {
   navigator.clipboard
     .writeText(agentPromptText.value)

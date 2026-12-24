@@ -39,6 +39,7 @@
   --edge-depends: #ac3400;
   --edge-used: #fc0867;
   --edge-idle: #bdc9c6;
+  --color-help: #e8b931;
 }
 html.dark {
   --color-primary: #ff8ab4;
@@ -78,6 +79,7 @@ html.dark {
   --edge-depends: #ffb59d;
   --edge-used: #ff8ab4;
   --edge-idle: #4a3e42;
+  --color-help: #f5c84a;
 }
 [hidden] { display: none !important; }
 .studio-logotipo {
@@ -178,6 +180,22 @@ html.dark .studio-select {
 }
 #new-cat-name::placeholder {
   color: color-mix(in srgb, var(--color-on-surface-variant) 55%, transparent);
+}
+.category-skill-list {
+  min-height: 4rem;
+}
+.skill-card.is-draggable {
+  cursor: grab;
+}
+.skill-card-ghost {
+  opacity: 0.45;
+}
+.skill-card-chosen {
+  cursor: grabbing;
+}
+#studio-help-card {
+  right: 1.5rem;
+  bottom: 1.5rem;
 }
 html {
   background-color: var(--color-surface);

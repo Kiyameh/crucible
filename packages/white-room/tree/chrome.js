@@ -4,6 +4,7 @@ import {
   normalizePreference,
   resolveTheme,
 } from "./appearance.mjs";
+import { mountStudioHelpCard } from "./help.mjs";
 
 const APPEARANCE_ICONS = {
   system: "/icons/device-desktop.svg",
@@ -115,3 +116,4 @@ if (appearanceCycle) {
 }
 
 applyAppearance(readPreference());
+mountStudioHelpCard();

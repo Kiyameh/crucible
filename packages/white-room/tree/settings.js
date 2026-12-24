@@ -1,3 +1,5 @@
+import { isHelpEnabled, setHelpEnabled } from "./help.mjs";
+
 const PROJECT_DEFAULTS = {
   cursor: {
     skillsRoot: ".cursor/skills",
@@ -237,6 +239,12 @@ addWorkspaceButton.addEventListener("click", () => {
 cancelAdd.addEventListener("click", () => {
   newWorkspaceName.value = "";
   addWorkspaceForm.hidden = true;
+});
+
+const helpEnabledCheckbox = document.getElementById("help-enabled-checkbox");
+helpEnabledCheckbox.checked = isHelpEnabled();
+helpEnabledCheckbox.addEventListener("change", () => {
+  setHelpEnabled(helpEnabledCheckbox.checked);
 });
 
 loadConfig()

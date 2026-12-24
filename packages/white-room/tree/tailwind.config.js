@@ -42,6 +42,7 @@ globalThis.tailwind.config = {
         "inverse-surface": "var(--color-inverse-surface)",
         "inverse-on-surface": "var(--color-inverse-on-surface)",
         "inverse-primary": "var(--color-inverse-primary)",
+        help: "var(--color-help)",
       },
       borderRadius: {
         'sm': '6px',
