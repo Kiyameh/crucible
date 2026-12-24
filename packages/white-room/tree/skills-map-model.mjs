@@ -3,6 +3,28 @@ import { canAcknowledge, memoryRecordFor, scoreListsByLocator } from "./memory-j
 export { canAcknowledge, memoryRecordFor, scoreListsByLocator };
 
 const UNCATEGORIZED = "uncategorized";
+export const SCORE_ERROR_MS = 2000;
+
+const SHEET_SCORE_TRANSITIONS = {
+  rest: { start: "rate", close: "rest" },
+  rate: { success: "saved", fail: "error", close: "rest" },
+  saved: { close: "rest", undoSuccess: "rest", fail: "error" },
+  error: { elapsed: "rest", close: "rest" },
+};
+
+export function nextSheetScoreState(state, event) {
+  return SHEET_SCORE_TRANSITIONS[state]?.[event] ?? state;
+}
+
+export function canStartSheetScore(flags) {
+  return (
+    flags.hasRecord === true &&
+    flags.orphan !== true &&
+    flags.memoryLoading !== true &&
+    !flags.memoryError &&
+    flags.scorePatchPending !== true
+  );
+}
 const MIN_RATING = 1;
 const MAX_RATING = 5;
 const DEFAULT_CATEGORY_ICON = "layers-linked";

@@ -137,18 +137,24 @@
             <p id="tt-description" class="font-body text-body-sm mt-gutter-sm"></p>
             <p id="tt-updated" class="font-mono text-mono-sm text-on-surface-variant mt-gutter-xs"></p>
             <div id="tt-relations" class="mt-gutter-md flex flex-col gap-gutter-sm"></div>
-            <div class="mt-gutter-md flex items-center gap-gutter-sm">
-              <span class="studio-icon text-rating" style="width:15px;height:15px;-webkit-mask-image:url(/icons/heart.svg);mask-image:url(/icons/heart.svg)" aria-hidden="true"></span>
-              <span id="tt-avg-score" class="font-mono text-mono-sm">—</span>
-              <span id="tt-vote-count" class="font-body text-body-sm text-on-surface-variant"></span>
+            <div id="tt-score-control" class="mt-gutter-md flex items-center gap-gutter-sm">
+              <div id="tt-score-stats" class="flex items-center gap-gutter-sm min-w-0">
+                <span class="studio-icon text-rating" style="width:15px;height:15px;-webkit-mask-image:url(/icons/heart.svg);mask-image:url(/icons/heart.svg)" aria-hidden="true"></span>
+                <span id="tt-avg-score" class="font-mono text-mono-sm text-rating">—</span>
+                <span id="tt-vote-count" class="font-body text-body-sm text-on-surface-variant">(0)</span>
+              </div>
+              <button id="tt-used-it-btn" type="button" class="ml-auto inline-flex items-center px-gutter-md py-gutter-xs rounded-full bg-primary text-on-primary font-label text-label-md">I've used it!</button>
+              <div id="tt-score-rate" hidden class="flex items-center gap-gutter-sm">
+                <span class="font-label text-label-sm">Rate it:</span>
+                <div id="tt-star-buttons" class="flex gap-gutter-xs"></div>
+              </div>
+              <span id="tt-score-saved" hidden class="inline-flex items-center gap-gutter-xs font-label text-label-sm">
+                <span class="studio-icon" style="width:16px;height:16px;-webkit-mask-image:url(/icons/check.svg);mask-image:url(/icons/check.svg)" aria-hidden="true"></span>
+                Saved
+              </span>
+              <span id="tt-score-error" hidden class="font-label text-label-sm"></span>
+              <button id="tt-undo-btn" type="button" hidden class="ml-auto inline-flex items-center px-gutter-md py-gutter-xs rounded-full bg-surface-container-lowest border border-outline-variant font-label text-label-md">Undo</button>
             </div>
-            <div id="tt-star-buttons" class="mt-gutter-sm flex gap-gutter-xs"></div>
-            <p id="tt-vote-feedback" class="font-label text-label-sm mt-gutter-xs"></p>
-            <div id="tt-rating-actions" hidden class="mt-gutter-sm flex flex-wrap items-center gap-gutter-sm">
-              <button id="tt-confirm-btn" type="button" class="inline-flex items-center px-gutter-md py-gutter-xs rounded-full bg-primary text-on-primary font-label text-label-md">Confirm</button>
-              <button id="tt-cancel-btn" type="button" class="inline-flex items-center px-gutter-md py-gutter-xs rounded-full bg-surface-container-lowest border border-outline-variant font-label text-label-md">Cancel</button>
-            </div>
-            <button id="tt-remove-last-btn" type="button" class="mt-gutter-sm inline-flex items-center px-gutter-md py-gutter-xs rounded-full bg-surface-container-lowest border border-outline-variant font-label text-label-md">Remove last</button>
             <p id="tt-memory-error" hidden class="font-label text-label-sm mt-gutter-xs"></p>
             <button id="tt-acknowledge-btn" type="button" hidden class="mt-gutter-sm inline-flex items-center px-gutter-md py-gutter-xs rounded-full bg-primary text-on-primary font-label text-label-md">Acknowledge</button>
           </aside>

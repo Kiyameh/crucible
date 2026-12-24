@@ -3,9 +3,12 @@ import { test } from "node:test";
 import {
   buildMapView,
   canAcknowledge,
+  canStartSheetScore,
   dependencyEdges,
   iconForCategory,
   memoryRecordFor,
+  nextSheetScoreState,
+  SCORE_ERROR_MS,
   scoreFor,
   scoreListsByLocator,
   skillsWithJoinedCategories,
@@ -317,4 +320,46 @@ test("map columns and sidebar carry the icon for the category id", () => {
   assert.equal(view.columns.find((column) => column.id === "distribution")?.icon, "rocket");
   assert.equal(view.columns.find((column) => column.id === "mystery")?.icon, "layers-linked");
   assert.equal(view.sidebar.find((item) => item.id === "distribution")?.icon, "rocket");
+});
+
+test("sheet score rest plus start becomes rate", () => {
+  assert.equal(nextSheetScoreState("rest", "start"), "rate");
+});
+
+test("sheet score rate plus success becomes saved", () => {
+  assert.equal(nextSheetScoreState("rate", "success"), "saved");
+});
+
+test("sheet score saved plus close becomes rest", () => {
+  assert.equal(nextSheetScoreState("saved", "close"), "rest");
+});
+
+test("sheet score rate plus fail becomes error then elapsed rest", () => {
+  assert.equal(nextSheetScoreState("rate", "fail"), "error");
+  assert.equal(nextSheetScoreState("error", "elapsed"), "rest");
+});
+
+test("sheet score saved undo success is rest and undo fail is error", () => {
+  assert.equal(nextSheetScoreState("saved", "undoSuccess"), "rest");
+  assert.equal(nextSheetScoreState("saved", "fail"), "error");
+});
+
+test("SCORE_ERROR_MS is two seconds", () => {
+  assert.equal(SCORE_ERROR_MS, 2000);
+});
+
+test("canStartSheetScore requires a non-orphan record and idle memory", () => {
+  const ok = {
+    hasRecord: true,
+    orphan: false,
+    memoryLoading: false,
+    memoryError: "",
+    scorePatchPending: false,
+  };
+  assert.equal(canStartSheetScore(ok), true);
+  assert.equal(canStartSheetScore({ ...ok, hasRecord: false }), false);
+  assert.equal(canStartSheetScore({ ...ok, orphan: true }), false);
+  assert.equal(canStartSheetScore({ ...ok, memoryLoading: true }), false);
+  assert.equal(canStartSheetScore({ ...ok, memoryError: "Memory failed" }), false);
+  assert.equal(canStartSheetScore({ ...ok, scorePatchPending: true }), false);
 });

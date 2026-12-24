@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: done
 Category: enhancement
 Spec: ../spec.md
 
@@ -19,13 +19,13 @@ Wire rate hearts to `appendScore`, Saved Undo to `removeLastScore`, and failed P
 
 ## Acceptance Criteria
 
-- [ ] Heart click PATCHes `{ id, op: "appendScore", value: 1..5 }` and on 200 enters saved with updated mean/count.
-- [ ] Undo PATCHes `removeLastScore` and returns rest with popped list.
-- [ ] Failed append/undo shows error copy (body or `Memory failed`) for 2000ms then rest; scores unchanged.
-- [ ] Second heart click ignored while PATCH in flight.
-- [ ] I've used it! disabled when memory loading, memory error, or no non-orphan record.
-- [ ] Close or select another skill from saved does not PATCH removeLast.
-- [ ] Automated tests pass.
+- [x] Heart click PATCHes `{ id, op: "appendScore", value: 1..5 }` and on 200 enters saved with updated mean/count.
+- [x] Undo PATCHes `removeLastScore` and returns rest with popped list.
+- [x] Failed append/undo shows error copy (body or `Memory failed`) for 2000ms then rest; scores unchanged.
+- [x] Second heart click ignored while PATCH in flight.
+- [x] I've used it! disabled when memory loading, memory error, or no non-orphan record.
+- [x] Close or select another skill from saved does not PATCH removeLast.
+- [x] Automated tests pass.
 
 ## Implementation & Testing Notes
 
@@ -35,3 +35,4 @@ Wire rate hearts to `appendScore`, Saved Undo to `removeLastScore`, and failed P
 ## Comments
 
 - 2026-12-24: Sliced from spec. Persistence wiring.
+- 2026-12-24: Hearts append immediately; Undo removeLastScore; 2s error flash; close drops Undo.

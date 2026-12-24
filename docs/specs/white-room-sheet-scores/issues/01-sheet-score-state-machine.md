@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: done
 Category: enhancement
 Spec: ../spec.md
 
@@ -22,15 +22,15 @@ Replace the skill sheet rating chrome with rest / rate / saved / error states an
 
 ## Acceptance Criteria
 
-- [ ] Sheet rest shows rating heart, mean one decimal, `(count)`, and **I've used it!**
-- [ ] Unrated rest uses em dash and `(0)`.
-- [ ] I've used it! enters rate: **Rate it:** and five hearts; rest stats/button hidden.
-- [ ] Close sheet or change selected skill returns rest.
-- [ ] Confirm, Cancel, and Remove last controls and ids are gone from `/`.
-- [ ] Map cards still show mean · count without I've used it!
-- [ ] Acknowledge can still appear on the sheet.
-- [ ] Pure tests cover rest → rate → saved/error → rest (close).
-- [ ] Automated tests pass.
+- [x] Sheet rest shows rating heart, mean one decimal, `(count)`, and **I've used it!**
+- [x] Unrated rest uses em dash and `(0)`.
+- [x] I've used it! enters rate: **Rate it:** and five hearts; rest stats/button hidden.
+- [x] Close sheet or change selected skill returns rest.
+- [x] Confirm, Cancel, and Remove last controls and ids are gone from `/`.
+- [x] Map cards still show mean · count without I've used it!
+- [x] Acknowledge can still appear on the sheet.
+- [x] Pure tests cover rest → rate → saved/error → rest (close).
+- [x] Automated tests pass.
 
 ## Implementation & Testing Notes
 
@@ -40,3 +40,4 @@ Replace the skill sheet rating chrome with rest / rate / saved / error states an
 ## Comments
 
 - 2026-12-24: Sliced from spec. Chrome + state table.
+- 2026-12-24: Implemented rest/rate/saved/error chrome and `nextSheetScoreState`. PATCH wiring in issue 02.
