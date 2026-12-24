@@ -92,6 +92,7 @@ test("first skill sync mints a UUID and stores the SKILL.md SHA-256 in skills.js
     assert.equal(String(record?.createdAt).endsWith("Z"), true);
     assert.equal(record?.updatedAt, record?.createdAt);
     assert.deepEqual(record?.fields, {});
+    assert.deepEqual(record?.scores, []);
     assert.equal(
       existsSync(path.join(project, "kit/skills/ops/lantern/SKILL.md")),
       true,
@@ -124,6 +125,7 @@ test("first rule sync mints a UUID and hashes the rule file into rules.json", as
     assert.equal(record?.contentHash, SAFETY_HASH);
     assert.equal(record?.authorId, "local");
     assert.deepEqual(record?.fields, {});
+    assert.equal("scores" in (record ?? {}), false);
   } finally {
     rmSync(project, { recursive: true, force: true });
   }
@@ -140,6 +142,8 @@ test("locator match keeps id and frozen contentHash when bytes change", async ()
       readFileSync(path.join(project, ".crucible/memory/skills.json"), "utf8"),
     );
     const original = Object.values(first.records)[0] as Record<string, unknown>;
+    first.records[String(original.id)].scores = [4, 5];
+    writeFile(project, ".crucible/memory/skills.json", `${JSON.stringify(first, null, 2)}\n`);
     writeFile(project, "kit/skills/ops/lantern/SKILL.md", LANTERN_EDITED);
     await syncArtifactMemory(repository, await readInventory(project), "host");
     const second = JSON.parse(
@@ -152,6 +156,7 @@ test("locator match keeps id and frozen contentHash when bytes change", async ()
     assert.equal(updated?.locator, "kit/skills/ops/lantern");
     assert.equal(updated?.createdAt, original?.createdAt);
     assert.equal(updated?.updatedAt, original?.updatedAt);
+    assert.deepEqual(updated?.scores, original?.scores);
   } finally {
     rmSync(project, { recursive: true, force: true });
   }
@@ -168,6 +173,8 @@ test("unique orphan with the same hash rebinds id to the new locator", async () 
       readFileSync(path.join(project, ".crucible/memory/skills.json"), "utf8"),
     );
     const original = Object.values(first.records)[0] as Record<string, unknown>;
+    first.records[String(original.id)].scores = [2];
+    writeFile(project, ".crucible/memory/skills.json", `${JSON.stringify(first, null, 2)}\n`);
     mkdirSync(path.join(project, "kit/skills/craft"), { recursive: true });
     renameSync(
       path.join(project, "kit/skills/ops/lantern"),
@@ -183,6 +190,7 @@ test("unique orphan with the same hash rebinds id to the new locator", async () 
     assert.equal(records[0]?.contentHash, LANTERN_HASH);
     assert.equal(records[0]?.locator, "kit/skills/craft/lantern");
     assert.equal(records[0]?.updatedAt !== original?.updatedAt, true);
+    assert.deepEqual(records[0]?.scores, original?.scores);
   } finally {
     rmSync(project, { recursive: true, force: true });
   }
@@ -237,6 +245,78 @@ test("a disappeared locator stays in records as an orphan", async () => {
   }
 });
 
+function skillRecordFields(locator: string, contentHash: string): Record<string, unknown> {
+  return {
+    id: "11111111-1111-4111-8111-111111111111",
+    projectId: "host",
+    locator,
+    contentHash,
+    authorId: "local",
+    createdAt: "2026-12-24T00:00:00.000Z",
+    updatedAt: "2026-12-24T00:00:00.000Z",
+    fields: {},
+    scores: [],
+  };
+}
+
+test("skill scores that are not integers 1-5 fail parse and leave bytes unchanged", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "wr-memory-"));
+  try {
+    writeOverlay(project);
+    writeFile(project, "kit/skills/ops/lantern/SKILL.md", LANTERN_SKILL);
+    const invalids = [[0], [6], [1.5], "1"];
+    for (const scores of invalids) {
+      const invalid = `${JSON.stringify({
+        version: 1,
+        records: {
+          "11111111-1111-4111-8111-111111111111": {
+            ...skillRecordFields("kit/skills/ops/lantern", LANTERN_HASH),
+            scores,
+          },
+        },
+      })}\n`;
+      writeFile(project, ".crucible/memory/skills.json", invalid);
+      const repository = createFsMetadataRepository(project);
+      const inventory = await readInventory(project);
+      await assert.rejects(() => syncArtifactMemory(repository, inventory, "host"), /envelope/i);
+      assert.equal(readFileSync(path.join(project, ".crucible/memory/skills.json"), "utf8"), invalid);
+    }
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("rules record with scores fails parse and leaves bytes unchanged", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "wr-memory-"));
+  try {
+    writeOverlay(project);
+    writeFile(project, "kit/rules/team/safety.md", SAFETY_RULE);
+    const invalid = `${JSON.stringify({
+      version: 1,
+      records: {
+        "11111111-1111-4111-8111-111111111111": {
+          id: "11111111-1111-4111-8111-111111111111",
+          projectId: "host",
+          locator: "kit/rules/team/safety.md",
+          contentHash: SAFETY_HASH,
+          authorId: "local",
+          createdAt: "2026-12-24T00:00:00.000Z",
+          updatedAt: "2026-12-24T00:00:00.000Z",
+          fields: {},
+          scores: [],
+        },
+      },
+    })}\n`;
+    writeFile(project, ".crucible/memory/rules.json", invalid);
+    const repository = createFsMetadataRepository(project);
+    const inventory = await readInventory(project);
+    await assert.rejects(() => syncArtifactMemory(repository, inventory, "host"), /envelope/i);
+    assert.equal(readFileSync(path.join(project, ".crucible/memory/rules.json"), "utf8"), invalid);
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
 test("invalid memory schema throws and leaves the file bytes unchanged", async () => {
   const project = mkdtempSync(path.join(tmpdir(), "wr-memory-"));
   try {
@@ -270,6 +350,7 @@ test("non-UTC timestamp in the envelope throws and leaves the file bytes unchang
           createdAt: "2026-12-23 19:45:00",
           updatedAt: "2026-12-23 19:45:00",
           fields: {},
+          scores: [],
         },
       },
     })}\n`;

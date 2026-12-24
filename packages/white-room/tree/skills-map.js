@@ -3,12 +3,10 @@ import {
   canAcknowledge,
   dependencyEdges,
   memoryRecordFor,
-  ratingsFor,
   scoreFor,
+  scoreListsByLocator,
 } from "./skills-map-model.mjs";
 
-const VOTES_KEY = "harness_studio_votes_v2";
-const LEGACY_VOTES_KEY = "harness_studio_votes_v1";
 const DASH = "—";
 
 let skills = [];
@@ -18,7 +16,6 @@ let sortByRating = false;
 let showAllLines = true;
 let selectedPath = null;
 let hoveredPath = null;
-let votes = loadVotes();
 let pending = null;
 let memoryRecords = [];
 let memoryLoading = false;
@@ -26,6 +23,7 @@ let memoryError = "";
 let acknowledgePending = false;
 let acknowledgeError = "";
 let acknowledgeErrorPath = null;
+let scorePatchPending = false;
 let view = emptyView();
 
 const sidebarList = document.getElementById("sidebar-category-list");
@@ -65,43 +63,12 @@ function emptyView() {
   return buildMapView({ skills: [], query: "", categoryFilter: null, sortByRating: false, votes: {} });
 }
 
-function loadVotes() {
-  try {
-    const rawV2 = localStorage.getItem(VOTES_KEY);
-    if (rawV2) {
-      return coerceVoteMap(JSON.parse(rawV2));
-    }
-    const rawV1 = localStorage.getItem(LEGACY_VOTES_KEY);
-    if (rawV1) {
-      return coerceVoteMap(JSON.parse(rawV1));
-    }
-    return {};
-  } catch {
-    return {};
-  }
-}
-
-function coerceVoteMap(parsed) {
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-    return {};
-  }
-  const next = {};
-  for (const path of Object.keys(parsed)) {
-    next[path] = ratingsFor(parsed, path);
-  }
-  return next;
+function votesFromMemory() {
+  return scoreListsByLocator(memoryRecords);
 }
 
 function formatMean(value) {
   return value === null ? DASH : value.toFixed(1);
-}
-
-function saveVotes() {
-  try {
-    localStorage.setItem(VOTES_KEY, JSON.stringify(votes));
-  } catch {
-    /* ignore quota */
-  }
 }
 
 function studioIcon(src, size, className = "studio-icon") {
@@ -120,7 +87,7 @@ function iconImg(size, icon) {
 }
 
 function rebuildView() {
-  view = buildMapView({ skills, query, categoryFilter, sortByRating, votes });
+  view = buildMapView({ skills, query, categoryFilter, sortByRating, votes: votesFromMemory() });
 }
 
 function renderSidebar() {
@@ -203,7 +170,7 @@ function createCard(item) {
   const score = document.createElement("span");
   score.className = "inline-flex items-center gap-0.5 shrink-0 font-mono text-mono-sm";
   const heart = studioIcon("/icons/heart.svg", 13, "studio-icon text-rating");
-  const rating = scoreFor(votes, item.path);
+  const rating = scoreFor(votesFromMemory(), item.path);
   score.append(
     heart,
     document.createTextNode(
@@ -454,8 +421,12 @@ function relationRow(label, names, installedByName) {
   return row;
 }
 
+function scoreActionsBlocked() {
+  return memoryLoading || Boolean(memoryError) || scorePatchPending;
+}
+
 function renderSheetVote(skill) {
-  const rating = scoreFor(votes, skill.path);
+  const rating = scoreFor(votesFromMemory(), skill.path);
   const addPending = pending?.kind === "add" && pending.path === skill.path;
   const removePending = pending?.kind === "remove" && pending.path === skill.path;
   const fill = addPending ? pending.rating : rating.fill;
@@ -469,7 +440,8 @@ function renderSheetVote(skill) {
     ttVoteFeedback.textContent = "";
   }
   ttRatingActions.hidden = !addPending && !removePending;
-  ttRemoveLastBtn.disabled = rating.count === 0;
+  ttConfirmBtn.disabled = scoreActionsBlocked();
+  ttRemoveLastBtn.disabled = rating.count === 0 || scoreActionsBlocked();
   ttStarButtons.replaceChildren();
   for (let value = 1; value <= 5; value += 1) {
     const btn = document.createElement("button");
@@ -535,27 +507,61 @@ toggleLinesBtn.addEventListener("click", () => {
 });
 ttConfirmBtn.addEventListener("click", (event) => {
   event.stopPropagation();
-  if (!pending) {
+  if (!pending || scoreActionsBlocked()) {
+    return;
+  }
+  const record = memoryRecordFor(pending.path, memoryRecords);
+  if (!record) {
     return;
   }
   const path = pending.path;
-  const list = ratingsFor(votes, path).slice();
-  if (pending.kind === "add") {
-    list.push(pending.rating);
-    votes = { ...votes, [path]: list };
-  } else if (list.length > 0) {
-    list.pop();
-    votes = { ...votes, [path]: list };
+  const body =
+    pending.kind === "add"
+      ? { id: record.id, op: "appendScore", value: pending.rating }
+      : { id: record.id, op: "removeLastScore" };
+  scorePatchPending = true;
+  acknowledgeError = "";
+  acknowledgeErrorPath = path;
+  renderAcknowledge();
+  const confirming = skillByPath(path);
+  if (confirming) {
+    renderSheetVote(confirming);
   }
-  pending = null;
-  saveVotes();
-  renderAll();
-  const skill = skillByPath(path);
-  if (skill) {
-    selectedPath = path;
-    reopenSheet(skill);
-    updateHighlightAndEdges();
-  }
+  fetch("/api/memory/skills", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  })
+    .then(async (response) => {
+      if (!response.ok) {
+        await throwHttpError(response);
+      }
+      return response.json();
+    })
+    .then((updated) => {
+      memoryRecords = memoryRecords.map((item) => (item.id === updated.id ? updated : item));
+      pending = null;
+      scorePatchPending = false;
+      acknowledgeError = "";
+      acknowledgeErrorPath = null;
+      renderAll();
+      const skill = skillByPath(path);
+      if (skill) {
+        selectedPath = path;
+        reopenSheet(skill);
+        updateHighlightAndEdges();
+      }
+    })
+    .catch((error) => {
+      scorePatchPending = false;
+      acknowledgeError = memoryErrorMessage(error);
+      acknowledgeErrorPath = path;
+      const skill = skillByPath(path);
+      if (skill) {
+        renderSheetVote(skill);
+      }
+      renderAcknowledge();
+    });
 });
 ttCancelBtn.addEventListener("click", (event) => {
   event.stopPropagation();
@@ -568,7 +574,7 @@ ttCancelBtn.addEventListener("click", (event) => {
 ttRemoveLastBtn.addEventListener("click", (event) => {
   event.stopPropagation();
   const skill = selectedPath ? skillByPath(selectedPath) : null;
-  if (!skill || scoreFor(votes, skill.path).count === 0) {
+  if (!skill || scoreFor(votesFromMemory(), skill.path).count === 0 || scoreActionsBlocked()) {
     return;
   }
   pending = { kind: "remove", path: skill.path };
@@ -647,6 +653,7 @@ function fetchMemory() {
   acknowledgePending = false;
   acknowledgeError = "";
   acknowledgeErrorPath = null;
+  scorePatchPending = false;
   renderMemoryStatus();
   renderAcknowledge();
   fetch("/api/memory/skills")
@@ -660,15 +667,25 @@ function fetchMemory() {
       memoryRecords = Array.isArray(payload.records) ? payload.records : [];
       memoryLoading = false;
       memoryError = "";
+      renderAll();
       renderMemoryStatus();
       renderAcknowledge();
+      const skill = selectedPath ? skillByPath(selectedPath) : null;
+      if (skill) {
+        renderSheetVote(skill);
+      }
     })
     .catch((error) => {
       memoryRecords = [];
       memoryLoading = false;
       memoryError = memoryErrorMessage(error);
+      renderAll();
       renderMemoryStatus();
       renderAcknowledge();
+      const skill = selectedPath ? skillByPath(selectedPath) : null;
+      if (skill) {
+        renderSheetVote(skill);
+      }
     });
 }
 

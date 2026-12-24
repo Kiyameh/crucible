@@ -450,6 +450,10 @@ test("skills and rules pages fetch memory and omit node:fs", () => {
   const rulesViewer = readFileSync(path.join(shippedStudio, "rules-viewer.js"), "utf8");
   assert.match(skillsMap, /\/api\/memory\/skills/);
   assert.match(skillsMap, /crucible-source-change/);
+  assert.match(skillsMap, /appendScore/);
+  assert.match(skillsMap, /removeLastScore/);
+  assert.equal(skillsMap.includes("harness_studio_votes_v1"), false);
+  assert.equal(skillsMap.includes("harness_studio_votes_v2"), false);
   assert.equal(skillsMap.includes("node:fs"), false);
   assert.match(rulesViewer, /\/api\/memory\/rules/);
   assert.match(rulesViewer, /crucible-source-change/);
@@ -1229,6 +1233,8 @@ test("GET /api/memory/skills mints records for the active project", async () => 
       assert.equal(record.stale, false);
       assert.equal(record.orphan, false);
       assert.deepEqual(record.fields, {});
+      assert.deepEqual(record.scores, []);
+      assert.deepEqual(memoryEnvelope(project, "skills").records[record.id].scores, []);
       assert.equal("stale" in memoryEnvelope(project, "skills").records[record.id], false);
       assert.equal("orphan" in memoryEnvelope(project, "skills").records[record.id], false);
     }
@@ -1250,6 +1256,8 @@ test("GET /api/memory/rules mints records for the active project", async () => {
     assert.equal(body.records[0].contentHash, SAFETY_HASH);
     assert.equal(body.records[0].stale, false);
     assert.equal(body.records[0].orphan, false);
+    assert.equal("scores" in body.records[0], false);
+    assert.equal("scores" in memoryEnvelope(project, "rules").records[body.records[0].id], false);
   } finally {
     rmSync(project, { recursive: true, force: true });
   }
@@ -1313,6 +1321,216 @@ test("PATCH acknowledge updates contentHash and returns stale false", async () =
       assert.equal(record.authorId, "local");
       assert.equal(memoryEnvelope(project, "skills").records[minted.id].contentHash, LANTERN_EDITED_HASH);
       assert.equal("stale" in memoryEnvelope(project, "skills").records[minted.id], false);
+    });
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("PATCH appendScore appends 1-5 and updates authorId and updatedAt", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "wr-memory-http-"));
+  try {
+    writeKitOverlay(project);
+    writeFile(project, "kit/skills/ops/lantern/SKILL.md", LANTERN_SKILL);
+    await withStudio(project, async (request) => {
+      const minted = JSON.parse((await request("/api/memory/skills")).body).records[0];
+      const patched = await request("/api/memory/skills", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: minted.id, op: "appendScore", value: 4 }),
+      });
+      assert.equal(patched.status, 200);
+      const record = JSON.parse(patched.body);
+      assert.deepEqual(record.scores, [4]);
+      assert.equal(record.authorId, "local");
+      assert.equal(record.updatedAt !== minted.updatedAt, true);
+      assert.equal("mean" in record, false);
+      const disk = memoryEnvelope(project, "skills").records[minted.id];
+      assert.deepEqual(disk.scores, [4]);
+      assert.equal("mean" in disk, false);
+      const second = await request("/api/memory/skills", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: minted.id, op: "appendScore", value: 5 }),
+      });
+      assert.deepEqual(JSON.parse(second.body).scores, [4, 5]);
+    });
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("PATCH appendScore rejects invalid values and extra fields without writing", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "wr-memory-http-"));
+  try {
+    writeKitOverlay(project);
+    writeFile(project, "kit/skills/ops/lantern/SKILL.md", LANTERN_SKILL);
+    await withStudio(project, async (request) => {
+      const minted = JSON.parse((await request("/api/memory/skills")).body).records[0];
+      const bodies = [
+        { id: minted.id, op: "appendScore" },
+        { id: minted.id, op: "appendScore", value: 0 },
+        { id: minted.id, op: "appendScore", value: 6 },
+        { id: minted.id, op: "appendScore", value: 1.5 },
+        { id: minted.id, op: "appendScore", value: 3, extra: true },
+        { id: minted.id, op: "unknown" },
+      ];
+      for (const body of bodies) {
+        const patched = await request("/api/memory/skills", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        assert.equal(patched.status, 400);
+        assert.deepEqual(memoryEnvelope(project, "skills").records[minted.id].scores, []);
+      }
+    });
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("PATCH removeLastScore pops the last score and empty list is 409", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "wr-memory-http-"));
+  try {
+    writeKitOverlay(project);
+    writeFile(project, "kit/skills/ops/lantern/SKILL.md", LANTERN_SKILL);
+    await withStudio(project, async (request) => {
+      const minted = JSON.parse((await request("/api/memory/skills")).body).records[0];
+      await request("/api/memory/skills", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: minted.id, op: "appendScore", value: 2 }),
+      });
+      await request("/api/memory/skills", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: minted.id, op: "appendScore", value: 5 }),
+      });
+      const popped = await request("/api/memory/skills", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: minted.id, op: "removeLastScore" }),
+      });
+      assert.equal(popped.status, 200);
+      assert.deepEqual(JSON.parse(popped.body).scores, [2]);
+      assert.deepEqual(memoryEnvelope(project, "skills").records[minted.id].scores, [2]);
+      const emptied = await request("/api/memory/skills", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: minted.id, op: "removeLastScore" }),
+      });
+      assert.equal(emptied.status, 200);
+      assert.deepEqual(JSON.parse(emptied.body).scores, []);
+      const empty = await request("/api/memory/skills", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: minted.id, op: "removeLastScore" }),
+      });
+      assert.equal(empty.status, 409);
+      assert.deepEqual(memoryEnvelope(project, "skills").records[minted.id].scores, []);
+    });
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("PATCH score ops on an orphan are 409 and unknown id is 404", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "wr-memory-http-"));
+  try {
+    writeKitOverlay(project);
+    writeFile(project, "kit/skills/ops/lantern/SKILL.md", LANTERN_SKILL);
+    await withStudio(project, async (request) => {
+      const minted = JSON.parse((await request("/api/memory/skills")).body).records[0];
+      rmSync(path.join(project, "kit/skills/ops/lantern"), { recursive: true, force: true });
+      const append = await request("/api/memory/skills", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: minted.id, op: "appendScore", value: 3 }),
+      });
+      assert.equal(append.status, 409);
+      const missing = await request("/api/memory/skills", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: "11111111-1111-4111-8111-111111111111",
+          op: "appendScore",
+          value: 3,
+        }),
+      });
+      assert.equal(missing.status, 404);
+    });
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("PATCH acknowledge op still acknowledges a non-orphan", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "wr-memory-http-"));
+  try {
+    writeKitOverlay(project);
+    writeFile(project, "kit/skills/ops/lantern/SKILL.md", LANTERN_SKILL);
+    await withStudio(project, async (request) => {
+      const minted = JSON.parse((await request("/api/memory/skills")).body).records[0];
+      writeFile(project, "kit/skills/ops/lantern/SKILL.md", LANTERN_EDITED);
+      const patched = await request("/api/memory/skills", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: minted.id, op: "acknowledge" }),
+      });
+      assert.equal(patched.status, 200);
+      assert.equal(JSON.parse(patched.body).stale, false);
+      assert.deepEqual(JSON.parse(patched.body).scores, []);
+    });
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("PATCH appendScore is allowed on a stale skill", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "wr-memory-http-"));
+  try {
+    writeKitOverlay(project);
+    writeFile(project, "kit/skills/ops/lantern/SKILL.md", LANTERN_SKILL);
+    await withStudio(project, async (request) => {
+      const minted = JSON.parse((await request("/api/memory/skills")).body).records[0];
+      writeFile(project, "kit/skills/ops/lantern/SKILL.md", LANTERN_EDITED);
+      const patched = await request("/api/memory/skills", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: minted.id, op: "appendScore", value: 1 }),
+      });
+      assert.equal(patched.status, 200);
+      const record = JSON.parse(patched.body);
+      assert.deepEqual(record.scores, [1]);
+      assert.equal(record.stale, true);
+      assert.equal(record.contentHash, LANTERN_HASH);
+    });
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("PATCH rules score ops are 400", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "wr-memory-http-"));
+  try {
+    writeKitOverlay(project);
+    writeFile(project, "kit/rules/team/safety.md", SAFETY_RULE);
+    await withStudio(project, async (request) => {
+      const minted = JSON.parse((await request("/api/memory/rules")).body).records[0];
+      const append = await request("/api/memory/rules", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: minted.id, op: "appendScore", value: 3 }),
+      });
+      assert.equal(append.status, 400);
+      const remove = await request("/api/memory/rules", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: minted.id, op: "removeLastScore" }),
+      });
+      assert.equal(remove.status, 400);
+      assert.equal("scores" in memoryEnvelope(project, "rules").records[minted.id], false);
     });
   } finally {
     rmSync(project, { recursive: true, force: true });

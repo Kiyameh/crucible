@@ -47,7 +47,7 @@ async function syncKind(repository, kind, items, projectId, hashLocatorOf) {
     }
     const id = crypto.randomUUID();
     const now = nowIso();
-    records[id] = {
+    const minted = {
       id,
       projectId,
       locator,
@@ -57,6 +57,10 @@ async function syncKind(repository, kind, items, projectId, hashLocatorOf) {
       updatedAt: now,
       fields: {},
     };
+    if (kind === "skills") {
+      minted.scores = [];
+    }
+    records[id] = minted;
   }
 
   if (!existed || JSON.stringify(loaded.records) !== JSON.stringify(records)) {

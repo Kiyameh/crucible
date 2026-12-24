@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: done
 Category: enhancement
 Spec: ../spec.md
 
@@ -36,3 +36,4 @@ Require `scores: number[]` on skill memory records (mint `[]`), keep rules witho
 ## Comments
 
 - 2026-12-24: Sliced from spec. Schema/sync only.
+- 2026-12-24: Done. Skill mint writes `scores: []`; rules stay identity-only; invalid lists fail closed.

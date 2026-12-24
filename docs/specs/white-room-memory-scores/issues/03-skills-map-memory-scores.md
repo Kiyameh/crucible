@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: done
 Category: enhancement
 Spec: ../spec.md
 
@@ -38,3 +38,4 @@ Drive Skills ratings from memory `scores` (no `localStorage` votes) and PATCH ap
 ## Comments
 
 - 2026-12-24: Sliced from spec. Dashboard persistence only.
+- 2026-12-24: Done. Skills map reads `scores` from memory; Confirm PATCHes append/remove-last; vote localStorage keys gone.

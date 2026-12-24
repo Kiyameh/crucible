@@ -1,4 +1,4 @@
-export { canAcknowledge, memoryRecordFor } from "./memory-join.mjs";
+export { canAcknowledge, memoryRecordFor, scoreListsByLocator } from "./memory-join.mjs";
 
 const UNCATEGORIZED = "uncategorized";
 const MIN_RATING = 1;

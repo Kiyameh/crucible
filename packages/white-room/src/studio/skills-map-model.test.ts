@@ -6,6 +6,8 @@ import {
   dependencyEdges,
   iconForCategory,
   memoryRecordFor,
+  scoreFor,
+  scoreListsByLocator,
 } from "../../tree/skills-map-model.mjs";
 
 function skill(partial: Record<string, unknown>) {
@@ -226,6 +228,18 @@ test("memoryRecordFor matches skill.path to record.locator and passes stale thro
   assert.equal(matched?.orphan, false);
   assert.equal(memoryRecordFor("kit/skills/missing", records), null);
   assert.equal(memoryRecordFor("kit/skills/web/tokens", records)?.id, "skill-b");
+});
+
+test("scoreListsByLocator drives scoreFor from memory scores", () => {
+  const votes = scoreListsByLocator([
+    { locator: "kit/skills/planning/prd", scores: [5, 1] },
+    { locator: "kit/skills/quality/a11y", scores: [] },
+    { locator: "kit/skills/web/tokens" },
+  ]);
+  assert.equal(scoreFor(votes, "kit/skills/planning/prd").mean, 3);
+  assert.equal(scoreFor(votes, "kit/skills/quality/a11y").mean, null);
+  assert.equal(scoreFor(votes, "kit/skills/web/tokens").count, 0);
+  assert.equal(scoreFor(votes, "kit/skills/missing").mean, null);
 });
 
 test("canAcknowledge is true only for stale non-orphan records", () => {

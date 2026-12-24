@@ -300,6 +300,7 @@ test("runCli reinstall without --agent keeps minted memory records", async () =>
           createdAt: "2026-12-24T00:00:00.000Z",
           updatedAt: "2026-12-24T00:00:00.000Z",
           fields: {},
+          scores: [],
         },
       },
     };

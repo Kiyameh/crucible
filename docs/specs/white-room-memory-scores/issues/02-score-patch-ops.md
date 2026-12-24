@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: done
 Category: enhancement
 Spec: ../spec.md
 
@@ -38,3 +38,4 @@ Expose `appendScore` and `removeLastScore` on `PATCH /api/memory/skills`, includ
 ## Comments
 
 - 2026-12-24: Sliced from spec. HTTP only.
+- 2026-12-24: Done. Skill GET DTO includes `scores`; PATCH append/remove-last; rules score ops 400.

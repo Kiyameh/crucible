@@ -26,10 +26,10 @@ export function createFsMetadataRepository(projectRoot, options = {}) {
       } catch {
         throw new Error(`Invalid ${kind} memory JSON: ${filePath}`);
       }
-      return parseMemoryEnvelope(parsed);
+      return parseMemoryEnvelope(parsed, kind);
     },
     async saveEnvelope(kind, envelope) {
-      const parsed = parseMemoryEnvelope(envelope);
+      const parsed = parseMemoryEnvelope(envelope, kind);
       const filePath = envelopePath(projectRoot, kind);
       mkdirSync(path.dirname(filePath), { recursive: true });
       writeFileSync(filePath, `${JSON.stringify(parsed, null, 2)}\n`);

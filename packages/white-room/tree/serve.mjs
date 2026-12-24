@@ -13,7 +13,12 @@ import {
   writeWhiteRoomConfig,
 } from "./config.mjs";
 import { createFsMetadataRepository } from "./fs-metadata-repository.mjs";
-import { acknowledgeMemory, listMemoryDtos } from "./memory-http.mjs";
+import {
+  acknowledgeMemory,
+  applySkillScoreOp,
+  listMemoryDtos,
+  parseMemoryPatchBody,
+} from "./memory-http.mjs";
 import { indexFilePaths, readInventory } from "./read-inventory.mjs";
 import { syncArtifactMemory } from "./sync-artifact-memory.mjs";
 
@@ -183,15 +188,18 @@ async function handleMemory(request, response, context, kind) {
   } catch {
     throw new HttpError(400, "Invalid JSON");
   }
-  const id = parsed && typeof parsed === "object" ? parsed.id : undefined;
-  if (typeof id !== "string" || !id) {
-    throw new HttpError(400, "Invalid id");
+  const command = parseMemoryPatchBody(kind, parsed);
+  if (command.kind === "invalid") {
+    throw new HttpError(400, "Invalid memory patch");
   }
-  const result = await acknowledgeMemory(synced.repository, kind, synced.items, synced.projectId, id);
+  const result =
+    command.op === "acknowledge"
+      ? await acknowledgeMemory(synced.repository, kind, synced.items, synced.projectId, command.id)
+      : await applySkillScoreOp(synced.repository, synced.items, synced.projectId, command);
   if (result.kind === "missing") {
     throw new HttpError(404, "Not found");
   }
-  if (result.kind === "orphan") {
+  if (result.kind === "orphan" || result.kind === "empty") {
     throw new HttpError(409, "Conflict");
   }
   sendText(response, 200, APPLICATION_JSON, `${JSON.stringify(result.record)}\n`);
