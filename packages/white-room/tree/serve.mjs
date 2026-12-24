@@ -19,12 +19,16 @@ import {
   applySkillScoreOp,
   applySkillTagOp,
   createCategory,
+  createDependency,
   createTag,
   deleteCategory,
+  deleteDependency,
   deleteTag,
   listCategoryDtos,
+  listDependencyDtos,
   listMemoryDtos,
   listTagDtos,
+  parseDependenciesPatchBody,
   parseCategoriesPatchBody,
   parseMemoryPatchBody,
   parseTagsPatchBody,
@@ -130,6 +134,10 @@ async function handleRequest(request, response, context) {
     }
     if (url.pathname === "/api/memory/categories") {
       await handleCategories(request, response, context);
+      return;
+    }
+    if (url.pathname === "/api/memory/dependencies") {
+      await handleDependencies(request, response, context);
       return;
     }
     const memoryKind = MEMORY_KINDS[url.pathname];
@@ -315,6 +323,56 @@ async function handleCategories(request, response, context) {
   }
   if (result.kind === "missing") {
     throw new HttpError(404, "Not found");
+  }
+  sendText(response, 200, APPLICATION_JSON, `${JSON.stringify(result.record)}\n`);
+}
+
+async function handleDependencies(request, response, context) {
+  const method = request.method ?? "GET";
+  if (!MEMORY_METHODS.has(method)) {
+    response.setHeader("Allow", "GET, PATCH");
+    sendText(response, 405, TEXT_PLAIN, "Method not allowed");
+    return;
+  }
+  const config = loadConfig(context);
+  const active = activeProjectOf(config);
+  const diskRoot = diskRootFor(active, context.projectRoot);
+  const repository = createFsMetadataRepository(context.projectRoot, { contentRoot: diskRoot });
+  if (method === "GET") {
+    const records = await listDependencyDtos(repository, active.id);
+    sendText(response, 200, APPLICATION_JSON, `${JSON.stringify({ records })}\n`);
+    return;
+  }
+  const synced = await syncActiveMemory(context, "skills");
+  const raw = await readRequestBody(request);
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    throw new HttpError(400, "Invalid JSON");
+  }
+  const command = parseDependenciesPatchBody(parsed);
+  if (command.kind === "invalid") {
+    throw new HttpError(400, "Invalid memory patch");
+  }
+  const result =
+    command.op === "createDependency"
+      ? await createDependency(
+          synced.repository,
+          synced.items,
+          synced.projectId,
+          command.fromId,
+          command.toId,
+        )
+      : await deleteDependency(synced.repository, synced.projectId, command.id);
+  if (result.kind === "invalid") {
+    throw new HttpError(400, "Invalid memory patch");
+  }
+  if (result.kind === "missing") {
+    throw new HttpError(404, "Not found");
+  }
+  if (result.kind === "orphan") {
+    throw new HttpError(409, "Conflict");
   }
   sendText(response, 200, APPLICATION_JSON, `${JSON.stringify(result.record)}\n`);
 }

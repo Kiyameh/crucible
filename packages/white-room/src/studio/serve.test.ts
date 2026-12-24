@@ -118,7 +118,6 @@ test("GET /api/inventory returns the disk inventory JSON", async () => {
         {
           name: "setup-harness",
           description: "always-on",
-          dependencies: [],
           path: ".cursor/skills/config/setup-harness",
         },
       ],
@@ -394,8 +393,39 @@ test("GET / is the Skills map chrome", async () => {
     assert.equal(response.body.includes("id=\"stack-grid\""), false);
     assert.match(response.body, /id="dependency-svg"/);
     assert.match(response.body, /Search skills/);
+    assert.match(response.body, /id="stat-total-skills"/);
+    assert.match(response.body, /id="stat-avg-rating"/);
+    assert.equal(response.body.includes("id=\"stat-total-links\""), false);
+    assert.equal(response.body.includes(">dependencies<"), false);
+    assert.match(response.body, /id="skill-search-menu"/);
+    assert.match(response.body, />By stars</);
+    assert.match(response.body, />By uses</);
+    assert.match(response.body, />By tag</);
+    assert.match(response.body, /id="skill-search-uses"/);
+    assert.match(response.body, /id="skill-search-uses"[^>]*type="number"/);
+    assert.match(response.body, />at least</);
+    assert.match(response.body, />times</);
+    assert.match(response.body, /id="skill-search-menu"[^>]*left-1\/2/);
+    assert.match(response.body, /id="skill-search-menu"[^>]*-translate-x-1\/2/);
+    assert.match(response.body, /id="skill-search-stars"/);
+    assert.match(response.body, /id="skill-search-tags"/);
+    assert.equal(response.body.includes("Top rated"), false);
+    assert.equal(response.body.includes("sort-rating-btn"), false);
     assert.match(response.body, /id="manage-categories-btn"/);
     assert.match(response.body, /Manage categories/);
+    assert.match(response.body, /id="manage-relations-btn"/);
+    assert.match(response.body, /Manage relations/);
+    assert.ok(
+      response.body.indexOf('id="manage-categories-btn"') <
+        response.body.indexOf('id="manage-relations-btn"') &&
+        response.body.indexOf('id="manage-relations-btn"') <
+          response.body.indexOf('id="toggle-lines-btn"'),
+    );
+    assert.match(response.body, /id="toggle-lines-btn"/);
+    assert.match(response.body, /id="toggle-lines-btn"[^>]*aria-label="Routes visible"/);
+    assert.match(response.body, /id="toggle-lines-btn"[^>]*w-9 h-9/);
+    assert.equal(response.body.includes("toggle-lines-label"), false);
+    assert.equal(response.body.includes("Selection only"), false);
     assert.match(response.body, /id="add-category-panel"/);
     assert.match(response.body, /add-category-panel-inner/);
     assert.match(response.body, /id="heading-add-category"/);
@@ -421,6 +451,32 @@ test("GET / is the Skills map chrome", async () => {
     assert.match(response.body, /id="suggested-categories-list"/);
     assert.match(response.body, /suggested-categories-list/);
     assert.match(response.body, /aria-label="Suggested categories"/);
+    assert.match(response.body, /id="relation-delete-layer"/);
+    assert.match(response.body, /id="relation-delete-layer"[^>]*z-50/);
+    assert.match(response.body, /id="relation-toast"/);
+    assert.match(response.body, /id="relation-toast"[^>]*role="status"/);
+    assert.match(response.body, /id="relation-toast"[^>]*aria-live="polite"/);
+    assert.match(response.body, /id="relation-toast-text"/);
+    assert.match(response.body, /id="relation-toast-check"/);
+    assert.match(response.body, /id="relation-toast-check"[^>]*check\.svg/);
+    assert.match(response.body, /id="add-relation-panel"/);
+    assert.match(response.body, /add-relation-panel-inner/);
+    assert.match(response.body, /id="heading-add-relation"/);
+    assert.match(response.body, />Add relationships</);
+    assert.match(response.body, /id="add-relation-cancel-btn"/);
+    assert.match(response.body, /Ask your agent to relation your skills/);
+    assert.match(response.body, /id="relation-agent-prompt-panel"/);
+    assert.match(response.body, /id="hide-relation-agent-prompt-btn"/);
+    assert.match(response.body, /id="show-relation-agent-prompt-btn"/);
+    assert.match(response.body, /id="copy-relation-agent-prompt-btn"/);
+    assert.match(response.body, /id="relation-agent-prompt-text"/);
+    assert.ok(
+      response.body.indexOf('id="heading-add-relation"') <
+        response.body.indexOf('id="show-relation-agent-prompt-btn"') &&
+        response.body.indexOf('id="show-relation-agent-prompt-btn"') <
+          response.body.indexOf('id="add-relation-cancel-btn"'),
+    );
+    assert.ok(response.body.indexOf('id="add-category-panel"') < response.body.indexOf('id="add-relation-panel"'));
     assert.match(response.body, /id="add-category-form"/);
     assert.match(response.body, /id="new-cat-name"/);
     assert.match(response.body, /placeholder="My custom category"/);
@@ -495,8 +551,29 @@ test("skills and rules pages fetch memory and omit node:fs", () => {
   assert.match(skillsMap, /\/api\/memory\/skills/);
   assert.match(skillsMap, /\/api\/memory\/categories/);
   assert.match(skillsMap, /\/api\/memory\/tags/);
+  assert.match(skillsMap, /\/api\/memory\/dependencies/);
   assert.match(skillsMap, /crucible-source-change/);
   assert.match(skillsMap, /createCategory/);
+  assert.match(skillsMap, /createDependency/);
+  assert.match(skillsMap, /deleteDependency/);
+  assert.match(skillsMap, /Remove relation/);
+  assert.match(skillsMap, /w-4 h-4 p-0/);
+  assert.equal(skillsMap.includes("w-5 h-5"), false);
+  assert.match(skillsMap, /no longer depends on/);
+  assert.match(skillsMap, /edgePathMidpoint\(/);
+  assert.match(skillsMap, /relation-delete-layer/);
+  assert.match(skillsMap, /linkingFromPath/);
+  assert.match(skillsMap, /link-preview-path/);
+  assert.match(
+    skillsMap,
+    /const focusPath = linkingFromPath \? null : \(hoveredPath \|\| selectedPath\)/,
+  );
+  assert.match(skillsMap, /RELATION_TOAST_MS/);
+  assert.match(skillsMap, /depends on/);
+  assert.match(skillsMap, /no longer depends on/);
+  assert.match(skillsMap, /relation-toast-text/);
+  assert.match(skillsMap, /relation-toast-check/);
+  assert.equal(skillsMap.includes("[${fromName}]"), false);
   assert.equal(skillsMap.includes("updateCategory"), false);
   assert.match(skillsMap, /deleteCategory/);
   assert.match(skillsMap, /Sure\?/);
@@ -505,16 +582,38 @@ test("skills and rules pages fetch memory and omit node:fs", () => {
   assert.match(skillsMap, /setCategory/);
   assert.match(skillsMap, /clearCategory/);
   assert.match(skillsMap, /createTag/);
+  assert.match(skillsMap, /addEventListener\("focusout"/);
   assert.match(skillsMap, /addTag/);
   assert.match(skillsMap, /removeTag/);
   assert.equal(skillsMap.includes("deleteTag"), false);
   assert.match(skillsMap, /appendScore/);
   assert.match(skillsMap, /removeLastScore/);
   assert.match(skillsMap, /SCORE_ERROR_MS/);
+  assert.match(skillsMap, /history.replaceState/);
+  assert.equal(skillsMap.includes("stat-total-links"), false);
+  assert.match(skillsMap, /skill-search-menu/);
+  assert.match(skillsMap, /commitSearch\(`rating:\$\{/);
+  assert.match(skillsMap, /\/icons\/heart-filled\.svg/);
+  assert.match(skillsMap, /commitSearch\(`used:\$\{/);
+  assert.match(skillsMap, /commitSearch\(`tag:\$\{/);
+  assert.match(skillsMap, /tag:\$\{tag\.label\}/);
+  assert.match(skillsMap, /tagLabels/);
+  assert.match(skillsMap, /popstate/);
+  assert.match(skillsMap, /searchParams.get\("search"\)/);
+  assert.equal(skillsMap.includes("sortByRating"), false);
+  assert.equal(skillsMap.includes("sort-rating-btn"), false);
   assert.match(skillsMap, /harness_studio_agent_prompt_hidden/);
+  assert.match(skillsMap, /harness_studio_relation_agent_prompt_hidden/);
   assert.match(skillsMap, /showStudioHelp/);
   assert.match(skillsMap, /Drag a skill onto a category column/);
-  assert.match(skillsMap, /function drawDependencyEdges\(\) \{\s*if \(isAddCategoryPanelOpen\(\) \|\| categoryPanelAnimating\)/);
+  assert.match(
+    skillsMap,
+    /function drawDependencyEdges\(previewOnly = false\) \{\s*if \(\s*isAddCategoryPanelOpen\(\) \|\|\s*categoryPanelAnimating\s*\)/,
+  );
+  assert.match(skillsMap, /drawDependencyEdges\(true\)/);
+  assert.match(skillsMap, /dependencyEdgeGeometry\(/);
+  assert.match(skillsMap, /isAddRelationPanelOpen\(\)/);
+  assert.match(skillsMap, /showAllLines \|\| isAddRelationPanelOpen\(\)/);
   assert.match(skillsMap, /addCategoryPanel.addEventListener\("transitionend"/);
   assert.match(skillsMap, /grid-template-rows/);
   const chrome = readFileSync(path.join(shippedStudio, "chrome.js"), "utf8");
@@ -583,6 +682,8 @@ test("GET serves vendored svg and font MIME types", async () => {
     assert.match(css.body, /\.suggested-categories-list/);
     assert.match(css.body, /grid-auto-rows: 0/);
     assert.match(css.body, /#new-cat-name::placeholder/);
+    assert.match(css.body, /#relation-delete-layer button:hover/);
+    assert.match(css.body, /#relation-delete-layer button:hover[\s\S]*color-error/);
     const font = await studioRequest(project, shippedStudio, "/fonts/geist-400.woff2");
     assert.equal(font.status, 200);
     assert.match(font.contentType ?? "", /woff2/);
@@ -1289,7 +1390,10 @@ function writeKitOverlay(project: string, extra: Record<string, unknown> = {}): 
   );
 }
 
-function memoryEnvelope(project: string, kind: "skills" | "rules" | "tags" | "categories"): {
+function memoryEnvelope(
+  project: string,
+  kind: "skills" | "rules" | "tags" | "categories" | "dependencies",
+): {
   version: number;
   records: Record<string, Record<string, unknown>>;
 } {
@@ -1718,6 +1822,7 @@ test("GET /memory/skills.json and /memory/rules.json are forbidden as static fil
     writeFile(project, "memory/rules.json", '{"leaked":true}\n');
     writeFile(project, "memory/tags.json", '{"leaked":true}\n');
     writeFile(project, "memory/categories.json", '{"leaked":true}\n');
+    writeFile(project, "memory/dependencies.json", '{"leaked":true}\n');
     const skills = await studioRequest(project, project, "/memory/skills.json");
     assert.equal(skills.status, 403);
     assert.equal(skills.body.includes("leaked"), false);
@@ -1730,6 +1835,9 @@ test("GET /memory/skills.json and /memory/rules.json are forbidden as static fil
     const categories = await studioRequest(project, project, "/memory/categories.json");
     assert.equal(categories.status, 403);
     assert.equal(categories.body.includes("leaked"), false);
+    const dependencies = await studioRequest(project, project, "/memory/dependencies.json");
+    assert.equal(dependencies.status, 403);
+    assert.equal(dependencies.body.includes("leaked"), false);
   } finally {
     rmSync(project, { recursive: true, force: true });
   }
@@ -2849,6 +2957,566 @@ test("corrupt categories.json is 500 and the file bytes are unchanged", async ()
     const response = await studioRequest(project, project, "/api/memory/categories");
     assert.equal(response.status, 500);
     assert.equal(readFileSync(path.join(project, ".crucible/memory/categories.json"), "utf8"), corrupt);
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("GET /api/memory/dependencies lists active project edges sorted by fromId then toId without minting skills", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "wr-memory-http-"));
+  try {
+    writeKitOverlay(project);
+    writeFile(project, "kit/skills/ops/lantern/SKILL.md", LANTERN_SKILL);
+    writeFile(
+      project,
+      ".crucible/memory/dependencies.json",
+      `${JSON.stringify({
+        version: 1,
+        records: {
+          "11111111-1111-4111-8111-111111111111": {
+            id: "11111111-1111-4111-8111-111111111111",
+            projectId: "host",
+            fromId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+            toId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            authorId: "local",
+            createdAt: "2026-12-24T00:00:00.000Z",
+            updatedAt: "2026-12-24T00:00:00.000Z",
+          },
+          "22222222-2222-4222-8222-222222222222": {
+            id: "22222222-2222-4222-8222-222222222222",
+            projectId: "host",
+            fromId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            toId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+            authorId: "local",
+            createdAt: "2026-12-24T00:00:00.000Z",
+            updatedAt: "2026-12-24T00:00:00.000Z",
+          },
+          "33333333-3333-4333-8333-333333333333": {
+            id: "33333333-3333-4333-8333-333333333333",
+            projectId: "user",
+            fromId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            toId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+            authorId: "local",
+            createdAt: "2026-12-24T00:00:00.000Z",
+            updatedAt: "2026-12-24T00:00:00.000Z",
+          },
+          "44444444-4444-4444-8444-444444444444": {
+            id: "44444444-4444-4444-8444-444444444444",
+            projectId: "host",
+            fromId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            toId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+            authorId: "local",
+            createdAt: "2026-12-24T00:00:00.000Z",
+            updatedAt: "2026-12-24T00:00:00.000Z",
+          },
+        },
+      })}\n`,
+    );
+    const response = await studioRequest(project, project, "/api/memory/dependencies");
+    assert.equal(response.status, 200);
+    const body = JSON.parse(response.body);
+    assert.deepEqual(
+      body.records.map((record: { id: string; projectId: string; fromId: string; toId: string }) => [
+        record.fromId,
+        record.toId,
+        record.projectId,
+        record.id,
+      ]),
+      [
+        [
+          "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+          "host",
+          "44444444-4444-4444-8444-444444444444",
+        ],
+        [
+          "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+          "host",
+          "22222222-2222-4222-8222-222222222222",
+        ],
+        [
+          "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+          "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "host",
+          "11111111-1111-4111-8111-111111111111",
+        ],
+      ],
+    );
+    assert.equal("stale" in body.records[0], false);
+    assert.equal("orphan" in body.records[0], false);
+    assert.equal("locator" in body.records[0], false);
+    assert.equal(existsSync(path.join(project, ".crucible/memory/skills.json")), false);
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("PATCH createDependency mints UUID and rejects invalid, self-loop, unknown, and orphan skills", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "wr-memory-http-"));
+  try {
+    writeKitOverlay(project);
+    writeFile(project, "kit/skills/ops/lantern/SKILL.md", LANTERN_SKILL);
+    writeFile(project, "kit/skills/ops/beacon/SKILL.md", LANTERN_SKILL);
+    await withStudio(project, async (request) => {
+      const skills = JSON.parse((await request("/api/memory/skills")).body).records as Array<{
+        id: string;
+        locator: string;
+      }>;
+      const lantern = skills.find((skill) => skill.locator.endsWith("/lantern"));
+      const beacon = skills.find((skill) => skill.locator.endsWith("/beacon"));
+      assert.equal(Boolean(lantern && beacon), true);
+      const created = await request("/api/memory/dependencies", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ op: "createDependency", fromId: lantern?.id, toId: beacon?.id }),
+      });
+      assert.equal(created.status, 200);
+      const edge = JSON.parse(created.body);
+      assert.match(edge.id, MEMORY_UUID_RE);
+      assert.equal(edge.projectId, "host");
+      assert.equal(edge.fromId, lantern?.id);
+      assert.equal(edge.toId, beacon?.id);
+      assert.equal(edge.authorId, "local");
+      assert.equal(String(edge.createdAt).endsWith("Z"), true);
+      assert.equal(edge.updatedAt, edge.createdAt);
+      const missingFields = await request("/api/memory/dependencies", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ op: "createDependency", fromId: lantern?.id }),
+      });
+      assert.equal(missingFields.status, 400);
+      const invalidIds = await request("/api/memory/dependencies", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ op: "createDependency", fromId: "lantern", toId: "beacon" }),
+      });
+      assert.equal(invalidIds.status, 400);
+      const selfLoop = await request("/api/memory/dependencies", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ op: "createDependency", fromId: lantern?.id, toId: lantern?.id }),
+      });
+      assert.equal(selfLoop.status, 400);
+      const unknown = await request("/api/memory/dependencies", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          op: "createDependency",
+          fromId: lantern?.id,
+          toId: "11111111-1111-4111-8111-111111111111",
+        }),
+      });
+      assert.equal(unknown.status, 404);
+      rmSync(path.join(project, "kit/skills/ops/beacon"), { recursive: true, force: true });
+      const orphan = await request("/api/memory/dependencies", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ op: "createDependency", fromId: lantern?.id, toId: beacon?.id }),
+      });
+      assert.equal(orphan.status, 409);
+    });
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("PATCH createDependency is idempotent per pair and allows cycles", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "wr-memory-http-"));
+  try {
+    writeKitOverlay(project);
+    writeFile(project, "kit/skills/ops/lantern/SKILL.md", LANTERN_SKILL);
+    writeFile(project, "kit/skills/ops/beacon/SKILL.md", LANTERN_SKILL);
+    await withStudio(project, async (request) => {
+      const skills = JSON.parse((await request("/api/memory/skills")).body).records as Array<{
+        id: string;
+        locator: string;
+      }>;
+      const lantern = skills.find((skill) => skill.locator.endsWith("/lantern"));
+      const beacon = skills.find((skill) => skill.locator.endsWith("/beacon"));
+      const first = await request("/api/memory/dependencies", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ op: "createDependency", fromId: lantern?.id, toId: beacon?.id }),
+      });
+      assert.equal(first.status, 200);
+      const firstEdge = JSON.parse(first.body);
+      const duplicate = await request("/api/memory/dependencies", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ op: "createDependency", fromId: lantern?.id, toId: beacon?.id }),
+      });
+      assert.equal(duplicate.status, 200);
+      const duplicateEdge = JSON.parse(duplicate.body);
+      assert.equal(duplicateEdge.id, firstEdge.id);
+      assert.equal(duplicateEdge.updatedAt, firstEdge.updatedAt);
+      assert.equal(Object.keys(memoryEnvelope(project, "dependencies").records).length, 1);
+      const reverse = await request("/api/memory/dependencies", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ op: "createDependency", fromId: beacon?.id, toId: lantern?.id }),
+      });
+      assert.equal(reverse.status, 200);
+      const reverseEdge = JSON.parse(reverse.body);
+      assert.equal(reverseEdge.id === firstEdge.id, false);
+      assert.equal(Object.keys(memoryEnvelope(project, "dependencies").records).length, 2);
+    });
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("PATCH createDependency mints missing live skills then validates", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "wr-memory-http-"));
+  try {
+    writeKitOverlay(project);
+    writeFile(project, "kit/skills/ops/lantern/SKILL.md", LANTERN_SKILL);
+    writeFile(project, "kit/skills/ops/beacon/SKILL.md", LANTERN_SKILL);
+    await withStudio(project, async (request) => {
+      assert.equal(existsSync(path.join(project, ".crucible/memory/skills.json")), false);
+      const listed = JSON.parse((await request("/api/memory/skills")).body).records as Array<{
+        id: string;
+      }>;
+      const fromId = listed[0]?.id;
+      const toId = listed[1]?.id;
+      writeFile(project, ".crucible/memory/skills.json", `${JSON.stringify({ version: 1, records: {} })}\n`);
+      const created = await request("/api/memory/dependencies", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ op: "createDependency", fromId, toId }),
+      });
+      assert.equal(created.status, 404);
+      const afterSync = JSON.parse((await request("/api/memory/skills")).body).records as Array<{
+        id: string;
+      }>;
+      const liveCreate = await request("/api/memory/dependencies", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          op: "createDependency",
+          fromId: afterSync[0]?.id,
+          toId: afterSync[1]?.id,
+        }),
+      });
+      assert.equal(liveCreate.status, 200);
+    });
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("PATCH deleteDependency removes the row and 404s unknown or other-project ids", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "wr-memory-http-"));
+  const userRoot = mkdtempSync(path.join(tmpdir(), "wr-memory-user-"));
+  try {
+    writeFile(
+      project,
+      ".crucible/config.json",
+      `${JSON.stringify({
+        version: 1,
+        activeProjectId: "host",
+        projects: [
+          {
+            id: "host",
+            kind: "host",
+            label: "Host",
+            profile: "other",
+            skillsRoot: "kit/skills",
+            rulesRoot: "kit/rules",
+            docsRoot: "notes",
+          },
+          {
+            id: "user",
+            kind: "user",
+            label: "User",
+            profile: "other",
+            skillsRoot: "skills",
+            rulesRoot: "rules",
+            docsRoot: "notes",
+            root: userRoot,
+          },
+        ],
+      })}\n`,
+    );
+    writeFile(project, "kit/skills/ops/lantern/SKILL.md", LANTERN_SKILL);
+    writeFile(project, "kit/skills/ops/beacon/SKILL.md", LANTERN_SKILL);
+    writeFile(userRoot, "skills/ops/lantern/SKILL.md", LANTERN_SKILL);
+    writeFile(userRoot, "skills/ops/beacon/SKILL.md", LANTERN_SKILL);
+    await withStudio(project, async (request) => {
+      const hostSkills = JSON.parse((await request("/api/memory/skills")).body).records as Array<{
+        id: string;
+      }>;
+      const hostEdge = JSON.parse(
+        (
+          await request("/api/memory/dependencies", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              op: "createDependency",
+              fromId: hostSkills[0]?.id,
+              toId: hostSkills[1]?.id,
+            }),
+          })
+        ).body,
+      );
+      await request("/api/projects", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ activeProjectId: "user" }),
+      });
+      const userSkills = JSON.parse((await request("/api/memory/skills")).body).records as Array<{
+        id: string;
+      }>;
+      const userEdge = JSON.parse(
+        (
+          await request("/api/memory/dependencies", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              op: "createDependency",
+              fromId: userSkills[0]?.id,
+              toId: userSkills[1]?.id,
+            }),
+          })
+        ).body,
+      );
+      const crossDelete = await request("/api/memory/dependencies", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ op: "deleteDependency", id: hostEdge.id }),
+      });
+      assert.equal(crossDelete.status, 404);
+      assert.equal(hostEdge.id in memoryEnvelope(project, "dependencies").records, true);
+      await request("/api/projects", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ activeProjectId: "host" }),
+      });
+      const deleted = await request("/api/memory/dependencies", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ op: "deleteDependency", id: hostEdge.id }),
+      });
+      assert.equal(deleted.status, 200);
+      assert.equal(JSON.parse(deleted.body).id, hostEdge.id);
+      assert.equal(hostEdge.id in memoryEnvelope(project, "dependencies").records, false);
+      assert.equal(userEdge.id in memoryEnvelope(project, "dependencies").records, true);
+      const missing = await request("/api/memory/dependencies", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          op: "deleteDependency",
+          id: "11111111-1111-4111-8111-111111111111",
+        }),
+      });
+      assert.equal(missing.status, 404);
+    });
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+    rmSync(userRoot, { recursive: true, force: true });
+  }
+});
+
+test("GET dependencies after switching source leaves the other project catalog on disk", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "wr-memory-http-"));
+  const userRoot = mkdtempSync(path.join(tmpdir(), "wr-memory-user-"));
+  try {
+    writeFile(
+      project,
+      ".crucible/config.json",
+      `${JSON.stringify({
+        version: 1,
+        activeProjectId: "host",
+        projects: [
+          {
+            id: "host",
+            kind: "host",
+            label: "Host",
+            profile: "other",
+            skillsRoot: "kit/skills",
+            rulesRoot: "kit/rules",
+            docsRoot: "notes",
+          },
+          {
+            id: "user",
+            kind: "user",
+            label: "User",
+            profile: "other",
+            skillsRoot: "skills",
+            rulesRoot: "rules",
+            docsRoot: "notes",
+            root: userRoot,
+          },
+        ],
+      })}\n`,
+    );
+    writeFile(project, "kit/skills/ops/lantern/SKILL.md", LANTERN_SKILL);
+    writeFile(project, "kit/skills/ops/beacon/SKILL.md", LANTERN_SKILL);
+    await withStudio(project, async (request) => {
+      const hostSkills = JSON.parse((await request("/api/memory/skills")).body).records as Array<{
+        id: string;
+      }>;
+      const hostEdge = JSON.parse(
+        (
+          await request("/api/memory/dependencies", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              op: "createDependency",
+              fromId: hostSkills[0]?.id,
+              toId: hostSkills[1]?.id,
+            }),
+          })
+        ).body,
+      );
+      await request("/api/projects", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ activeProjectId: "user" }),
+      });
+      const listed = JSON.parse((await request("/api/memory/dependencies")).body).records;
+      assert.equal(listed.length, 0);
+      const disk = memoryEnvelope(project, "dependencies").records[hostEdge.id];
+      assert.equal(disk.fromId, hostSkills[0]?.id);
+      assert.equal(disk.projectId, "host");
+    });
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+    rmSync(userRoot, { recursive: true, force: true });
+  }
+});
+
+test("PATCH createDependency of another project skill is 404 and skill or rule dependency ops are 400", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "wr-memory-http-"));
+  const userRoot = mkdtempSync(path.join(tmpdir(), "wr-memory-user-"));
+  try {
+    writeFile(
+      project,
+      ".crucible/config.json",
+      `${JSON.stringify({
+        version: 1,
+        activeProjectId: "host",
+        projects: [
+          {
+            id: "host",
+            kind: "host",
+            label: "Host",
+            profile: "other",
+            skillsRoot: "kit/skills",
+            rulesRoot: "kit/rules",
+            docsRoot: "notes",
+          },
+          {
+            id: "user",
+            kind: "user",
+            label: "User",
+            profile: "other",
+            skillsRoot: "skills",
+            rulesRoot: "rules",
+            docsRoot: "notes",
+            root: userRoot,
+          },
+        ],
+      })}\n`,
+    );
+    writeFile(project, "kit/skills/ops/lantern/SKILL.md", LANTERN_SKILL);
+    writeFile(project, "kit/skills/ops/beacon/SKILL.md", LANTERN_SKILL);
+    writeFile(project, "kit/rules/team/safety.md", SAFETY_RULE);
+    writeFile(userRoot, "skills/ops/beacon/SKILL.md", LANTERN_SKILL);
+    await withStudio(project, async (request) => {
+      const hostSkills = JSON.parse((await request("/api/memory/skills")).body).records as Array<{
+        id: string;
+      }>;
+      await request("/api/projects", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ activeProjectId: "user" }),
+      });
+      const userSkills = JSON.parse((await request("/api/memory/skills")).body).records as Array<{
+        id: string;
+      }>;
+      const cross = await request("/api/memory/dependencies", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          op: "createDependency",
+          fromId: userSkills[0]?.id,
+          toId: hostSkills[0]?.id,
+        }),
+      });
+      assert.equal(cross.status, 404);
+      await request("/api/projects", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ activeProjectId: "host" }),
+      });
+      const skill = JSON.parse((await request("/api/memory/skills")).body).records[0];
+      const skillOp = await request("/api/memory/skills", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: skill.id,
+          op: "createDependency",
+          fromId: hostSkills[0]?.id,
+          toId: hostSkills[1]?.id,
+        }),
+      });
+      assert.equal(skillOp.status, 400);
+      const rule = JSON.parse((await request("/api/memory/rules")).body).records[0];
+      const ruleOp = await request("/api/memory/rules", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: rule.id,
+          op: "createDependency",
+          fromId: hostSkills[0]?.id,
+          toId: hostSkills[1]?.id,
+        }),
+      });
+      assert.equal(ruleOp.status, 400);
+    });
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+    rmSync(userRoot, { recursive: true, force: true });
+  }
+});
+
+test("corrupt dependencies.json is 500 and the file bytes are unchanged", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "wr-memory-http-"));
+  try {
+    writeKitOverlay(project);
+    const corrupt = '{"version":1,"records":{';
+    writeFile(project, ".crucible/memory/dependencies.json", corrupt);
+    const response = await studioRequest(project, project, "/api/memory/dependencies");
+    assert.equal(response.status, 500);
+    assert.equal(
+      readFileSync(path.join(project, ".crucible/memory/dependencies.json"), "utf8"),
+      corrupt,
+    );
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("non-GET non-PATCH dependencies methods are 405 with Allow GET, PATCH", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "wr-memory-http-"));
+  try {
+    writeKitOverlay(project);
+    const started = await startStudioServer({
+      port: 0,
+      projectRoot: project,
+      studioRoot: project,
+      homedir: FAKE_HOME,
+    });
+    try {
+      const response = await fetch(`http://${started.host}:${started.port}/api/memory/dependencies`, {
+        method: "POST",
+      });
+      assert.equal(response.status, 405);
+      assert.equal(response.headers.get("allow"), "GET, PATCH");
+    } finally {
+      await started.close();
+    }
   } finally {
     rmSync(project, { recursive: true, force: true });
   }

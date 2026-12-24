@@ -3,7 +3,11 @@ import {
   buildMapView,
   canAcknowledge,
   canStartSheetScore,
+  dependencyEdgeGeometry,
   dependencyEdges,
+  edgePathMidpoint,
+  dependencyNamesFor,
+  relatedPaths,
   memoryRecordFor,
   nextSheetScoreState,
   SCORE_ERROR_MS,
@@ -21,12 +25,11 @@ const COPY_PROMPT_RESET_MS = 2000;
 const COPY_PROMPT_LABEL = "Copy";
 const COPIED_PROMPT_LABEL = "Copied";
 const AGENT_PROMPT_HIDDEN_KEY = "harness_studio_agent_prompt_hidden";
-let copyPromptTimer = null;
+const RELATION_AGENT_PROMPT_HIDDEN_KEY = "harness_studio_relation_agent_prompt_hidden";
 
 let skills = [];
 let query = "";
 let categoryFilter = null;
-let sortByRating = false;
 let showAllLines = true;
 let selectedPath = null;
 let hoveredPath = null;
@@ -35,6 +38,7 @@ let sheetScoreError = "";
 let sheetScorePath = null;
 let scoreErrorTimer = null;
 let memoryRecords = [];
+let dependencyRecords = [];
 let categoryRecords = [];
 let categoryCreatePending = false;
 let categoryCreateError = "";
@@ -42,7 +46,16 @@ let pendingDeleteCategoryId = null;
 let categoryDeletePending = false;
 let categoryPanelAnimating = false;
 let categoryPanelMotionTimer = 0;
+let relationPanelAnimating = false;
+let relationPanelMotionTimer = 0;
+let linkingFromPath = null;
+let linkingCursor = null;
+let relationCreatePending = false;
+let relationDeletePending = false;
+let linkPreviewRaf = 0;
+let relationToastTimer = 0;
 const ADD_CATEGORY_PANEL_MS = 220;
+const RELATION_TOAST_MS = 2400;
 let columnSortables = [];
 let skillDragMoved = false;
 let categoryAssignPending = false;
@@ -67,23 +80,29 @@ const resetCategoryBtn = document.getElementById("reset-category-btn");
 const categoriesGrid = document.getElementById("categories-grid");
 const svgEdgesLayer = document.getElementById("svg-edges-layer");
 const dependencySvg = document.getElementById("dependency-svg");
+const relationDeleteLayer = document.getElementById("relation-delete-layer");
 const graphCanvas = document.getElementById("graph-canvas");
+const relationToast = document.getElementById("relation-toast");
+const relationToastText = document.getElementById("relation-toast-text");
+const relationToastCheck = document.getElementById("relation-toast-check");
 const skillSearch = document.getElementById("skill-search");
-const sortRatingBtn = document.getElementById("sort-rating-btn");
+const skillSearchMenu = document.getElementById("skill-search-menu");
+const skillSearchStars = document.getElementById("skill-search-stars");
+const skillSearchUses = document.getElementById("skill-search-uses");
+const skillSearchTags = document.getElementById("skill-search-tags");
 const manageCategoriesBtn = document.getElementById("manage-categories-btn");
+const manageRelationsBtn = document.getElementById("manage-relations-btn");
 const addCategoryPanel = document.getElementById("add-category-panel");
+const addRelationPanel = document.getElementById("add-relation-panel");
 const addCategoryCancelBtn = document.getElementById("add-category-cancel-btn");
+const addRelationCancelBtn = document.getElementById("add-relation-cancel-btn");
 const suggestedCategoriesList = document.getElementById("suggested-categories-list");
-const copyAgentPromptBtn = document.getElementById("copy-agent-prompt-btn");
-const copyAgentPromptLabel = document.getElementById("copy-agent-prompt-label");
-const agentPromptText = document.getElementById("agent-prompt-text");
-const agentPromptPanel = document.getElementById("agent-prompt-panel");
-const hideAgentPromptBtn = document.getElementById("hide-agent-prompt-btn");
-const showAgentPromptBtn = document.getElementById("show-agent-prompt-btn");
 const toggleLinesBtn = document.getElementById("toggle-lines-btn");
-const toggleLinesLabel = document.getElementById("toggle-lines-label");
+const TOGGLE_LINES_ON_CLASS =
+  "inline-flex items-center justify-center w-9 h-9 rounded-full bg-primary text-on-primary";
+const TOGGLE_LINES_OFF_CLASS =
+  "inline-flex items-center justify-center w-9 h-9 rounded-full border border-outline-variant bg-surface-container-lowest text-on-surface hover:bg-surface-container-low";
 const statTotalSkills = document.getElementById("stat-total-skills");
-const statTotalLinks = document.getElementById("stat-total-links");
 const statAvgRating = document.getElementById("stat-avg-rating");
 const tooltipEl = document.getElementById("skill-tooltip");
 const ttCategory = document.getElementById("tt-category");
@@ -109,7 +128,7 @@ const ttCloseBtn = document.getElementById("tt-close-btn");
 const memoryStatus = document.getElementById("memory-status");
 
 function emptyView() {
-  return buildMapView({ skills: [], query: "", categoryFilter: null, sortByRating: false, votes: {} });
+  return buildMapView({ skills: [], query: "", categoryFilter: null, votes: {} });
 }
 
 function votesFromMemory() {
@@ -136,7 +155,13 @@ function iconImg(size, icon) {
 }
 
 function mappedSkills() {
-  return skillsWithJoinedCategories(skills, memoryRecords, categoryRecords);
+  return skillsWithJoinedCategories(skills, memoryRecords, categoryRecords).map((skill) => {
+    const record = memoryRecordFor(skill.path, memoryRecords);
+    return {
+      ...skill,
+      tagLabels: assignedTagsFor(record?.tagIds, tagRecords).map((tag) => tag.label),
+    };
+  });
 }
 
 function rebuildView() {
@@ -144,7 +169,6 @@ function rebuildView() {
     skills: mappedSkills(),
     query,
     categoryFilter,
-    sortByRating,
     votes: votesFromMemory(),
     catalog: categoryRecords.map((record) => ({ id: record.id, label: record.label })),
   });
@@ -181,7 +205,6 @@ function renderSidebar() {
 
 function renderStats() {
   statTotalSkills.textContent = String(view.stats.skillCount);
-  statTotalLinks.textContent = String(view.stats.depCount);
   statAvgRating.textContent =
     view.stats.avgRating === null ? DASH : view.stats.avgRating.toFixed(1);
 }
@@ -328,6 +351,10 @@ function createCard(item) {
       skillDragMoved = false;
       return;
     }
+    if (isAddRelationPanelOpen()) {
+      handleRelationCardPick(item, card);
+      return;
+    }
     selectedPath = item.path;
     updateHighlightAndEdges();
     openSheet(item, card);
@@ -335,6 +362,10 @@ function createCard(item) {
   card.addEventListener("keydown", (event) => {
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
+      if (isAddRelationPanelOpen()) {
+        handleRelationCardPick(item, card);
+        return;
+      }
       selectedPath = item.path;
       updateHighlightAndEdges();
       openSheet(item, card);
@@ -545,9 +576,11 @@ function skillByPath(path) {
   return mappedSkills().find((item) => item.path === path);
 }
 
-function drawDependencyEdges() {
+function drawDependencyEdges(previewOnly = false) {
   if (isAddCategoryPanelOpen() || categoryPanelAnimating) {
     svgEdgesLayer.replaceChildren();
+    relationDeleteLayer.replaceChildren();
+    relationDeleteLayer.hidden = true;
     dependencySvg.hidden = true;
     return;
   }
@@ -557,12 +590,19 @@ function drawDependencyEdges() {
   dependencySvg.setAttribute("height", String(canvasRect.height));
   dependencySvg.setAttribute("viewBox", `0 0 ${canvasRect.width} ${canvasRect.height}`);
   svgEdgesLayer.replaceChildren();
-  const focusPath = hoveredPath || selectedPath;
+  const showDeleteHits = isAddRelationPanelOpen();
+  relationDeleteLayer.hidden = !showDeleteHits;
+  if (!showDeleteHits) {
+    relationDeleteLayer.replaceChildren();
+  } else if (!previewOnly) {
+    relationDeleteLayer.replaceChildren();
+  }
+  const focusPath = linkingFromPath ? null : (hoveredPath || selectedPath);
   const cardMap = {};
   document.querySelectorAll("[data-skill-path]").forEach((el) => {
     cardMap[el.getAttribute("data-skill-path")] = el;
   });
-  const edges = dependencyEdges(mappedSkills());
+  const edges = dependencyEdges(mappedSkills(), memoryRecords, dependencyRecords);
   for (const edge of edges) {
     const sourceEl = cardMap[edge.from];
     const targetEl = cardMap[edge.to];
@@ -572,40 +612,15 @@ function drawDependencyEdges() {
     const isOutgoing = focusPath && edge.from === focusPath;
     const isIncoming = focusPath && edge.to === focusPath;
     const highlighted = isOutgoing || isIncoming;
-    if (!showAllLines && !highlighted) {
+    const showEveryEdge = showAllLines || isAddRelationPanelOpen();
+    if (!showEveryEdge && !highlighted) {
       continue;
     }
-    const sRect = sourceEl.getBoundingClientRect();
-    const tRect = targetEl.getBoundingClientRect();
-    const sx = sRect.left - canvasRect.left + sRect.width / 2;
-    const sy = sRect.top - canvasRect.top + sRect.height / 2;
-    const tx = tRect.left - canvasRect.left + tRect.width / 2;
-    const ty = tRect.top - canvasRect.top + tRect.height / 2;
-    const dx = tx - sx;
-    const dy = ty - sy;
-    let startX = sx;
-    let startY = sy;
-    let endX = tx;
-    let endY = ty;
-    if (Math.abs(dx) > Math.abs(dy)) {
-      startX = dx > 0 ? sRect.right - canvasRect.left : sRect.left - canvasRect.left;
-      endX = dx > 0 ? tRect.left - canvasRect.left : tRect.right - canvasRect.left;
-    } else {
-      startY = dy > 0 ? sRect.bottom - canvasRect.top : sRect.top - canvasRect.top;
-      endY = dy > 0 ? tRect.top - canvasRect.top : tRect.bottom - canvasRect.top;
-    }
-    const midX = (startX + endX) / 2;
-    const midY = (startY + endY) / 2;
-    const curveOffset = Math.min(48, Math.max(18, Math.hypot(endX - startX, endY - startY) * 0.18));
-    const horizontal = Math.abs(dx) > Math.abs(dy);
-    const c1x = horizontal ? midX : startX;
-    const c1y = horizontal ? startY : midY;
-    const c2x = horizontal ? midX : endX;
-    const c2y = horizontal ? endY : midY;
+    const geo = dependencyEdgeGeometry(sourceEl.getBoundingClientRect(), targetEl.getBoundingClientRect(), canvasRect);
     const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
     path.setAttribute(
       "d",
-      `M ${startX} ${startY} C ${c1x} ${c1y - curveOffset * 0.15}, ${c2x} ${c2y + curveOffset * 0.15}, ${endX} ${endY}`,
+      `M ${geo.startX} ${geo.startY} C ${geo.c1x} ${geo.c1y}, ${geo.c2x} ${geo.c2y}, ${geo.endX} ${geo.endY}`,
     );
     path.setAttribute("fill", "none");
     path.setAttribute("class", "dep-path");
@@ -631,28 +646,224 @@ function drawDependencyEdges() {
       path.setAttribute("marker-end", "url(#arrow-idle)");
     }
     svgEdgesLayer.append(path);
+    if (!previewOnly && showDeleteHits && edge.id) {
+      relationDeleteLayer.append(
+        createRelationDeleteButton(edge.id, edge.from, edge.to, edgePathMidpoint(geo)),
+      );
+    }
+  }
+  appendLinkPreview(cardMap, canvasRect);
+}
+
+function createRelationDeleteButton(edgeId, fromPath, toPath, point) {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.setAttribute("aria-label", "Remove relation");
+  btn.dataset.relationId = edgeId;
+  btn.className =
+    "absolute flex items-center justify-center w-4 h-4 p-0 rounded-full border border-outline-variant bg-surface-container-lowest text-on-surface-variant shadow-sm";
+  btn.style.left = `${point.x}px`;
+  btn.style.top = `${point.y}px`;
+  btn.style.transform = "translate(-50%, -50%)";
+  btn.append(studioIcon("/icons/x.svg", 8, "studio-icon pointer-events-none"));
+  btn.addEventListener("click", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    submitDeleteDependency(edgeId, fromPath, toPath);
+  });
+  return btn;
+}
+
+function appendLinkPreview(cardMap, canvasRect) {
+  if (!linkingFromPath || !linkingCursor) {
+    return;
+  }
+  const sourceEl = cardMap[linkingFromPath];
+  if (!sourceEl) {
+    return;
+  }
+  const sRect = sourceEl.getBoundingClientRect();
+  const cursorBox = {
+    left: canvasRect.left + linkingCursor.x,
+    right: canvasRect.left + linkingCursor.x + 1,
+    top: canvasRect.top + linkingCursor.y,
+    bottom: canvasRect.top + linkingCursor.y + 1,
+    width: 1,
+    height: 1,
+  };
+  const geo = dependencyEdgeGeometry(sRect, cursorBox, canvasRect);
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("id", "link-preview-path");
+  path.setAttribute(
+    "d",
+    `M ${geo.startX} ${geo.startY} C ${geo.c1x} ${geo.c1y}, ${geo.c2x} ${geo.c2y}, ${geo.endX} ${geo.endY}`,
+  );
+  path.setAttribute("fill", "none");
+  path.setAttribute("class", "dep-path");
+  const depends = getComputedStyle(document.documentElement).getPropertyValue("--edge-depends").trim();
+  path.setAttribute("stroke", depends);
+  path.setAttribute("stroke-width", "2.25");
+  path.setAttribute("marker-end", "url(#arrow-dep)");
+  svgEdgesLayer.append(path);
+}
+
+function cursorOnCanvas(event) {
+  const canvasRect = graphCanvas.getBoundingClientRect();
+  return { x: event.clientX - canvasRect.left, y: event.clientY - canvasRect.top };
+}
+
+function cursorFromCard(card) {
+  const canvasRect = graphCanvas.getBoundingClientRect();
+  const rect = card.getBoundingClientRect();
+  return {
+    x: rect.left - canvasRect.left + rect.width / 2,
+    y: rect.top - canvasRect.top + rect.height / 2,
+  };
+}
+
+function formatRelationToast(fromName, toName, removed = false) {
+  const fromSlot = fromName || "";
+  const toSlot = toName || "";
+  if (removed) {
+    return `${fromSlot} no longer depends on ${toSlot}`;
+  }
+  return toSlot ? `${fromSlot} depends on ${toSlot}` : `${fromSlot} depends on`;
+}
+
+function hideRelationToast() {
+  clearTimeout(relationToastTimer);
+  relationToastTimer = 0;
+  relationToast.hidden = true;
+  relationToastCheck.hidden = true;
+  relationToast.setAttribute("inert", "");
+}
+
+function showRelationToast(fromName, toName, complete = false, removed = false) {
+  clearTimeout(relationToastTimer);
+  relationToastTimer = 0;
+  relationToastText.textContent = formatRelationToast(fromName, toName, removed);
+  relationToastCheck.hidden = !complete;
+  relationToast.hidden = false;
+  relationToast.removeAttribute("inert");
+}
+
+function dismissRelationToastSoon() {
+  clearTimeout(relationToastTimer);
+  relationToastTimer = setTimeout(() => {
+    hideRelationToast();
+  }, RELATION_TOAST_MS);
+}
+
+function clearLinking() {
+  const fromName = linkingFromPath ? skillByPath(linkingFromPath)?.name : "";
+  linkingFromPath = null;
+  linkingCursor = null;
+  updateHighlightAndEdges();
+  if (fromName) {
+    showRelationToast(fromName, "");
+    dismissRelationToastSoon();
   }
 }
 
-function updateHighlightAndEdges() {
-  const focusPath = hoveredPath || selectedPath;
-  const focus = focusPath ? skillByPath(focusPath) : null;
-  const related = new Set();
-  if (focus) {
-    related.add(focus.path);
-    const byName = new Map(skills.map((item) => [item.name, item]));
-    for (const depName of focus.dependencies ?? []) {
-      const target = byName.get(depName);
-      if (target) {
-        related.add(target.path);
-      }
-    }
-    for (const item of skills) {
-      if ((item.dependencies ?? []).includes(focus.name)) {
-        related.add(item.path);
-      }
-    }
+function handleRelationCardPick(item, card) {
+  if (relationCreatePending) {
+    return;
   }
+  if (!linkingFromPath) {
+    linkingFromPath = item.path;
+    linkingCursor = cursorFromCard(card);
+    showRelationToast(item.name, "");
+    closeTooltip();
+    return;
+  }
+  if (linkingFromPath === item.path) {
+    clearLinking();
+    return;
+  }
+  submitCreateDependency(linkingFromPath, item.path);
+}
+
+function submitCreateDependency(fromPath, toPath) {
+  const fromSkill = skillByPath(fromPath);
+  const toSkill = skillByPath(toPath);
+  const from = memoryRecordFor(fromPath, memoryRecords);
+  const to = memoryRecordFor(toPath, memoryRecords);
+  if (!from?.id || !to?.id || from.orphan || to.orphan) {
+    clearLinking();
+    return;
+  }
+  relationCreatePending = true;
+  linkingFromPath = null;
+  linkingCursor = null;
+  showRelationToast(fromSkill?.name ?? "", toSkill?.name ?? "", true);
+  dismissRelationToastSoon();
+  updateHighlightAndEdges();
+  fetch("/api/memory/dependencies", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ op: "createDependency", fromId: from.id, toId: to.id }),
+  })
+    .then(async (response) => {
+      if (!response.ok) {
+        await throwHttpError(response);
+      }
+      return response.json();
+    })
+    .then((record) => {
+      if (record?.id && !dependencyRecords.some((edge) => edge.id === record.id)) {
+        dependencyRecords = [...dependencyRecords, record];
+      }
+      relationCreatePending = false;
+      renderAll();
+    })
+    .catch(() => {
+      relationCreatePending = false;
+      renderAll();
+    });
+}
+
+function submitDeleteDependency(id, fromPath, toPath) {
+  if (relationDeletePending || !id) {
+    return;
+  }
+  relationDeletePending = true;
+  const fromName = skillByPath(fromPath)?.name ?? "";
+  const toName = skillByPath(toPath)?.name ?? "";
+  dependencyRecords = dependencyRecords.filter((edge) => edge.id !== id);
+  showRelationToast(fromName, toName, true, true);
+  dismissRelationToastSoon();
+  renderAll();
+  fetch("/api/memory/dependencies", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ op: "deleteDependency", id }),
+  })
+    .then(async (response) => {
+      if (!response.ok) {
+        await throwHttpError(response);
+      }
+      relationDeletePending = false;
+    })
+    .catch(() => {
+      relationDeletePending = false;
+      fetchMemory();
+    });
+}
+
+function updateHighlightAndEdges() {
+  if (linkingFromPath) {
+    document.querySelectorAll("[data-skill-path]").forEach((card) => {
+      const path = card.getAttribute("data-skill-path");
+      card.classList.remove("opacity-30", "border-primary", "ring-2");
+      if (path === linkingFromPath) {
+        card.classList.add("border-primary", "ring-2");
+      }
+    });
+    drawDependencyEdges();
+    return;
+  }
+  const focusPath = hoveredPath || selectedPath;
+  const related = relatedPaths(focusPath, mappedSkills(), memoryRecords, dependencyRecords);
   document.querySelectorAll("[data-skill-path]").forEach((card) => {
     const path = card.getAttribute("data-skill-path");
     card.classList.remove("opacity-30", "border-primary", "ring-2");
@@ -679,6 +890,9 @@ function resetTagSheetUi() {
 }
 
 function openSheet(skill, anchorEl) {
+  if (isAddRelationPanelOpen()) {
+    return;
+  }
   if (sheetScorePath !== skill.path) {
     applySheetScoreEvent("close");
     sheetScorePath = skill.path;
@@ -701,21 +915,7 @@ function openSheet(skill, anchorEl) {
     ttUpdated.hidden = true;
     ttUpdated.textContent = "";
   }
-  ttRelations.replaceChildren();
-  const installedByName = new Map(skills.map((item) => [item.name, item]));
-  if ((skill.dependencies ?? []).length > 0) {
-    ttRelations.append(relationRow("Depends on", skill.dependencies, installedByName));
-  }
-  const usedBy = skills.filter((item) => (item.dependencies ?? []).includes(skill.name));
-  if (usedBy.length > 0) {
-    ttRelations.append(
-      relationRow(
-        "Used by",
-        usedBy.map((item) => item.name),
-        installedByName,
-      ),
-    );
-  }
+  renderSheetRelations(skill);
   renderSheetVote(skill);
   renderSheetTags(skill);
   renderAcknowledge();
@@ -739,6 +939,18 @@ function openSheet(skill, anchorEl) {
   }
   tooltipEl.style.left = `${left}px`;
   tooltipEl.style.top = `${top}px`;
+}
+
+function renderSheetRelations(skill) {
+  ttRelations.replaceChildren();
+  const installedByName = new Map(skills.map((item) => [item.name, item]));
+  const relations = dependencyNamesFor(skill.path, mappedSkills(), memoryRecords, dependencyRecords);
+  if (relations.dependsOn.length > 0) {
+    ttRelations.append(relationRow("Depends on", relations.dependsOn, installedByName));
+  }
+  if (relations.usedBy.length > 0) {
+    ttRelations.append(relationRow("Used by", relations.usedBy, installedByName));
+  }
 }
 
 function relationRow(label, names, installedByName) {
@@ -974,11 +1186,7 @@ function createSplitTagChip(tag, blocked) {
   search.append(studioIcon("/icons/search.svg", 14));
   search.addEventListener("click", (event) => {
     event.stopPropagation();
-    history.replaceState(
-      null,
-      "",
-      withSearchParam(`${location.pathname}${location.search}${location.hash}`, tag.label),
-    );
+    commitSearch(`tag:${tag.label}`);
   });
   const remove = document.createElement("button");
   remove.type = "button";
@@ -1021,6 +1229,7 @@ function createAddTagChip(blocked) {
 
 function createAddTagField(blocked) {
   const form = document.createElement("form");
+  form.id = "tt-add-tag-field";
   form.className = "inline-flex";
   const input = document.createElement("input");
   input.type = "text";
@@ -1033,6 +1242,12 @@ function createAddTagField(blocked) {
     event.preventDefault();
     event.stopPropagation();
     submitAddTag(input.value);
+  });
+  form.addEventListener("focusout", (event) => {
+    if (tagPatchPending || form.contains(event.relatedTarget)) {
+      return;
+    }
+    cancelAddTag();
   });
   input.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
@@ -1194,6 +1409,7 @@ function renderAll() {
   renderSidebar();
   renderStats();
   renderGrids();
+  renderSearchModeTags();
 }
 
 resetCategoryBtn.addEventListener("click", () => {
@@ -1201,8 +1417,118 @@ resetCategoryBtn.addEventListener("click", () => {
   closeTooltip();
   renderAll();
 });
+function searchQueryFromLocation() {
+  return new URL(location.href).searchParams.get("search") ?? "";
+}
+
+function syncSearchFromLocation() {
+  query = searchQueryFromLocation();
+  skillSearch.value = query;
+  if (document.activeElement !== skillSearchUses) {
+    const match = /^used:(\d+)$/.exec(query.trim());
+    skillSearchUses.value = match ? match[1] : "";
+  }
+}
+
+function commitSearch(value) {
+  history.replaceState(
+    null,
+    "",
+    withSearchParam(`${location.pathname}${location.search}${location.hash}`, value),
+  );
+  syncSearchFromLocation();
+  closeTooltip();
+  renderAll();
+}
+
+function openSearchMenu() {
+  skillSearchMenu.hidden = false;
+  skillSearch.setAttribute("aria-expanded", "true");
+  renderSearchModeTags();
+}
+
+function closeSearchMenu() {
+  if (skillSearchMenu.hidden) {
+    return;
+  }
+  skillSearchMenu.hidden = true;
+  skillSearch.setAttribute("aria-expanded", "false");
+}
+
+function renderSearchModeStars() {
+  skillSearchStars.replaceChildren();
+  for (let value = 1; value <= 5; value += 1) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.dataset.searchRating = String(value);
+    btn.setAttribute("aria-label", `Rating ${value}`);
+    btn.append(studioIcon("/icons/heart-filled.svg", 20, "studio-icon text-rating"));
+    btn.addEventListener("click", () => {
+      commitSearch(`rating:${value}`);
+    });
+    skillSearchStars.append(btn);
+  }
+}
+
+function renderSearchModeTags() {
+  skillSearchTags.replaceChildren();
+  const tags = tagRecords.toSorted((a, b) => String(a.label).localeCompare(String(b.label)));
+  if (tags.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "font-body text-body-sm text-on-surface-variant";
+    empty.textContent = "No tags";
+    skillSearchTags.append(empty);
+    return;
+  }
+  for (const tag of tags) {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className =
+      "inline-flex items-center px-gutter-sm py-0.5 rounded-full bg-surface-container font-label text-label-sm";
+    chip.textContent = tag.label;
+    chip.addEventListener("click", () => {
+      commitSearch(`tag:${tag.label}`);
+    });
+    skillSearchTags.append(chip);
+  }
+}
+
+syncSearchFromLocation();
+renderSearchModeStars();
 skillSearch.addEventListener("input", (event) => {
-  query = event.target.value;
+  commitSearch(event.target.value);
+});
+skillSearch.addEventListener("focus", openSearchMenu);
+skillSearch.addEventListener("click", openSearchMenu);
+skillSearch.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") {
+    closeSearchMenu();
+  }
+});
+skillSearchUses.addEventListener("input", () => {
+  const raw = skillSearchUses.value;
+  if (raw === "") {
+    commitSearch("");
+    return;
+  }
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < 0) {
+    return;
+  }
+  commitSearch(`used:${n}`);
+});
+document.addEventListener("mousedown", (event) => {
+  const target = event.target;
+  if (!(target instanceof Node)) {
+    return;
+  }
+  if (skillSearch.contains(target) || skillSearchMenu.contains(target)) {
+    return;
+  }
+  closeSearchMenu();
+});
+window.addEventListener("popstate", () => {
+  syncSearchFromLocation();
   closeTooltip();
   renderAll();
 });
@@ -1215,12 +1541,25 @@ function isAddCategoryPanelOpen() {
   return addCategoryPanel.classList.contains("is-open");
 }
 
+function isAddRelationPanelOpen() {
+  return addRelationPanel.classList.contains("is-open");
+}
+
 function settleCategoryPanelMotion() {
   if (!categoryPanelAnimating) {
     return;
   }
   categoryPanelAnimating = false;
   clearTimeout(categoryPanelMotionTimer);
+  drawDependencyEdges();
+}
+
+function settleRelationPanelMotion() {
+  if (!relationPanelAnimating) {
+    return;
+  }
+  relationPanelAnimating = false;
+  clearTimeout(relationPanelMotionTimer);
   drawDependencyEdges();
 }
 
@@ -1249,26 +1588,79 @@ function setAddCategoryPanelOpen(open) {
   }
 }
 
-sortRatingBtn.addEventListener("click", () => {
-  sortByRating = !sortByRating;
-  sortRatingBtn.setAttribute("aria-pressed", sortByRating ? "true" : "false");
-  renderAll();
-});
+function setAddRelationPanelOpen(open) {
+  addRelationPanel.classList.toggle("is-open", open);
+  addRelationPanel.setAttribute("aria-hidden", open ? "false" : "true");
+  addRelationPanel.toggleAttribute("inert", !open);
+  manageRelationsBtn.setAttribute("aria-expanded", open ? "true" : "false");
+  manageRelationsBtn.className = open ? MANAGE_CATEGORIES_BTN_OPEN : MANAGE_CATEGORIES_BTN_CLOSED;
+  relationPanelAnimating = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  clearTimeout(relationPanelMotionTimer);
+  if (relationPanelAnimating) {
+    relationPanelMotionTimer = setTimeout(settleRelationPanelMotion, ADD_CATEGORY_PANEL_MS);
+  }
+  if (open) {
+    closeTooltip();
+  } else if (linkingFromPath) {
+    clearLinking();
+  }
+  renderGrids();
+}
+
 addCategoryPanel.addEventListener("transitionend", (event) => {
   if (event.target !== addCategoryPanel || event.propertyName !== "grid-template-rows") {
     return;
   }
   settleCategoryPanelMotion();
 });
+addRelationPanel.addEventListener("transitionend", (event) => {
+  if (event.target !== addRelationPanel || event.propertyName !== "grid-template-rows") {
+    return;
+  }
+  settleRelationPanelMotion();
+});
 manageCategoriesBtn.addEventListener("click", () => {
-  setAddCategoryPanelOpen(!isAddCategoryPanelOpen());
+  if (isAddCategoryPanelOpen()) {
+    setAddCategoryPanelOpen(false);
+    return;
+  }
+  if (isAddRelationPanelOpen()) {
+    setAddRelationPanelOpen(false);
+  }
+  setAddCategoryPanelOpen(true);
+});
+manageRelationsBtn.addEventListener("click", () => {
+  if (isAddRelationPanelOpen()) {
+    setAddRelationPanelOpen(false);
+    return;
+  }
+  if (isAddCategoryPanelOpen()) {
+    setAddCategoryPanelOpen(false);
+  }
+  setAddRelationPanelOpen(true);
 });
 addCategoryCancelBtn.addEventListener("click", () => {
   setAddCategoryPanelOpen(false);
   manageCategoriesBtn.focus();
 });
+addRelationCancelBtn.addEventListener("click", () => {
+  setAddRelationPanelOpen(false);
+  manageRelationsBtn.focus();
+});
 document.addEventListener("keydown", (event) => {
-  if (event.key !== "Escape" || !isAddCategoryPanelOpen()) {
+  if (event.key !== "Escape") {
+    return;
+  }
+  if (linkingFromPath) {
+    clearLinking();
+    return;
+  }
+  if (isAddRelationPanelOpen()) {
+    setAddRelationPanelOpen(false);
+    manageRelationsBtn.focus();
+    return;
+  }
+  if (!isAddCategoryPanelOpen()) {
     return;
   }
   setAddCategoryPanelOpen(false);
@@ -1278,56 +1670,80 @@ document.getElementById("add-category-form").addEventListener("submit", (event) 
   event.preventDefault();
   submitCreateCategory(document.getElementById("new-cat-name").value);
 });
-function readAgentPromptHidden() {
-  try {
-    return localStorage.getItem(AGENT_PROMPT_HIDDEN_KEY) === "1";
-  } catch {
-    return false;
+function bindAgentPrompt({ storageKey, panel, hideBtn, showBtn, copyBtn, copyLabel, textEl }) {
+  let copyTimer = null;
+  function readHidden() {
+    try {
+      return localStorage.getItem(storageKey) === "1";
+    } catch {
+      return false;
+    }
   }
-}
-
-function writeAgentPromptHidden(hidden) {
-  try {
-    localStorage.setItem(AGENT_PROMPT_HIDDEN_KEY, hidden ? "1" : "0");
-  } catch {
-    /* ignore quota */
+  function writeHidden(hidden) {
+    try {
+      localStorage.setItem(storageKey, hidden ? "1" : "0");
+    } catch {
+      /* ignore quota */
+    }
   }
+  function applyHidden(hidden) {
+    panel.hidden = hidden;
+    panel.toggleAttribute("inert", hidden);
+    showBtn.hidden = !hidden;
+    showBtn.setAttribute("aria-expanded", hidden ? "false" : "true");
+  }
+  hideBtn.addEventListener("click", () => {
+    writeHidden(true);
+    applyHidden(true);
+    showBtn.focus();
+  });
+  showBtn.addEventListener("click", () => {
+    writeHidden(false);
+    applyHidden(false);
+    hideBtn.focus();
+  });
+  copyBtn.addEventListener("click", () => {
+    navigator.clipboard
+      .writeText(textEl.value)
+      .then(() => {
+        copyLabel.textContent = COPIED_PROMPT_LABEL;
+        clearTimeout(copyTimer);
+        copyTimer = setTimeout(() => {
+          copyLabel.textContent = COPY_PROMPT_LABEL;
+        }, COPY_PROMPT_RESET_MS);
+      })
+      .catch(() => {});
+  });
+  applyHidden(readHidden());
 }
 
-function applyAgentPromptHidden(hidden) {
-  agentPromptPanel.hidden = hidden;
-  agentPromptPanel.toggleAttribute("inert", hidden);
-  showAgentPromptBtn.hidden = !hidden;
-  showAgentPromptBtn.setAttribute("aria-expanded", hidden ? "false" : "true");
+bindAgentPrompt({
+  storageKey: AGENT_PROMPT_HIDDEN_KEY,
+  panel: document.getElementById("agent-prompt-panel"),
+  hideBtn: document.getElementById("hide-agent-prompt-btn"),
+  showBtn: document.getElementById("show-agent-prompt-btn"),
+  copyBtn: document.getElementById("copy-agent-prompt-btn"),
+  copyLabel: document.getElementById("copy-agent-prompt-label"),
+  textEl: document.getElementById("agent-prompt-text"),
+});
+bindAgentPrompt({
+  storageKey: RELATION_AGENT_PROMPT_HIDDEN_KEY,
+  panel: document.getElementById("relation-agent-prompt-panel"),
+  hideBtn: document.getElementById("hide-relation-agent-prompt-btn"),
+  showBtn: document.getElementById("show-relation-agent-prompt-btn"),
+  copyBtn: document.getElementById("copy-relation-agent-prompt-btn"),
+  copyLabel: document.getElementById("copy-relation-agent-prompt-label"),
+  textEl: document.getElementById("relation-agent-prompt-text"),
+});
+function applyToggleLinesChrome() {
+  toggleLinesBtn.setAttribute("aria-pressed", showAllLines ? "true" : "false");
+  toggleLinesBtn.setAttribute("aria-label", showAllLines ? "Routes visible" : "Selection only");
+  toggleLinesBtn.className = showAllLines ? TOGGLE_LINES_ON_CLASS : TOGGLE_LINES_OFF_CLASS;
 }
 
-hideAgentPromptBtn.addEventListener("click", () => {
-  writeAgentPromptHidden(true);
-  applyAgentPromptHidden(true);
-  showAgentPromptBtn.focus();
-});
-showAgentPromptBtn.addEventListener("click", () => {
-  writeAgentPromptHidden(false);
-  applyAgentPromptHidden(false);
-  hideAgentPromptBtn.focus();
-});
-applyAgentPromptHidden(readAgentPromptHidden());
-copyAgentPromptBtn.addEventListener("click", () => {
-  navigator.clipboard
-    .writeText(agentPromptText.value)
-    .then(() => {
-      copyAgentPromptLabel.textContent = COPIED_PROMPT_LABEL;
-      clearTimeout(copyPromptTimer);
-      copyPromptTimer = setTimeout(() => {
-        copyAgentPromptLabel.textContent = COPY_PROMPT_LABEL;
-      }, COPY_PROMPT_RESET_MS);
-    })
-    .catch(() => {});
-});
 toggleLinesBtn.addEventListener("click", () => {
   showAllLines = !showAllLines;
-  toggleLinesBtn.setAttribute("aria-pressed", showAllLines ? "true" : "false");
-  toggleLinesLabel.textContent = showAllLines ? "Routes visible" : "Selection only";
+  applyToggleLinesChrome();
   drawDependencyEdges();
 });
 ttUsedItBtn.addEventListener("click", (event) => {
@@ -1362,9 +1778,37 @@ tooltipEl.addEventListener("click", (event) => {
   }
 });
 document.addEventListener("click", (event) => {
+  const target = event.target;
+  if (
+    linkingFromPath &&
+    target instanceof Element &&
+    !target.closest("[data-skill-path]") &&
+    !target.closest("#relation-delete-layer")
+  ) {
+    clearLinking();
+  }
   if (!tooltipEl.hidden && !tooltipEl.contains(event.target) && !event.target.closest("[data-skill-path]")) {
     closeTooltip();
   }
+});
+relationToast.addEventListener("click", (event) => {
+  event.stopPropagation();
+});
+graphCanvas.addEventListener("pointermove", (event) => {
+  if (!linkingFromPath) {
+    return;
+  }
+  linkingCursor = cursorOnCanvas(event);
+  if (linkPreviewRaf) {
+    return;
+  }
+  linkPreviewRaf = requestAnimationFrame(() => {
+    linkPreviewRaf = 0;
+    if (!linkingFromPath) {
+      return;
+    }
+    drawDependencyEdges(true);
+  });
 });
 window.addEventListener("resize", () => {
   requestAnimationFrame(drawDependencyEdges);
@@ -1441,6 +1885,7 @@ function fetchMemoryPayload(url) {
 function fetchMemory() {
   memoryLoading = true;
   memoryError = "";
+  dependencyRecords = [];
   acknowledgePending = false;
   acknowledgeError = "";
   acknowledgeErrorPath = null;
@@ -1452,12 +1897,15 @@ function fetchMemory() {
   if (loadingSkill) {
     renderSheetVote(loadingSkill);
     renderSheetTags(loadingSkill);
+    renderSheetRelations(loadingSkill);
   }
+  updateHighlightAndEdges();
   Promise.allSettled([
     fetchMemoryPayload("/api/memory/skills"),
     fetchMemoryPayload("/api/memory/categories"),
     fetchMemoryPayload("/api/memory/tags"),
-  ]).then(([skillsResult, categoriesResult, tagsResult]) => {
+    fetchMemoryPayload("/api/memory/dependencies"),
+  ]).then(([skillsResult, categoriesResult, tagsResult, dependenciesResult]) => {
     const errors = [];
     if (skillsResult.status === "fulfilled") {
       memoryRecords = Array.isArray(skillsResult.value.records) ? skillsResult.value.records : [];
@@ -1480,6 +1928,14 @@ function fetchMemory() {
       tagRecords = [];
       tagsCatalogError = memoryErrorMessage(tagsResult.reason);
     }
+    if (dependenciesResult.status === "fulfilled") {
+      dependencyRecords = Array.isArray(dependenciesResult.value.records)
+        ? dependenciesResult.value.records
+        : [];
+    } else {
+      dependencyRecords = [];
+      errors.push(memoryErrorMessage(dependenciesResult.reason));
+    }
     memoryLoading = false;
     memoryError = errors.join(" ");
     renderAll();
@@ -1489,6 +1945,7 @@ function fetchMemory() {
     if (skill) {
       renderSheetVote(skill);
       renderSheetTags(skill);
+      renderSheetRelations(skill);
     }
   });
 }

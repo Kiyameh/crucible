@@ -40,6 +40,7 @@
   --edge-used: #fc0867;
   --edge-idle: #bdc9c6;
   --color-help: #e8b931;
+  --color-success: #1b8a4a;
 }
 html.dark {
   --color-primary: #ff8ab4;
@@ -80,6 +81,7 @@ html.dark {
   --edge-used: #ff8ab4;
   --edge-idle: #4a3e42;
   --color-help: #f5c84a;
+  --color-success: #3dce75;
 }
 [hidden] { display: none !important; }
 .studio-logotipo {
@@ -102,6 +104,17 @@ html.dark {
 }
 html.dark .studio-select {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M2.5 4.5L6 8l3.5-3.5' stroke='%23c9bdc1' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+#skill-search-uses {
+  appearance: textfield;
+}
+#skill-search-uses::-webkit-outer-spin-button,
+#skill-search-uses::-webkit-inner-spin-button {
+  appearance: none;
+  margin: 0;
+}
+#relation-toast-check {
+  color: var(--color-success);
 }
 .studio-icon {
   display: inline-block;
@@ -180,6 +193,14 @@ html.dark .studio-select {
 }
 #new-cat-name::placeholder {
   color: color-mix(in srgb, var(--color-on-surface-variant) 55%, transparent);
+}
+#relation-delete-layer button {
+  pointer-events: auto;
+}
+#relation-delete-layer button:hover {
+  color: var(--color-error);
+  border-color: var(--color-error);
+  background: var(--color-surface-container-lowest);
 }
 .category-skill-list {
   min-height: 4rem;

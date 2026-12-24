@@ -95,6 +95,9 @@ test("first skill sync mints a UUID and stores the SKILL.md SHA-256 in skills.js
     assert.deepEqual(record?.scores, []);
     assert.deepEqual(record?.tagIds, []);
     assert.equal(record?.categoryId, null);
+    assert.equal("dependsOnIds" in record, false);
+    assert.equal("fromId" in record, false);
+    assert.equal("toId" in record, false);
     assert.equal(
       existsSync(path.join(project, "kit/skills/ops/lantern/SKILL.md")),
       true,
@@ -203,6 +206,7 @@ test("unique orphan with the same hash rebinds id to the new locator", async () 
     assert.deepEqual(records[0]?.scores, original?.scores);
     assert.deepEqual(records[0]?.tagIds, original?.tagIds);
     assert.equal(records[0]?.categoryId, original?.categoryId);
+    assert.equal(existsSync(path.join(project, ".crucible/memory/dependencies.json")), false);
   } finally {
     rmSync(project, { recursive: true, force: true });
   }
@@ -371,6 +375,62 @@ test("tag record key that does not match id fails parse and leaves bytes unchang
   }
 });
 
+test("skill record with dependsOnIds fails parse and leaves bytes unchanged", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "wr-memory-"));
+  try {
+    writeOverlay(project);
+    writeFile(project, "kit/skills/ops/lantern/SKILL.md", LANTERN_SKILL);
+    const invalid = `${JSON.stringify({
+      version: 1,
+      records: {
+        "11111111-1111-4111-8111-111111111111": {
+          ...skillRecordFields("kit/skills/ops/lantern", LANTERN_HASH),
+          dependsOnIds: ["22222222-2222-4222-8222-222222222222"],
+        },
+      },
+    })}\n`;
+    writeFile(project, ".crucible/memory/skills.json", invalid);
+    const repository = createFsMetadataRepository(project);
+    const inventory = await readInventory(project);
+    await assert.rejects(() => syncArtifactMemory(repository, inventory, "host"), /envelope/i);
+    assert.equal(readFileSync(path.join(project, ".crucible/memory/skills.json"), "utf8"), invalid);
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("rules record with fromId or toId fails parse and leaves bytes unchanged", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "wr-memory-"));
+  try {
+    writeOverlay(project);
+    writeFile(project, "kit/rules/team/safety.md", SAFETY_RULE);
+    const invalid = `${JSON.stringify({
+      version: 1,
+      records: {
+        "11111111-1111-4111-8111-111111111111": {
+          id: "11111111-1111-4111-8111-111111111111",
+          projectId: "host",
+          locator: "kit/rules/team/safety.md",
+          contentHash: SAFETY_HASH,
+          authorId: "local",
+          createdAt: "2026-12-24T00:00:00.000Z",
+          updatedAt: "2026-12-24T00:00:00.000Z",
+          fields: {},
+          fromId: "22222222-2222-4222-8222-222222222222",
+          toId: "33333333-3333-4333-8333-333333333333",
+        },
+      },
+    })}\n`;
+    writeFile(project, ".crucible/memory/rules.json", invalid);
+    const repository = createFsMetadataRepository(project);
+    const inventory = await readInventory(project);
+    await assert.rejects(() => syncArtifactMemory(repository, inventory, "host"), /envelope/i);
+    assert.equal(readFileSync(path.join(project, ".crucible/memory/rules.json"), "utf8"), invalid);
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
 test("rules record with categoryId fails parse and leaves bytes unchanged", async () => {
   const project = mkdtempSync(path.join(tmpdir(), "wr-memory-"));
   try {
@@ -441,6 +501,114 @@ test("category record key that does not match id fails parse and leaves bytes un
     await assert.rejects(() => repository.loadEnvelope("categories"), /envelope/i);
     assert.equal(
       readFileSync(path.join(project, ".crucible/memory/categories.json"), "utf8"),
+      invalid,
+    );
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("a valid dependencies envelope loads with fromId and toId UUIDs", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "wr-memory-"));
+  try {
+    writeOverlay(project);
+    const valid = {
+      version: 1,
+      records: {
+        "11111111-1111-4111-8111-111111111111": {
+          id: "11111111-1111-4111-8111-111111111111",
+          projectId: "host",
+          fromId: "22222222-2222-4222-8222-222222222222",
+          toId: "33333333-3333-4333-8333-333333333333",
+          authorId: "local",
+          createdAt: "2026-12-24T00:00:00.000Z",
+          updatedAt: "2026-12-24T00:00:00.000Z",
+        },
+      },
+    };
+    writeFile(project, ".crucible/memory/dependencies.json", `${JSON.stringify(valid, null, 2)}\n`);
+    const repository = createFsMetadataRepository(project);
+    const envelope = await repository.loadEnvelope("dependencies");
+    assert.equal(envelope.version, 1);
+    const record = envelope.records["11111111-1111-4111-8111-111111111111"];
+    assert.equal(record?.fromId, "22222222-2222-4222-8222-222222222222");
+    assert.equal(record?.toId, "33333333-3333-4333-8333-333333333333");
+    assert.equal(record?.projectId, "host");
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("invalid dependencies JSON throws and leaves the file bytes unchanged", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "wr-memory-"));
+  try {
+    writeOverlay(project);
+    const garbage = "{not json";
+    writeFile(project, ".crucible/memory/dependencies.json", garbage);
+    const repository = createFsMetadataRepository(project);
+    await assert.rejects(() => repository.loadEnvelope("dependencies"), /memory|json|envelope/i);
+    assert.equal(
+      readFileSync(path.join(project, ".crucible/memory/dependencies.json"), "utf8"),
+      garbage,
+    );
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("dependency record key that does not match id fails parse and leaves bytes unchanged", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "wr-memory-"));
+  try {
+    writeOverlay(project);
+    const invalid = `${JSON.stringify({
+      version: 1,
+      records: {
+        "11111111-1111-4111-8111-111111111111": {
+          id: "22222222-2222-4222-8222-222222222222",
+          projectId: "host",
+          fromId: "33333333-3333-4333-8333-333333333333",
+          toId: "44444444-4444-4444-8444-444444444444",
+          authorId: "local",
+          createdAt: "2026-12-24T00:00:00.000Z",
+          updatedAt: "2026-12-24T00:00:00.000Z",
+        },
+      },
+    })}\n`;
+    writeFile(project, ".crucible/memory/dependencies.json", invalid);
+    const repository = createFsMetadataRepository(project);
+    await assert.rejects(() => repository.loadEnvelope("dependencies"), /envelope/i);
+    assert.equal(
+      readFileSync(path.join(project, ".crucible/memory/dependencies.json"), "utf8"),
+      invalid,
+    );
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("dependency record with non-UUID fromId or toId fails parse and leaves bytes unchanged", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "wr-memory-"));
+  try {
+    writeOverlay(project);
+    const invalid = `${JSON.stringify({
+      version: 1,
+      records: {
+        "11111111-1111-4111-8111-111111111111": {
+          id: "11111111-1111-4111-8111-111111111111",
+          projectId: "host",
+          fromId: "lantern",
+          toId: "beacon",
+          authorId: "local",
+          createdAt: "2026-12-24T00:00:00.000Z",
+          updatedAt: "2026-12-24T00:00:00.000Z",
+        },
+      },
+    })}\n`;
+    writeFile(project, ".crucible/memory/dependencies.json", invalid);
+    const repository = createFsMetadataRepository(project);
+    await assert.rejects(() => repository.loadEnvelope("dependencies"), /envelope/i);
+    assert.equal(
+      readFileSync(path.join(project, ".crucible/memory/dependencies.json"), "utf8"),
       invalid,
     );
   } finally {

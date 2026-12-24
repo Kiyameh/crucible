@@ -467,6 +467,109 @@ export async function applySkillCategoryOp(repository, inventoryItems, projectId
   return { kind: "ok", record: toMemoryDto(next, locators, new Map([[next.locator, liveHash]])) };
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export function parseDependenciesPatchBody(parsed) {
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return { kind: "invalid" };
+  }
+  const keys = Object.keys(parsed);
+  const op = parsed.op;
+  if (op === "createDependency") {
+    if (
+      keys.length !== 3 ||
+      typeof parsed.fromId !== "string" ||
+      typeof parsed.toId !== "string" ||
+      !UUID.test(parsed.fromId) ||
+      !UUID.test(parsed.toId)
+    ) {
+      return { kind: "invalid" };
+    }
+    return { kind: "ok", op, fromId: parsed.fromId, toId: parsed.toId };
+  }
+  if (op === "deleteDependency") {
+    if (keys.length !== 2 || typeof parsed.id !== "string" || !parsed.id) {
+      return { kind: "invalid" };
+    }
+    return { kind: "ok", op, id: parsed.id };
+  }
+  return { kind: "invalid" };
+}
+
+function toDependencyDto(record) {
+  return {
+    id: record.id,
+    projectId: record.projectId,
+    fromId: record.fromId,
+    toId: record.toId,
+    authorId: record.authorId,
+    createdAt: record.createdAt,
+    updatedAt: record.updatedAt,
+  };
+}
+
+export async function listDependencyDtos(repository, projectId) {
+  const envelope = await repository.loadEnvelope("dependencies");
+  return Object.values(envelope.records)
+    .filter((record) => record.projectId === projectId)
+    .map(toDependencyDto)
+    .sort((left, right) => {
+      const fromCmp = left.fromId.localeCompare(right.fromId);
+      return fromCmp !== 0 ? fromCmp : left.toId.localeCompare(right.toId);
+    });
+}
+
+export async function createDependency(repository, inventoryItems, projectId, fromId, toId) {
+  if (fromId === toId) {
+    return { kind: "invalid" };
+  }
+  const skills = await repository.loadEnvelope("skills");
+  const from = skills.records[fromId];
+  const to = skills.records[toId];
+  if (!from || from.projectId !== projectId || !to || to.projectId !== projectId) {
+    return { kind: "missing" };
+  }
+  const locators = new Set(inventoryItems.map((item) => item.path));
+  if (!locators.has(from.locator) || !locators.has(to.locator)) {
+    return { kind: "orphan" };
+  }
+  const envelope = await repository.loadEnvelope("dependencies");
+  const existing = Object.values(envelope.records).find(
+    (record) => record.projectId === projectId && record.fromId === fromId && record.toId === toId,
+  );
+  if (existing) {
+    return { kind: "ok", record: toDependencyDto(existing) };
+  }
+  const now = new Date().toISOString();
+  const id = crypto.randomUUID();
+  const record = {
+    id,
+    projectId,
+    fromId,
+    toId,
+    authorId: AUTHOR_ID,
+    createdAt: now,
+    updatedAt: now,
+  };
+  await repository.saveEnvelope("dependencies", {
+    version: 1,
+    records: { ...envelope.records, [id]: record },
+  });
+  return { kind: "ok", record: toDependencyDto(record) };
+}
+
+export async function deleteDependency(repository, projectId, id) {
+  const envelope = await repository.loadEnvelope("dependencies");
+  const record = envelope.records[id];
+  if (!record || record.projectId !== projectId) {
+    return { kind: "missing" };
+  }
+  const records = { ...envelope.records };
+  delete records[id];
+  await repository.saveEnvelope("dependencies", { version: 1, records });
+  return { kind: "ok", record: { id } };
+}
+
 export async function applySkillTagOp(repository, inventoryItems, projectId, command) {
   const envelope = await repository.loadEnvelope("skills");
   const record = envelope.records[command.id];

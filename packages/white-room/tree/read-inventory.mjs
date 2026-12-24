@@ -47,7 +47,6 @@ function readSkills(projectRoot, overlay) {
     const skill = {
       name: frontmatter.name ?? path.basename(path.dirname(file)),
       description: frontmatter.description ?? "",
-      dependencies: frontmatter.dependencies,
       path: posixPath(path.join(overlay.skillsRoot, relativeDir)),
     };
     if (frontmatter.version) {
@@ -265,9 +264,7 @@ function walkFiles(root, predicate) {
 function parseFrontmatter(text) {
   const block = frontmatterBlock(text);
   const fields = parseFields(block);
-  const parsed = {
-    dependencies: parseCsv(fields.dependencies),
-  };
+  const parsed = {};
   if (fields.name) {
     parsed.name = fields.name;
   }

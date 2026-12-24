@@ -9,7 +9,11 @@ export { assignedTagsFor, canAcknowledge, memoryRecordFor, scoreListsByLocator }
 
 export function withSearchParam(href, label) {
   const url = new URL(href, "http://studio.local/");
-  url.searchParams.set("search", label);
+  if (label) {
+    url.searchParams.set("search", label);
+  } else {
+    url.searchParams.delete("search");
+  }
   return `${url.pathname}${url.search}${url.hash}`;
 }
 
@@ -201,13 +205,9 @@ export function buildMapView(input) {
   const categoryFilter = input.categoryFilter ?? null;
   const votes = input.votes ?? {};
   const visible = query
-    ? skills.filter((item) => matchesQuery(item, query))
+    ? skills.filter((item) => matchesQuery(item, query, { votes }))
     : skills.slice();
-  if (input.sortByRating) {
-    visible.sort((left, right) => compareByRating(left, right, votes));
-  } else {
-    visible.sort((left, right) => comparePosix(left.path, right.path));
-  }
+  visible.sort((left, right) => comparePosix(left.path, right.path));
 
   const catalog = query ? [] : catalogEntries(input);
   let columns = columnsFor(visible, catalog);
@@ -215,7 +215,6 @@ export function buildMapView(input) {
     columns = columns.filter((column) => column.id === categoryFilter);
   }
 
-  const depCount = skills.reduce((sum, item) => sum + (item.dependencies ?? []).length, 0);
   const skillMeans = skills
     .map((item) => scoreFor(votes, item.path).mean)
     .filter((value) => value !== null);
@@ -223,54 +222,138 @@ export function buildMapView(input) {
     columns,
     stats: {
       skillCount: skills.length,
-      depCount,
       avgRating: skillMeans.length === 0 ? null : mean(skillMeans),
     },
     sidebar: buildSidebar(skills, categoryFilter, catalogEntries(input)),
   };
 }
 
-export function dependencyEdges(skills) {
-  const installed = new Map();
-  for (const item of skills) {
-    const list = installed.get(item.name) ?? [];
-    list.push(item);
-    installed.set(item.name, list);
-  }
-  const edges = [];
-  for (const item of skills) {
-    for (const depName of item.dependencies ?? []) {
-      const targets = installed.get(depName);
-      if (!targets) {
-        continue;
-      }
-      for (const target of targets) {
-        edges.push({ from: item.path, to: target.path });
-      }
+function liveSkillByMemoryId(skills, memoryRecords) {
+  const live = new Map();
+  for (const skill of skills ?? []) {
+    const record = memoryRecordFor(skill.path, memoryRecords ?? []);
+    if (!record || record.orphan) {
+      continue;
     }
+    live.set(record.id, skill);
+  }
+  return live;
+}
+
+const SAME_COLUMN_OVERLAP = 0.5;
+const LEFT_LOOP_GUTTER = 32;
+
+function rectsShareColumn(source, target) {
+  const overlap = Math.min(source.right, target.right) - Math.max(source.left, target.left);
+  const minWidth = Math.min(source.width, target.width);
+  return minWidth > 0 && overlap / minWidth >= SAME_COLUMN_OVERLAP;
+}
+
+export function dependencyEdgeGeometry(source, target, origin) {
+  const sx = source.left - origin.left + source.width / 2;
+  const sy = source.top - origin.top + source.height / 2;
+  const tx = target.left - origin.left + target.width / 2;
+  const ty = target.top - origin.top + target.height / 2;
+  const dx = tx - sx;
+  const dy = ty - sy;
+  if (rectsShareColumn(source, target)) {
+    const startX = source.left - origin.left;
+    const startY = sy;
+    const endX = target.left - origin.left;
+    const endY = ty;
+    const loopX = Math.min(startX, endX) - LEFT_LOOP_GUTTER;
+    return { startX, startY, endX, endY, c1x: loopX, c1y: startY, c2x: loopX, c2y: endY };
+  }
+  let startX = sx;
+  let startY = sy;
+  let endX = tx;
+  let endY = ty;
+  const horizontal = Math.abs(dx) > Math.abs(dy);
+  if (horizontal) {
+    startX = dx > 0 ? source.right - origin.left : source.left - origin.left;
+    endX = dx > 0 ? target.left - origin.left : target.right - origin.left;
+  } else {
+    startY = dy > 0 ? source.bottom - origin.top : source.top - origin.top;
+    endY = dy > 0 ? target.top - origin.top : target.bottom - origin.top;
+  }
+  const midX = (startX + endX) / 2;
+  const midY = (startY + endY) / 2;
+  const curveOffset = Math.min(48, Math.max(18, Math.hypot(endX - startX, endY - startY) * 0.18));
+  return {
+    startX,
+    startY,
+    endX,
+    endY,
+    c1x: horizontal ? midX : startX,
+    c1y: (horizontal ? startY : midY) - curveOffset * 0.15,
+    c2x: horizontal ? midX : endX,
+    c2y: (horizontal ? endY : midY) + curveOffset * 0.15,
+  };
+}
+
+export function edgePathMidpoint(geo) {
+  const t = 0.5;
+  const rest = 1 - t;
+  const a = rest * rest * rest;
+  const b = 3 * rest * rest * t;
+  const c = 3 * rest * t * t;
+  const d = t * t * t;
+  return {
+    x: a * geo.startX + b * geo.c1x + c * geo.c2x + d * geo.endX,
+    y: a * geo.startY + b * geo.c1y + c * geo.c2y + d * geo.endY,
+  };
+}
+
+export function dependencyEdges(skills, memoryRecords, dependencyRecords) {
+  const live = liveSkillByMemoryId(skills, memoryRecords);
+  const edges = [];
+  for (const edge of dependencyRecords ?? []) {
+    const from = live.get(edge.fromId);
+    const to = live.get(edge.toId);
+    if (!from || !to) {
+      continue;
+    }
+    edges.push({ id: edge.id, from: from.path, to: to.path });
   }
   return edges;
 }
 
-export function relatedPaths(focusPath, skills) {
-  const focus = skills.find((item) => item.path === focusPath);
-  if (!focus) {
-    return new Set();
+export function relatedPaths(focusPath, skills, memoryRecords, dependencyRecords) {
+  const related = new Set();
+  if (!focusPath) {
+    return related;
   }
-  const related = new Set([focus.path]);
-  const installedByName = new Map(skills.map((item) => [item.name, item]));
-  for (const depName of focus.dependencies ?? []) {
-    const target = installedByName.get(depName);
-    if (target) {
-      related.add(target.path);
+  related.add(focusPath);
+  for (const edge of dependencyEdges(skills, memoryRecords, dependencyRecords)) {
+    if (edge.from === focusPath) {
+      related.add(edge.to);
     }
-  }
-  for (const item of skills) {
-    if ((item.dependencies ?? []).includes(focus.name)) {
-      related.add(item.path);
+    if (edge.to === focusPath) {
+      related.add(edge.from);
     }
   }
   return related;
+}
+
+export function dependencyNamesFor(focusPath, skills, memoryRecords, dependencyRecords) {
+  const byPath = new Map((skills ?? []).map((item) => [item.path, item]));
+  const dependsOn = [];
+  const usedBy = [];
+  for (const edge of dependencyEdges(skills, memoryRecords, dependencyRecords)) {
+    if (edge.from === focusPath) {
+      const skill = byPath.get(edge.to);
+      if (skill) {
+        dependsOn.push(skill.name);
+      }
+    }
+    if (edge.to === focusPath) {
+      const skill = byPath.get(edge.from);
+      if (skill) {
+        usedBy.push(skill.name);
+      }
+    }
+  }
+  return { dependsOn, usedBy };
 }
 
 export function skillsWithJoinedCategories(skills, memoryRecords, categoryRecords) {
@@ -286,11 +369,64 @@ export function skillsWithJoinedCategories(skills, memoryRecords, categoryRecord
   });
 }
 
-export function matchesQuery(skill, query) {
-  const haystacks = [skill.name, skill.description, skill.category]
+export function matchesQuery(skill, query, extra = {}) {
+  const parsed = parseSkillSearch(query);
+  if (parsed.kind === "tag") {
+    return matchesTagSearch(skill, parsed.value);
+  }
+  if (parsed.kind === "rating") {
+    return matchesRatingSearch(skill, parsed.value, extra.votes);
+  }
+  if (parsed.kind === "used") {
+    return matchesUsedSearch(skill, parsed.value, extra.votes);
+  }
+  if (!parsed.value) {
+    return true;
+  }
+  const haystacks = [skill.name, skill.description]
     .filter((value) => typeof value === "string" && value)
     .map((value) => value.toLowerCase());
-  return haystacks.some((value) => value.includes(query));
+  return haystacks.some((value) => value.includes(parsed.value));
+}
+
+export function parseSkillSearch(raw) {
+  const query = (raw ?? "").trim();
+  const prefixed = /^(tag|rating|used):(.*)$/i.exec(query);
+  if (!prefixed) {
+    return { kind: "text", value: query.toLowerCase() };
+  }
+  return { kind: prefixed[1].toLowerCase(), value: prefixed[2].trim() };
+}
+
+function matchesTagSearch(skill, value) {
+  if (!value) {
+    return false;
+  }
+  const needle = value.toLowerCase();
+  return (skill.tagLabels ?? []).some(
+    (label) => typeof label === "string" && label.toLowerCase().includes(needle),
+  );
+}
+
+function matchesRatingSearch(skill, value, votes) {
+  const min = Number.parseInt(value, 10);
+  if (!Number.isInteger(min) || min < MIN_RATING || min > MAX_RATING || String(min) !== value) {
+    return false;
+  }
+  const meanValue = scoreFor(votes ?? {}, skill.path).mean;
+  if (meanValue === null) {
+    return false;
+  }
+  const max = min === MAX_RATING ? MAX_RATING : min + 1;
+  return min === MAX_RATING ? meanValue === MAX_RATING : meanValue >= min && meanValue < max;
+}
+
+function matchesUsedSearch(skill, value, votes) {
+  const min = Number.parseInt(value, 10);
+  if (!Number.isInteger(min) || min < 0 || String(min) !== value) {
+    return false;
+  }
+  return scoreFor(votes ?? {}, skill.path).count >= min;
 }
 
 function categoryId(display) {
@@ -390,20 +526,6 @@ function buildSidebar(skills, categoryFilter, catalogLabels = []) {
       pressed: categoryFilter === column.id,
     }),
   );
-}
-
-function compareByRating(left, right, votes) {
-  const leftScore = scoreFor(votes, left.path);
-  const rightScore = scoreFor(votes, right.path);
-  const leftRank = leftScore.mean ?? -1;
-  const rightRank = rightScore.mean ?? -1;
-  if (rightRank !== leftRank) {
-    return rightRank - leftRank;
-  }
-  if (rightScore.count !== leftScore.count) {
-    return rightScore.count - leftScore.count;
-  }
-  return comparePosix(left.path, right.path);
 }
 
 function normalizeList(value) {

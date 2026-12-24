@@ -9,6 +9,7 @@ const ENVELOPE_FILES = {
   rules: "rules.json",
   tags: "tags.json",
   categories: "categories.json",
+  dependencies: "dependencies.json",
 };
 
 export function createFsMetadataRepository(projectRoot, options = {}) {

@@ -76,10 +76,10 @@ React
     assert.equal("technology" in (bootstrap ?? {}), false);
     assert.equal(bootstrap?.version, "1.5.0");
     assert.equal(bootstrap?.updated, "2026-12-20");
-    assert.deepEqual(bootstrap?.dependencies, []);
+    assert.equal("dependencies" in (bootstrap ?? {}), false);
     const conventions = byName.get("conventions");
     assert.equal("category" in (conventions ?? {}), false);
-    assert.deepEqual(conventions?.dependencies, ["bootstrap"]);
+    assert.equal("dependencies" in (conventions ?? {}), false);
     assert.equal("version" in (conventions ?? {}), false);
     assert.equal("failed" in inventory, false);
   } finally {

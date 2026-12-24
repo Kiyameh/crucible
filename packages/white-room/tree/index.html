@@ -86,30 +86,44 @@
               </div>
               <span class="text-outline-variant">|</span>
               <div class="flex items-center gap-gutter-xs">
-                <span class="font-mono text-mono-md text-primary tabular-nums font-bold" id="stat-total-links">0</span>
-                <span class="font-label text-label-sm text-on-surface-variant">dependencies</span>
-              </div>
-              <span class="text-outline-variant">|</span>
-              <div class="flex items-center gap-gutter-xs">
                 <span class="studio-icon text-rating" style="width:15px;height:15px;-webkit-mask-image:url(/icons/heart.svg);mask-image:url(/icons/heart.svg)" aria-hidden="true"></span>
                 <span class="font-mono text-mono-md text-on-surface tabular-nums font-bold" id="stat-avg-rating">—</span>
               </div>
             </div>
-            <label class="relative">
-              <span class="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"><span class="studio-icon" style="width:18px;height:18px;-webkit-mask-image:url(/icons/search.svg);mask-image:url(/icons/search.svg)" aria-hidden="true"></span></span>
-              <input id="skill-search" type="search" placeholder="Search skills…" aria-label="Search skills" class="w-48 pl-9 pr-gutter-md py-gutter-xs rounded-full bg-surface-container-lowest border border-outline-variant font-body text-body-sm" />
-            </label>
-            <button id="sort-rating-btn" type="button" aria-pressed="false" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-surface-container-lowest border border-outline-variant">
-              <span class="studio-icon text-rating" style="width:16px;height:16px;-webkit-mask-image:url(/icons/heart.svg);mask-image:url(/icons/heart.svg)" aria-hidden="true"></span>
-              <span class="font-label text-label-md">Top rated</span>
-            </button>
+            <div class="relative">
+              <label class="relative block">
+                <span class="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"><span class="studio-icon" style="width:18px;height:18px;-webkit-mask-image:url(/icons/search.svg);mask-image:url(/icons/search.svg)" aria-hidden="true"></span></span>
+                <input id="skill-search" type="search" placeholder="Search skills…" aria-label="Search skills" aria-expanded="false" aria-controls="skill-search-menu" aria-haspopup="true" autocomplete="off" class="w-48 pl-9 pr-gutter-md py-gutter-xs rounded-full bg-surface-container-lowest border border-outline-variant font-body text-body-sm" />
+              </label>
+              <div id="skill-search-menu" hidden role="region" aria-label="Search modes" class="absolute left-1/2 top-full z-40 mt-gutter-xs w-72 -translate-x-1/2 p-gutter-md rounded-lg bg-surface-container-lowest border border-outline-variant flex flex-col gap-gutter-md">
+                <div>
+                  <p id="skill-search-stars-label" class="font-label text-label-sm text-on-surface-variant">By stars</p>
+                  <div id="skill-search-stars" class="flex items-center gap-gutter-xs mt-gutter-xs" role="group" aria-labelledby="skill-search-stars-label"></div>
+                </div>
+                <label class="flex flex-col gap-gutter-xs">
+                  <span class="font-label text-label-sm text-on-surface-variant">By uses</span>
+                  <span class="flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-md bg-surface-container-low border border-outline-variant font-body text-body-sm">
+                    <span class="text-on-surface-variant">at least</span>
+                    <input id="skill-search-uses" type="number" min="0" step="1" inputmode="numeric" class="w-10 min-w-0 bg-transparent border-0 p-0 text-center font-mono text-mono-md tabular-nums text-on-surface" />
+                    <span class="text-on-surface-variant">times</span>
+                  </span>
+                </label>
+                <div>
+                  <p id="skill-search-tags-label" class="font-label text-label-sm text-on-surface-variant">By tag</p>
+                  <div id="skill-search-tags" class="flex flex-wrap gap-gutter-xs mt-gutter-xs" role="group" aria-labelledby="skill-search-tags-label"></div>
+                </div>
+              </div>
+            </div>
             <button id="manage-categories-btn" type="button" aria-expanded="false" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface hover:bg-surface-container-low">
               <span class="studio-icon" style="width:16px;height:16px;-webkit-mask-image:url(/icons/folder-plus.svg);mask-image:url(/icons/folder-plus.svg)" aria-hidden="true"></span>
               <span class="font-label text-label-md">Manage categories</span>
             </button>
-            <button id="toggle-lines-btn" type="button" aria-pressed="true" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-xs rounded-full bg-primary text-on-primary">
+            <button id="manage-relations-btn" type="button" aria-expanded="false" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface hover:bg-surface-container-low">
+              <span class="studio-icon" style="width:16px;height:16px;-webkit-mask-image:url(/icons/affiliate.svg);mask-image:url(/icons/affiliate.svg)" aria-hidden="true"></span>
+              <span class="font-label text-label-md">Manage relations</span>
+            </button>
+            <button id="toggle-lines-btn" type="button" aria-pressed="true" aria-label="Routes visible" class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-primary text-on-primary">
               <span class="studio-icon" style="width:18px;height:18px;-webkit-mask-image:url(/icons/affiliate.svg);mask-image:url(/icons/affiliate.svg)" aria-hidden="true"></span>
-              <span id="toggle-lines-label" class="font-label text-label-md">Routes visible</span>
             </button>
             <button id="appearance-cycle" type="button" aria-label="Appearance: System" class="inline-flex items-center justify-center w-9 h-9 rounded-full border border-primary bg-surface-container-lowest text-on-surface hover:bg-surface-container">
               <span id="appearance-cycle-icon" class="studio-icon" style="width:18px;height:18px;-webkit-mask-image:url(/icons/device-desktop.svg);mask-image:url(/icons/device-desktop.svg)" aria-hidden="true"></span>
@@ -131,11 +145,11 @@
                 <div class="flex items-center gap-gutter-sm">
                   <span class="w-2.5 h-2.5 rounded-full bg-primary"></span>
                   <h3 id="heading-add-category" class="font-headline text-headline-sm text-on-surface">Add category</h3>
-                </div>
-                <div class="flex items-center gap-gutter-sm">
                   <button id="show-agent-prompt-btn" type="button" hidden aria-label="Show agent prompt" aria-controls="agent-prompt-panel" aria-expanded="false" class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface-variant hover:text-on-surface hover:border-outline shrink-0">
                     <span class="studio-icon text-secondary" style="width:16px;height:16px;-webkit-mask-image:url(/icons/robot.svg);mask-image:url(/icons/robot.svg)" aria-hidden="true"></span>
                   </button>
+                </div>
+                <div class="flex items-center gap-gutter-sm">
                   <button id="add-category-cancel-btn" type="button" aria-label="Cancel add category" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface-variant hover:text-on-surface hover:border-outline">
                     <span class="studio-icon" style="width:16px;height:16px;-webkit-mask-image:url(/icons/x.svg);mask-image:url(/icons/x.svg)" aria-hidden="true"></span>
                     <span class="font-label text-label-md">Cancel</span>
@@ -170,6 +184,39 @@
                     Add
                   </button>
                 </form>
+              </div>
+            </div>
+          </section>
+          <section id="add-relation-panel" class="add-category-panel relative z-30" aria-labelledby="heading-add-relation" aria-hidden="true" inert>
+            <div class="add-category-panel-inner add-relation-panel-inner flex flex-col gap-gutter-md">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-gutter-sm">
+                  <span class="w-2.5 h-2.5 rounded-full bg-primary"></span>
+                  <h3 id="heading-add-relation" class="font-headline text-headline-sm text-on-surface">Add relationships</h3>
+                  <button id="show-relation-agent-prompt-btn" type="button" hidden aria-label="Show agent prompt" aria-controls="relation-agent-prompt-panel" aria-expanded="false" class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface-variant hover:text-on-surface hover:border-outline shrink-0">
+                    <span class="studio-icon text-secondary" style="width:16px;height:16px;-webkit-mask-image:url(/icons/robot.svg);mask-image:url(/icons/robot.svg)" aria-hidden="true"></span>
+                  </button>
+                </div>
+                <div class="flex items-center gap-gutter-sm">
+                  <button id="add-relation-cancel-btn" type="button" aria-label="Cancel add relationships" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface-variant hover:text-on-surface hover:border-outline">
+                    <span class="studio-icon" style="width:16px;height:16px;-webkit-mask-image:url(/icons/x.svg);mask-image:url(/icons/x.svg)" aria-hidden="true"></span>
+                    <span class="font-label text-label-md">Cancel</span>
+                  </button>
+                </div>
+              </div>
+              <div id="relation-agent-prompt-panel" class="w-full rounded-md bg-surface-container-low border border-outline-variant p-gutter-md flex flex-col gap-gutter-sm">
+                <div class="flex items-center justify-between gap-gutter-sm">
+                  <div class="flex items-center gap-gutter-xs min-w-0">
+                    <span class="studio-icon text-secondary shrink-0" style="width:16px;height:16px;-webkit-mask-image:url(/icons/robot.svg);mask-image:url(/icons/robot.svg)" aria-hidden="true"></span>
+                    <h4 class="font-title text-title-sm text-on-surface">Ask your agent to relation your skills</h4>
+                    <button id="hide-relation-agent-prompt-btn" type="button" aria-controls="relation-agent-prompt-panel" class="ml-gutter-md font-label text-label-sm text-primary hover:underline shrink-0">hide</button>
+                  </div>
+                  <button id="copy-relation-agent-prompt-btn" type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface hover:border-primary hover:text-primary shrink-0">
+                    <span class="studio-icon" style="width:15px;height:15px;-webkit-mask-image:url(/icons/copy.svg);mask-image:url(/icons/copy.svg)" aria-hidden="true"></span>
+                    <span id="copy-relation-agent-prompt-label" class="font-label text-label-sm">Copy</span>
+                  </button>
+                </div>
+                <textarea id="relation-agent-prompt-text" readonly rows="5" aria-label="Agent prompt to relation skills" class="w-full rounded-md bg-surface-container-lowest border border-outline-variant px-gutter-md py-gutter-sm font-mono text-mono-sm text-on-surface-variant focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus:border-primary resize-none">Inspect all SKILL.md files under skills/ in this workspace. Identify which skills depend on others, propose missing relations when a skill clearly requires another, and output a JSON list of { from, to } edges.</textarea>
               </div>
             </div>
           </section>
@@ -213,6 +260,11 @@
             </div>
             <p id="tt-memory-error" hidden class="font-label text-label-sm mt-gutter-xs"></p>
             <button id="tt-acknowledge-btn" type="button" hidden class="mt-gutter-sm inline-flex items-center px-gutter-md py-gutter-xs rounded-full bg-primary text-on-primary font-label text-label-md">Acknowledge</button>
+          </aside>
+          <div id="relation-delete-layer" hidden class="absolute inset-0 z-50 pointer-events-none"></div>
+          <aside id="relation-toast" hidden role="status" aria-live="polite" aria-label="Relation preview" class="absolute z-40 left-1/2 bottom-gutter-xl -translate-x-1/2 rounded-md bg-surface-container-lowest border border-outline-variant px-gutter-md py-gutter-sm shadow-lg max-w-[min(36rem,calc(100%-2rem))] flex items-center gap-gutter-xs">
+            <span id="relation-toast-check" hidden class="studio-icon shrink-0" style="width:16px;height:16px;-webkit-mask-image:url(/icons/check.svg);mask-image:url(/icons/check.svg)" aria-hidden="true"></span>
+            <p id="relation-toast-text" class="font-label text-label-md text-on-surface m-0 text-center"></p>
           </aside>
         </main>
 

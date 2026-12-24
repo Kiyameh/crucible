@@ -5,7 +5,11 @@ import {
   buildMapView,
   canAcknowledge,
   canStartSheetScore,
+  dependencyEdgeGeometry,
   dependencyEdges,
+  edgePathMidpoint,
+  dependencyNamesFor,
+  relatedPaths,
   iconForCategory,
   memoryRecordFor,
   SUGGESTED_CATEGORIES,
@@ -23,7 +27,6 @@ function skill(partial: Record<string, unknown>) {
     name: "unnamed",
     description: "",
     category: "ops",
-    dependencies: [] as string[],
     path: "kit/skills/ops/unnamed",
     ...partial,
   };
@@ -35,14 +38,12 @@ const sample = [
     name: "a11y",
     category: "quality",
     path: "kit/skills/quality/a11y",
-    dependencies: ["prd"],
   }),
   skill({
     name: "tokens",
     category: "web",
     path: "kit/skills/web/tokens",
     description: "Design tokens",
-    dependencies: ["missing-dep"],
   }),
   skill({ name: "odd", category: "experimental", path: "kit/skills/experimental/odd" }),
   skill({
@@ -57,7 +58,6 @@ test("buildMapView columns follow canonical families with uncategorized last", (
     skills: sample,
     query: "",
     categoryFilter: null,
-    sortByRating: false,
     votes: {},
   });
 
@@ -79,7 +79,6 @@ test("Config and config share a column using the first original label", () => {
     ],
     query: "",
     categoryFilter: null,
-    sortByRating: false,
     votes: {},
   });
   assert.equal(view.columns.length, 1);
@@ -91,12 +90,11 @@ test("Config and config share a column using the first original label", () => {
   );
 });
 
-test("search matches name description and category and drops empty columns", () => {
+test("search matches name and description and drops empty columns", () => {
   const view = buildMapView({
     skills: sample,
     query: "tokens",
     categoryFilter: null,
-    sortByRating: false,
     votes: {},
   });
   assert.deepEqual(
@@ -108,10 +106,76 @@ test("search matches name description and category and drops empty columns", () 
     skills: sample,
     query: "planning",
     categoryFilter: null,
-    sortByRating: false,
     votes: {},
   });
-  assert.equal(byCategory.columns[0]?.skills[0].name, "prd");
+  assert.equal(byCategory.columns.length, 0);
+});
+
+test("tag search matches assigned tag labels", () => {
+  const skills = [
+    skill({ name: "prd", path: "kit/skills/planning/prd", tagLabels: ["Ops", "Web"] }),
+    skill({ name: "a11y", path: "kit/skills/quality/a11y", tagLabels: ["Quality"] }),
+  ];
+  const view = buildMapView({
+    skills,
+    query: "tag:ops",
+    categoryFilter: null,
+    votes: {},
+  });
+  assert.deepEqual(
+    view.columns.flatMap((column) => column.skills.map((item) => item.name)),
+    ["prd"],
+  );
+  const empty = buildMapView({
+    skills,
+    query: "tag:",
+    categoryFilter: null,
+    votes: {},
+  });
+  assert.equal(empty.columns.length, 0);
+});
+
+test("rating search matches mean in the requested star band", () => {
+  const skills = [
+    skill({ name: "prd", path: "kit/skills/planning/prd" }),
+    skill({ name: "a11y", path: "kit/skills/quality/a11y" }),
+    skill({ name: "idle", path: "kit/skills/planning/idle" }),
+  ];
+  const votes = {
+    "kit/skills/planning/prd": [5, 5],
+    "kit/skills/quality/a11y": [4, 4],
+  };
+  const four = buildMapView({ skills, query: "rating:4", categoryFilter: null, votes });
+  assert.deepEqual(
+    four.columns.flatMap((column) => column.skills.map((item) => item.name)),
+    ["a11y"],
+  );
+  const five = buildMapView({ skills, query: "rating:5", categoryFilter: null, votes });
+  assert.deepEqual(
+    five.columns.flatMap((column) => column.skills.map((item) => item.name)),
+    ["prd"],
+  );
+});
+
+test("used search matches skills with at least that many scores", () => {
+  const skills = [
+    skill({ name: "prd", path: "kit/skills/planning/prd" }),
+    skill({ name: "a11y", path: "kit/skills/quality/a11y" }),
+  ];
+  const votes = {
+    "kit/skills/planning/prd": [5, 4, 3, 2, 1],
+    "kit/skills/quality/a11y": [5, 5],
+  };
+  const view = buildMapView({
+    skills,
+    query: "used:5",
+    categoryFilter: null,
+    votes,
+  });
+  assert.deepEqual(
+    view.columns.flatMap((column) => column.skills.map((item) => item.name)),
+    ["prd"],
+  );
 });
 
 test("category filter hides other columns", () => {
@@ -119,7 +183,6 @@ test("category filter hides other columns", () => {
     skills: sample,
     query: "",
     categoryFilter: "web",
-    sortByRating: false,
     votes: {},
   });
   assert.deepEqual(
@@ -130,11 +193,57 @@ test("category filter hides other columns", () => {
   assert.equal(view.sidebar.find((item) => item.id === "planning")?.pressed, false);
 });
 
-test("dependencyEdges skips missing names and links installed names", () => {
-  const edges = dependencyEdges(sample);
-  assert.deepEqual(edges, [
-    { from: "kit/skills/quality/a11y", to: "kit/skills/planning/prd" },
+test("dependencyEdges joins live non-orphan skill ids and skips dangling endpoints", () => {
+  const memoryRecords = [
+    { id: "skill-prd", locator: "kit/skills/planning/prd", orphan: false },
+    { id: "skill-a11y", locator: "kit/skills/quality/a11y", orphan: false },
+    { id: "skill-tokens", locator: "kit/skills/web/tokens", orphan: true },
+  ];
+  const edges = dependencyEdges(sample, memoryRecords, [
+    {
+      id: "edge-live",
+      fromId: "skill-a11y",
+      toId: "skill-prd",
+    },
+    {
+      id: "edge-orphan",
+      fromId: "skill-prd",
+      toId: "skill-tokens",
+    },
+    {
+      id: "edge-missing",
+      fromId: "skill-a11y",
+      toId: "skill-ghost",
+    },
   ]);
+  assert.deepEqual(edges, [
+    { id: "edge-live", from: "kit/skills/quality/a11y", to: "kit/skills/planning/prd" },
+  ]);
+});
+
+test("relatedPaths and sheet names follow joined edges", () => {
+  const memoryRecords = [
+    { id: "skill-prd", locator: "kit/skills/planning/prd", orphan: false },
+    { id: "skill-a11y", locator: "kit/skills/quality/a11y", orphan: false },
+  ];
+  const dependencyRecords = [{ id: "edge-live", fromId: "skill-a11y", toId: "skill-prd" }];
+  const related = relatedPaths(
+    "kit/skills/quality/a11y",
+    sample,
+    memoryRecords,
+    dependencyRecords,
+  );
+  assert.equal(related.has("kit/skills/quality/a11y"), true);
+  assert.equal(related.has("kit/skills/planning/prd"), true);
+  assert.equal(related.has("kit/skills/web/tokens"), false);
+  assert.deepEqual(
+    dependencyNamesFor("kit/skills/quality/a11y", sample, memoryRecords, dependencyRecords),
+    { dependsOn: ["prd"], usedBy: [] },
+  );
+  assert.deepEqual(
+    dependencyNamesFor("kit/skills/planning/prd", sample, memoryRecords, dependencyRecords),
+    { dependsOn: [], usedBy: ["a11y"] },
+  );
 });
 
 test("stats average is null without votes and mean of per-skill means", () => {
@@ -142,16 +251,15 @@ test("stats average is null without votes and mean of per-skill means", () => {
     skills: sample,
     query: "",
     categoryFilter: null,
-    sortByRating: false,
     votes: {},
   });
   assert.equal(empty.stats.avgRating, null);
-  assert.equal(empty.stats.depCount, 2);
+  assert.equal(empty.stats.skillCount, sample.length);
+  assert.equal("depCount" in empty.stats, false);
   const rated = buildMapView({
     skills: sample,
     query: "",
     categoryFilter: null,
-    sortByRating: false,
     votes: {
       "kit/skills/planning/prd": [5, 1],
       "kit/skills/quality/a11y": 2,
@@ -160,7 +268,7 @@ test("stats average is null without votes and mean of per-skill means", () => {
   assert.equal(rated.stats.avgRating, 2.5);
 });
 
-test("top rated sorts by mean then count with unrated last", () => {
+test("column skills stay in path order when scores differ", () => {
   const view = buildMapView({
     skills: [
       skill({ name: "prd", category: "planning", path: "kit/skills/planning/prd" }),
@@ -169,7 +277,6 @@ test("top rated sorts by mean then count with unrated last", () => {
     ],
     query: "",
     categoryFilter: null,
-    sortByRating: true,
     votes: {
       "kit/skills/planning/prd": [4, 4],
       "kit/skills/planning/grill": [4],
@@ -178,7 +285,7 @@ test("top rated sorts by mean then count with unrated last", () => {
   });
   assert.deepEqual(
     view.columns[0]?.skills.map((item) => item.name),
-    ["prd", "grill", "idle"],
+    ["grill", "idle", "prd"],
   );
 });
 
@@ -187,7 +294,6 @@ test("invalid ratings are ignored and empty lists are unrated", () => {
     skills: sample.slice(0, 1),
     query: "",
     categoryFilter: null,
-    sortByRating: false,
     votes: {
       "kit/skills/planning/prd": [0, 6, 3.5, "4", 5],
     },
@@ -200,7 +306,6 @@ test("sidebar lists observed categories and omits empty canonical phases", () =>
     skills: sample.slice(0, 2),
     query: "",
     categoryFilter: null,
-    sortByRating: false,
     votes: {},
   });
   assert.deepEqual(
@@ -284,7 +389,6 @@ test("skillsWithJoinedCategories uses catalog labels and uncategorized for null 
     skills: joined,
     query: "",
     categoryFilter: null,
-    sortByRating: false,
     votes: {},
   });
   assert.deepEqual(
@@ -296,10 +400,9 @@ test("skillsWithJoinedCategories uses catalog labels and uncategorized for null 
     skills: joined,
     query: "planning",
     categoryFilter: null,
-    sortByRating: false,
     votes: {},
   });
-  assert.equal(byLabel.columns[0]?.skills[0].name, "prd");
+  assert.equal(byLabel.columns.length, 0);
 });
 
 test("buildMapView includes empty catalog labels as available columns", () => {
@@ -307,7 +410,6 @@ test("buildMapView includes empty catalog labels as available columns", () => {
     skills: sample.slice(0, 1),
     query: "",
     categoryFilter: null,
-    sortByRating: false,
     votes: {},
     catalog: [
       { id: "design-id", label: "Design" },
@@ -329,7 +431,6 @@ test("uncategorized columns have no catalogId", () => {
     skills: [skill({ name: "odd", category: "uncategorized", path: "kit/skills/odd" })],
     query: "",
     categoryFilter: null,
-    sortByRating: false,
     votes: {},
     catalog: [{ id: "design-id", label: "Design" }],
   });
@@ -394,7 +495,6 @@ test("map columns and sidebar carry the icon for the category id", () => {
     ],
     query: "",
     categoryFilter: null,
-    sortByRating: false,
     votes: {},
   });
   assert.equal(view.columns.find((column) => column.id === "distribution")?.icon, "rocket");
@@ -457,7 +557,63 @@ test("assignedTagsFor joins tagIds to catalog labels in array order and skips un
   assert.deepEqual(assignedTagsFor(["tag-ops"], []), []);
 });
 
+test("edgePathMidpoint sits on the cubic at t=0.5", () => {
+  assert.deepEqual(
+    edgePathMidpoint({
+      startX: 0,
+      startY: 0,
+      c1x: 50,
+      c1y: 0,
+      c2x: 50,
+      c2y: 0,
+      endX: 100,
+      endY: 0,
+    }),
+    { x: 50, y: 0 },
+  );
+  const loop = edgePathMidpoint({
+    startX: 100,
+    startY: 56,
+    c1x: 68,
+    c1y: 56,
+    c2x: 68,
+    c2y: 104,
+    endX: 100,
+    endY: 104,
+  });
+  assert.equal(loop.x, 76);
+  assert.equal(loop.y, 80);
+});
+
+test("dependencyEdgeGeometry loops same-column cards on the left edge", () => {
+  const origin = { left: 0, top: 0 };
+  const upper = { left: 100, top: 40, right: 260, bottom: 72, width: 160, height: 32 };
+  const lower = { left: 100, top: 88, right: 260, bottom: 120, width: 160, height: 32 };
+  const geo = dependencyEdgeGeometry(upper, lower, origin);
+  assert.equal(geo.startX, 100);
+  assert.equal(geo.endX, 100);
+  assert.equal(geo.startY, 56);
+  assert.equal(geo.endY, 104);
+  assert.ok(geo.c1x < geo.startX);
+  assert.ok(geo.c2x < geo.endX);
+  assert.equal(geo.c1y, geo.startY);
+  assert.equal(geo.c2y, geo.endY);
+});
+
+test("dependencyEdgeGeometry keeps side anchors for cards in different columns", () => {
+  const origin = { left: 0, top: 0 };
+  const left = { left: 40, top: 40, right: 200, bottom: 72, width: 160, height: 32 };
+  const right = { left: 280, top: 40, right: 440, bottom: 72, width: 160, height: 32 };
+  const geo = dependencyEdgeGeometry(left, right, origin);
+  assert.equal(geo.startX, 200);
+  assert.equal(geo.endX, 280);
+  assert.equal(geo.startY, 56);
+  assert.equal(geo.endY, 56);
+});
+
 test("withSearchParam sets search on the current path and keeps other params", () => {
   assert.equal(withSearchParam("/?foo=1&bar=2", "Ops"), "/?foo=1&bar=2&search=Ops");
   assert.equal(withSearchParam("/?search=old", "Web"), "/?search=Web");
+  assert.equal(withSearchParam("/?foo=1&search=old", ""), "/?foo=1");
+  assert.equal(withSearchParam("/?search=old", ""), "/");
 });

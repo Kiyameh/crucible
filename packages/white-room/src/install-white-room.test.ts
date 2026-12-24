@@ -38,10 +38,14 @@ test("first install writes empty memory envelopes", () => {
     const categories = JSON.parse(
       readFileSync(path.join(dest, ".crucible", "memory", "categories.json"), "utf8"),
     );
+    const dependencies = JSON.parse(
+      readFileSync(path.join(dest, ".crucible", "memory", "dependencies.json"), "utf8"),
+    );
     assert.deepEqual(skills, { version: 1, records: {} });
     assert.deepEqual(rules, { version: 1, records: {} });
     assert.deepEqual(tags, { version: 1, records: {} });
     assert.deepEqual(categories, { version: 1, records: {} });
+    assert.deepEqual(dependencies, { version: 1, records: {} });
   } finally {
     rmSync(dest, { recursive: true, force: true });
   }
@@ -340,6 +344,20 @@ test("runCli reinstall without --agent keeps minted memory records", async () =>
         },
       },
     };
+    const dependencies = {
+      version: 1,
+      records: {
+        "44444444-4444-4444-8444-444444444444": {
+          id: "44444444-4444-4444-8444-444444444444",
+          projectId: "host",
+          fromId: "11111111-1111-4111-8111-111111111111",
+          toId: "55555555-5555-4555-8555-555555555555",
+          authorId: "local",
+          createdAt: "2026-12-24T00:00:00.000Z",
+          updatedAt: "2026-12-24T00:00:00.000Z",
+        },
+      },
+    };
     writeFileSync(
       path.join(dest, ".crucible", "memory", "skills.json"),
       `${JSON.stringify(minted, null, 2)}\n`,
@@ -351,6 +369,10 @@ test("runCli reinstall without --agent keeps minted memory records", async () =>
     writeFileSync(
       path.join(dest, ".crucible", "memory", "categories.json"),
       `${JSON.stringify(categories, null, 2)}\n`,
+    );
+    writeFileSync(
+      path.join(dest, ".crucible", "memory", "dependencies.json"),
+      `${JSON.stringify(dependencies, null, 2)}\n`,
     );
     writeFileSync(path.join(dest, ".crucible", "stale.txt"), "leftover");
     await runCli({
@@ -378,6 +400,10 @@ test("runCli reinstall without --agent keeps minted memory records", async () =>
       readFileSync(path.join(dest, ".crucible", "memory", "categories.json"), "utf8"),
     );
     assert.deepEqual(preservedCategories, categories);
+    const preservedDependencies = JSON.parse(
+      readFileSync(path.join(dest, ".crucible", "memory", "dependencies.json"), "utf8"),
+    );
+    assert.deepEqual(preservedDependencies, dependencies);
     assert.equal(existsSync(path.join(dest, ".crucible", "serve.mjs")), true);
     assert.equal(existsSync(path.join(dest, ".crucible", "config.json")), true);
   } finally {

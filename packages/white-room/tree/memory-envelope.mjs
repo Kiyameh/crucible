@@ -38,12 +38,27 @@ const tagMemoryRecordSchema = z
   })
   .strict();
 
+const dependencyMemoryRecordSchema = z
+  .object({
+    id: z.string().uuid(),
+    projectId: z.string().min(1),
+    fromId: z.string().uuid(),
+    toId: z.string().uuid(),
+    authorId: z.string().min(1),
+    createdAt: z.string().regex(ISO_UTC),
+    updatedAt: z.string().regex(ISO_UTC),
+  })
+  .strict();
+
 function recordSchemaFor(kind) {
   if (kind === "skills") {
     return skillMemoryRecordSchema;
   }
   if (kind === "tags" || kind === "categories") {
     return tagMemoryRecordSchema;
+  }
+  if (kind === "dependencies") {
+    return dependencyMemoryRecordSchema;
   }
   return ruleMemoryRecordSchema;
 }
