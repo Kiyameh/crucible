@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: done
 Category: enhancement
 Spec: ../spec.md
 
@@ -20,13 +20,13 @@ Split a tag chip into search (`?search=<label>`) and trash (`removeTag`), one sp
 
 ## Acceptance Criteria
 
-- [ ] Clicking a chip splits it; another chip or sheet click outside unsplits the first.
-- [ ] Left control sets `search` query param to the tag label on the current path (other params preserved).
-- [ ] Map visible skills do not change because of that param in this ticket.
-- [ ] Right control PATCHes `removeTag` and drops the chip on success; catalog row remains.
-- [ ] Failed remove shows sheet error; chip stays.
-- [ ] Closing the sheet unsplits without PATCH.
-- [ ] Automated tests pass.
+- [x] Clicking a chip splits it; another chip or sheet click outside unsplits the first.
+- [x] Left control sets `search` query param to the tag label on the current path (other params preserved).
+- [x] Map visible skills do not change because of that param in this ticket.
+- [x] Right control PATCHes `removeTag` and drops the chip on success; catalog row remains.
+- [x] Failed remove shows sheet error; chip stays.
+- [x] Closing the sheet unsplits without PATCH.
+- [x] Automated tests pass.
 
 ## Implementation & Testing Notes
 
@@ -35,3 +35,4 @@ Split a tag chip into search (`?search=<label>`) and trash (`removeTag`), one sp
 ## Comments
 
 - 2026-12-24: Sliced from spec. Split + URL contract; filter later.
+- 2026-12-24: Split search uses `replaceState` + `withSearchParam`; trash is `removeTag` only.

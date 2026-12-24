@@ -21,3 +21,23 @@ export function scoreListsByLocator(records) {
   }
   return votes;
 }
+
+export function assignedTagsFor(tagIds, catalog) {
+  if (!Array.isArray(tagIds) || !Array.isArray(catalog)) {
+    return [];
+  }
+  const labelsById = new Map();
+  for (const record of catalog) {
+    if (typeof record?.id === "string" && typeof record.label === "string") {
+      labelsById.set(record.id, record.label);
+    }
+  }
+  const assigned = [];
+  for (const id of tagIds) {
+    if (typeof id !== "string" || !labelsById.has(id)) {
+      continue;
+    }
+    assigned.push({ id, label: labelsById.get(id) });
+  }
+  return assigned;
+}

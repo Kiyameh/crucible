@@ -396,6 +396,11 @@ test("GET / is the Skills map chrome", async () => {
     assert.match(response.body, /Search skills/);
     assert.match(response.body, /Depends on/);
     assert.match(response.body, /id="tt-used-it-btn"/);
+    assert.match(response.body, /id="tt-tag-row"/);
+    assert.match(response.body, /aria-label="Skill tags"/);
+    assert.match(response.body, /id="tt-add-tag-btn"/);
+    assert.match(response.body, /\+ Add tag/);
+    assert.match(response.body, /id="tt-score-control"/);
     assert.match(response.body, /id="tt-score-rate"/);
     assert.match(response.body, /id="tt-score-saved"/);
     assert.match(response.body, /id="tt-undo-btn"/);
@@ -406,6 +411,7 @@ test("GET / is the Skills map chrome", async () => {
     assert.match(response.body, /Rate it:/);
     assert.match(response.body, /Saved/);
     assert.match(response.body, />Undo</);
+    assert.ok(response.body.indexOf('id="tt-tag-row"') < response.body.indexOf('id="tt-score-control"'));
     assert.equal(response.body.includes("tt-confirm-btn"), false);
     assert.equal(response.body.includes("tt-cancel-btn"), false);
     assert.equal(response.body.includes("tt-remove-last-btn"), false);
@@ -436,6 +442,7 @@ test("GET /rules.html is the Rules chrome", async () => {
     assert.match(response.body, /Search rules or globs/);
     assert.match(response.body, /Auto-invoked only/);
     assert.match(response.body, />Acknowledge</);
+    assert.equal(response.body.includes('id="tt-tag-row"'), false);
     assert.equal(response.body.includes("Rules viewer will appear here."), false);
   } finally {
     rmSync(project, { recursive: true, force: true });
@@ -454,11 +461,16 @@ test("skills and rules pages fetch memory and omit node:fs", () => {
   const rulesViewer = readFileSync(path.join(shippedStudio, "rules-viewer.js"), "utf8");
   assert.match(skillsMap, /\/api\/memory\/skills/);
   assert.match(skillsMap, /\/api\/memory\/categories/);
+  assert.match(skillsMap, /\/api\/memory\/tags/);
   assert.match(skillsMap, /crucible-source-change/);
   assert.equal(skillsMap.includes("createCategory"), false);
   assert.equal(skillsMap.includes("updateCategory"), false);
   assert.equal(skillsMap.includes("deleteCategory"), false);
   assert.equal(skillsMap.includes('"setCategory"'), false);
+  assert.match(skillsMap, /createTag/);
+  assert.match(skillsMap, /addTag/);
+  assert.match(skillsMap, /removeTag/);
+  assert.equal(skillsMap.includes("deleteTag"), false);
   assert.match(skillsMap, /appendScore/);
   assert.match(skillsMap, /removeLastScore/);
   assert.match(skillsMap, /SCORE_ERROR_MS/);
@@ -493,6 +505,7 @@ test("GET /docs.html is the Docs chrome", async () => {
     assert.match(response.body, /Search docs/);
     assert.match(response.body, /Expand/);
     assert.match(response.body, /View all/);
+    assert.equal(response.body.includes('id="tt-tag-row"'), false);
     assert.equal(response.body.includes("Docs viewer will appear here."), false);
   } finally {
     rmSync(project, { recursive: true, force: true });

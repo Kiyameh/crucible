@@ -1,6 +1,17 @@
-import { canAcknowledge, memoryRecordFor, scoreListsByLocator } from "./memory-join.mjs";
+import {
+  assignedTagsFor,
+  canAcknowledge,
+  memoryRecordFor,
+  scoreListsByLocator,
+} from "./memory-join.mjs";
 
-export { canAcknowledge, memoryRecordFor, scoreListsByLocator };
+export { assignedTagsFor, canAcknowledge, memoryRecordFor, scoreListsByLocator };
+
+export function withSearchParam(href, label) {
+  const url = new URL(href, "http://studio.local/");
+  url.searchParams.set("search", label);
+  return `${url.pathname}${url.search}${url.hash}`;
+}
 
 const UNCATEGORIZED = "uncategorized";
 export const SCORE_ERROR_MS = 2000;

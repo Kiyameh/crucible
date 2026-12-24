@@ -1,4 +1,5 @@
 import {
+  assignedTagsFor,
   buildMapView,
   canAcknowledge,
   canStartSheetScore,
@@ -9,6 +10,7 @@ import {
   scoreFor,
   scoreListsByLocator,
   skillsWithJoinedCategories,
+  withSearchParam,
 } from "./skills-map-model.mjs";
 
 const DASH = "—";
@@ -26,12 +28,20 @@ let sheetScorePath = null;
 let scoreErrorTimer = null;
 let memoryRecords = [];
 let categoryRecords = [];
+let tagRecords = [];
 let memoryLoading = false;
 let memoryError = "";
+let tagsCatalogError = "";
 let acknowledgePending = false;
 let acknowledgeError = "";
 let acknowledgeErrorPath = null;
 let scorePatchPending = false;
+let splitTagId = null;
+let addingTag = false;
+let tagAddNeedsFocus = false;
+let tagPatchPending = false;
+let tagError = "";
+let tagErrorPath = null;
 let view = emptyView();
 
 const sidebarList = document.getElementById("sidebar-category-list");
@@ -54,6 +64,8 @@ const ttName = document.getElementById("tt-name");
 const ttDescription = document.getElementById("tt-description");
 const ttUpdated = document.getElementById("tt-updated");
 const ttRelations = document.getElementById("tt-relations");
+const ttTagRow = document.getElementById("tt-tag-row");
+const ttTagError = document.getElementById("tt-tag-error");
 const ttScoreStats = document.getElementById("tt-score-stats");
 const ttAvgScore = document.getElementById("tt-avg-score");
 const ttVoteCount = document.getElementById("tt-vote-count");
@@ -346,10 +358,19 @@ function updateHighlightAndEdges() {
   drawDependencyEdges();
 }
 
+function resetTagSheetUi() {
+  splitTagId = null;
+  addingTag = false;
+  tagAddNeedsFocus = false;
+  tagError = "";
+  tagErrorPath = null;
+}
+
 function openSheet(skill, anchorEl) {
   if (sheetScorePath !== skill.path) {
     applySheetScoreEvent("close");
     sheetScorePath = skill.path;
+    resetTagSheetUi();
   }
   ttCategory.textContent = skill.category ?? "";
   ttName.textContent = skill.name;
@@ -384,6 +405,7 @@ function openSheet(skill, anchorEl) {
     );
   }
   renderSheetVote(skill);
+  renderSheetTags(skill);
   renderAcknowledge();
   tooltipEl.hidden = false;
   const rect = anchorEl.getBoundingClientRect();
@@ -584,11 +606,274 @@ function reopenSheet(skill) {
   }
 }
 
+function tagActionsBlocked() {
+  return memoryLoading || Boolean(memoryError) || Boolean(tagsCatalogError) || tagPatchPending;
+}
+
+function tagMatchingLabel(label) {
+  const key = label.trim().toLowerCase();
+  return tagRecords.find((tag) => String(tag.label).trim().toLowerCase() === key) ?? null;
+}
+
+function renderSheetTags(skill) {
+  const record = memoryRecordFor(skill.path, memoryRecords);
+  const assigned = assignedTagsFor(record?.tagIds, tagRecords);
+  const blocked = tagActionsBlocked() || !record || record.orphan === true;
+  ttTagRow.replaceChildren();
+  for (const tag of assigned) {
+    ttTagRow.append(splitTagId === tag.id ? createSplitTagChip(tag, blocked) : createTagChip(tag, blocked));
+  }
+  ttTagRow.append(addingTag ? createAddTagField(blocked) : createAddTagChip(blocked));
+  const sheetTagError = tagsCatalogError || (tagErrorPath === selectedPath ? tagError : "");
+  ttTagError.hidden = !sheetTagError;
+  ttTagError.textContent = sheetTagError;
+}
+
+function createTagChip(tag, blocked) {
+  const chip = document.createElement("button");
+  chip.type = "button";
+  chip.dataset.tagChip = tag.id;
+  chip.disabled = blocked;
+  chip.className =
+    "inline-flex items-center px-gutter-sm py-0.5 rounded-full bg-surface-container font-label text-label-sm";
+  chip.textContent = tag.label;
+  chip.addEventListener("click", (event) => {
+    event.stopPropagation();
+    splitTagId = tag.id;
+    addingTag = false;
+    tagAddNeedsFocus = false;
+    const skill = selectedPath ? skillByPath(selectedPath) : null;
+    if (skill) {
+      renderSheetTags(skill);
+    }
+  });
+  return chip;
+}
+
+function createSplitTagChip(tag, blocked) {
+  const wrap = document.createElement("div");
+  wrap.dataset.splitTag = tag.id;
+  wrap.className = "inline-flex overflow-hidden rounded-full border border-outline-variant";
+  const search = document.createElement("button");
+  search.type = "button";
+  search.setAttribute("aria-label", "Search");
+  search.className =
+    "inline-flex items-center justify-center px-gutter-sm py-0.5 bg-surface-container";
+  search.append(studioIcon("/icons/search.svg", 14));
+  search.addEventListener("click", (event) => {
+    event.stopPropagation();
+    history.replaceState(
+      null,
+      "",
+      withSearchParam(`${location.pathname}${location.search}${location.hash}`, tag.label),
+    );
+  });
+  const remove = document.createElement("button");
+  remove.type = "button";
+  remove.setAttribute("aria-label", "Remove tag");
+  remove.disabled = blocked;
+  remove.className =
+    "inline-flex items-center justify-center px-gutter-sm py-0.5 bg-error text-on-error";
+  remove.append(studioIcon("/icons/trash.svg", 14, "studio-icon text-on-error"));
+  remove.addEventListener("click", (event) => {
+    event.stopPropagation();
+    patchSkillTag("removeTag", tag.id);
+  });
+  wrap.append(search, remove);
+  return wrap;
+}
+
+function createAddTagChip(blocked) {
+  const btn = document.createElement("button");
+  btn.id = "tt-add-tag-btn";
+  btn.type = "button";
+  btn.disabled = blocked;
+  btn.className =
+    "inline-flex items-center px-gutter-sm py-0.5 rounded-full bg-surface-container-lowest border border-outline-variant font-label text-label-sm";
+  btn.textContent = "+ Add tag";
+  btn.addEventListener("click", (event) => {
+    event.stopPropagation();
+    if (blocked) {
+      return;
+    }
+    addingTag = true;
+    tagAddNeedsFocus = true;
+    splitTagId = null;
+    const skill = selectedPath ? skillByPath(selectedPath) : null;
+    if (skill) {
+      renderSheetTags(skill);
+    }
+  });
+  return btn;
+}
+
+function createAddTagField(blocked) {
+  const form = document.createElement("form");
+  form.className = "inline-flex";
+  const input = document.createElement("input");
+  input.type = "text";
+  input.setAttribute("aria-label", "New tag");
+  input.disabled = blocked;
+  input.className =
+    "w-32 px-gutter-sm py-0.5 rounded-full bg-surface-container-lowest border border-outline-variant font-label text-label-sm";
+  form.append(input);
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    submitAddTag(input.value);
+  });
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      cancelAddTag();
+    }
+  });
+  input.addEventListener("click", (event) => event.stopPropagation());
+  if (tagAddNeedsFocus) {
+    tagAddNeedsFocus = false;
+    queueMicrotask(() => input.focus());
+  }
+  return form;
+}
+
+function cancelAddTag() {
+  addingTag = false;
+  tagAddNeedsFocus = false;
+  const skill = selectedPath ? skillByPath(selectedPath) : null;
+  if (skill) {
+    renderSheetTags(skill);
+  }
+}
+
+function submitAddTag(raw) {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    cancelAddTag();
+    return;
+  }
+  const path = selectedPath;
+  const record = path ? memoryRecordFor(path, memoryRecords) : null;
+  if (!record || record.orphan || tagPatchPending) {
+    return;
+  }
+  tagPatchPending = true;
+  tagError = "";
+  tagErrorPath = path;
+  const tagging = skillByPath(path);
+  if (tagging) {
+    renderSheetTags(tagging);
+  }
+  const existing = tagMatchingLabel(trimmed);
+  const created = existing
+    ? Promise.resolve(existing)
+    : fetch("/api/memory/tags", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ op: "createTag", label: trimmed }),
+      }).then(async (response) => {
+        if (!response.ok) {
+          await throwHttpError(response);
+        }
+        return response.json();
+      });
+  created
+    .then((tag) => {
+      if (!existing) {
+        tagRecords = [...tagRecords, tag];
+      }
+      return patchSkillTagRequest(record.id, "addTag", tag.id);
+    })
+    .then((updated) => {
+      memoryRecords = memoryRecords.map((item) => (item.id === updated.id ? updated : item));
+      tagPatchPending = false;
+      addingTag = false;
+      splitTagId = null;
+      const stillOpen = selectedPath === path && !tooltipEl.hidden;
+      renderAll();
+      const skill = skillByPath(path);
+      if (skill && stillOpen) {
+        selectedPath = path;
+        reopenSheet(skill);
+        updateHighlightAndEdges();
+      }
+    })
+    .catch((error) => {
+      tagPatchPending = false;
+      const stillOpen = selectedPath === path && !tooltipEl.hidden;
+      if (!stillOpen) {
+        return;
+      }
+      tagError = memoryErrorMessage(error);
+      tagErrorPath = path;
+      const skill = skillByPath(path);
+      if (skill) {
+        renderSheetTags(skill);
+      }
+    });
+}
+
+function patchSkillTagRequest(skillId, op, tagId) {
+  return fetch("/api/memory/skills", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id: skillId, op, tagId }),
+  }).then(async (response) => {
+    if (!response.ok) {
+      await throwHttpError(response);
+    }
+    return response.json();
+  });
+}
+
+function patchSkillTag(op, tagId) {
+  const path = selectedPath;
+  const record = path ? memoryRecordFor(path, memoryRecords) : null;
+  if (!record || record.orphan || tagPatchPending) {
+    return;
+  }
+  tagPatchPending = true;
+  tagError = "";
+  tagErrorPath = path;
+  const tagging = skillByPath(path);
+  if (tagging) {
+    renderSheetTags(tagging);
+  }
+  patchSkillTagRequest(record.id, op, tagId)
+    .then((updated) => {
+      memoryRecords = memoryRecords.map((item) => (item.id === updated.id ? updated : item));
+      tagPatchPending = false;
+      splitTagId = null;
+      const stillOpen = selectedPath === path && !tooltipEl.hidden;
+      renderAll();
+      const skill = skillByPath(path);
+      if (skill && stillOpen) {
+        selectedPath = path;
+        reopenSheet(skill);
+        updateHighlightAndEdges();
+      }
+    })
+    .catch((error) => {
+      tagPatchPending = false;
+      const stillOpen = selectedPath === path && !tooltipEl.hidden;
+      if (!stillOpen) {
+        return;
+      }
+      tagError = memoryErrorMessage(error);
+      tagErrorPath = path;
+      const skill = skillByPath(path);
+      if (skill) {
+        renderSheetTags(skill);
+      }
+    });
+}
+
 function closeTooltip() {
   tooltipEl.hidden = true;
   selectedPath = null;
   sheetScorePath = null;
   applySheetScoreEvent("close");
+  resetTagSheetUi();
   updateHighlightAndEdges();
 }
 
@@ -640,6 +925,16 @@ ttUndoBtn.addEventListener("click", (event) => {
 ttCloseBtn.addEventListener("click", (event) => {
   event.stopPropagation();
   closeTooltip();
+});
+tooltipEl.addEventListener("click", (event) => {
+  if (!splitTagId || event.target.closest("[data-split-tag]")) {
+    return;
+  }
+  splitTagId = null;
+  const skill = selectedPath ? skillByPath(selectedPath) : null;
+  if (skill) {
+    renderSheetTags(skill);
+  }
 });
 document.addEventListener("click", (event) => {
   if (!tooltipEl.hidden && !tooltipEl.contains(event.target) && !event.target.closest("[data-skill-path]")) {
@@ -720,16 +1015,19 @@ function fetchMemory() {
   acknowledgeError = "";
   acknowledgeErrorPath = null;
   scorePatchPending = false;
+  tagPatchPending = false;
   renderMemoryStatus();
   renderAcknowledge();
   const loadingSkill = selectedPath ? skillByPath(selectedPath) : null;
   if (loadingSkill) {
     renderSheetVote(loadingSkill);
+    renderSheetTags(loadingSkill);
   }
   Promise.allSettled([
     fetchMemoryPayload("/api/memory/skills"),
     fetchMemoryPayload("/api/memory/categories"),
-  ]).then(([skillsResult, categoriesResult]) => {
+    fetchMemoryPayload("/api/memory/tags"),
+  ]).then(([skillsResult, categoriesResult, tagsResult]) => {
     const errors = [];
     if (skillsResult.status === "fulfilled") {
       memoryRecords = Array.isArray(skillsResult.value.records) ? skillsResult.value.records : [];
@@ -745,6 +1043,13 @@ function fetchMemory() {
       categoryRecords = [];
       errors.push(memoryErrorMessage(categoriesResult.reason));
     }
+    if (tagsResult.status === "fulfilled") {
+      tagRecords = Array.isArray(tagsResult.value.records) ? tagsResult.value.records : [];
+      tagsCatalogError = "";
+    } else {
+      tagRecords = [];
+      tagsCatalogError = memoryErrorMessage(tagsResult.reason);
+    }
     memoryLoading = false;
     memoryError = errors.join(" ");
     renderAll();
@@ -753,6 +1058,7 @@ function fetchMemory() {
     const skill = selectedPath ? skillByPath(selectedPath) : null;
     if (skill) {
       renderSheetVote(skill);
+      renderSheetTags(skill);
     }
   });
 }

@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: done
 Category: enhancement
 Spec: ../spec.md
 
@@ -23,13 +23,13 @@ Render assigned skill tags as a wrapping chip row above scores, with **+ Add tag
 
 ## Acceptance Criteria
 
-- [ ] Selected skill shows chips for assigned labels in `tagIds` order above the score line.
-- [ ] **+ Add tag** is the last chip; wrap uses flex wrap.
-- [ ] Unknown `tagId`s are not rendered.
-- [ ] Add field: empty/Escape/close cancels; new label `createTag` then `addTag`; existing project label only `addTag`.
-- [ ] Map cards have no tag chips. Rules/Docs unchanged.
-- [ ] Join helper tested in Node.
-- [ ] Automated tests pass.
+- [x] Selected skill shows chips for assigned labels in `tagIds` order above the score line.
+- [x] **+ Add tag** is the last chip; wrap uses flex wrap.
+- [x] Unknown `tagId`s are not rendered.
+- [x] Add field: empty/Escape/close cancels; new label `createTag` then `addTag`; existing project label only `addTag`.
+- [x] Map cards have no tag chips. Rules/Docs unchanged.
+- [x] Join helper tested in Node.
+- [x] Automated tests pass.
 
 ## Implementation & Testing Notes
 
@@ -39,3 +39,4 @@ Render assigned skill tags as a wrapping chip row above scores, with **+ Add tag
 ## Comments
 
 - 2026-12-24: Sliced from spec. List + add.
+- 2026-12-24: Implemented assigned chips + inline add; join helper in `memory-join.mjs`.

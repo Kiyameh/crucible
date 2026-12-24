@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  assignedTagsFor,
   buildMapView,
   canAcknowledge,
   canStartSheetScore,
@@ -12,6 +13,7 @@ import {
   scoreFor,
   scoreListsByLocator,
   skillsWithJoinedCategories,
+  withSearchParam,
 } from "../../tree/skills-map-model.mjs";
 
 function skill(partial: Record<string, unknown>) {
@@ -362,4 +364,22 @@ test("canStartSheetScore requires a non-orphan record and idle memory", () => {
   assert.equal(canStartSheetScore({ ...ok, memoryLoading: true }), false);
   assert.equal(canStartSheetScore({ ...ok, memoryError: "Memory failed" }), false);
   assert.equal(canStartSheetScore({ ...ok, scorePatchPending: true }), false);
+});
+
+test("assignedTagsFor joins tagIds to catalog labels in array order and skips unknown ids", () => {
+  const catalog = [
+    { id: "tag-ops", label: "Ops" },
+    { id: "tag-web", label: "Web" },
+  ];
+  assert.deepEqual(assignedTagsFor(["tag-web", "missing", "tag-ops"], catalog), [
+    { id: "tag-web", label: "Web" },
+    { id: "tag-ops", label: "Ops" },
+  ]);
+  assert.deepEqual(assignedTagsFor([], catalog), []);
+  assert.deepEqual(assignedTagsFor(["tag-ops"], []), []);
+});
+
+test("withSearchParam sets search on the current path and keeps other params", () => {
+  assert.equal(withSearchParam("/?foo=1&bar=2", "Ops"), "/?foo=1&bar=2&search=Ops");
+  assert.equal(withSearchParam("/?search=old", "Web"), "/?search=Web");
 });
