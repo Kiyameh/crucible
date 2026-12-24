@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: done
 Category: enhancement
 Spec: ../spec.md
 
@@ -20,13 +20,13 @@ Delete catalog columns with trash and assign skills via pointer drag-and-drop in
 
 ## Acceptance Criteria
 
-- [ ] Manage mode shows trash on catalog columns only; click `deleteCategory`; skills show under uncategorized.
-- [ ] Pointer drag after ≥6px shows a ghost; drop on catalog column `setCategory`; drop on uncategorized `clearCategory`.
-- [ ] Drop on Add panel, same column, or outside columns does not PATCH.
-- [ ] Movement under threshold is not a drag (and still does not open the sheet in manage mode).
-- [ ] Failed delete/assign shows visible error; layout stays on last good catalog/join.
-- [ ] No `draggable` attributes on skill cards.
-- [ ] Automated tests pass.
+- [x] Manage mode shows trash on catalog columns only; click `deleteCategory`; skills show under uncategorized.
+- [x] Pointer drag after ≥6px shows a ghost; drop on catalog column `setCategory`; drop on uncategorized `clearCategory`.
+- [x] Drop on Add panel, same column, or outside columns does not PATCH.
+- [x] Movement under threshold is not a drag (and still does not open the sheet in manage mode).
+- [x] Failed delete/assign shows visible error; layout stays on last good catalog/join.
+- [x] No `draggable` attributes on skill cards.
+- [x] Automated tests pass.
 
 ## Implementation & Testing Notes
 
@@ -36,3 +36,4 @@ Delete catalog columns with trash and assign skills via pointer drag-and-drop in
 ## Comments
 
 - 2026-12-24: Sliced from spec. Delete + pointer assign.
+- 2026-12-24: Implemented. Pointer capture after 6px; dropAssignOp is the assign seam.

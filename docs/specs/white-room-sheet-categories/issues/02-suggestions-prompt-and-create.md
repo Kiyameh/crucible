@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: done
 Category: enhancement
 Spec: ../spec.md
 
@@ -21,13 +21,13 @@ Fill the Add category panel with a copyable agent brief, ghost suggestions, cust
 
 ## Acceptance Criteria
 
-- [ ] Brief lists active-source skill paths and current category labels; Copy writes it to the clipboard.
-- [ ] Ghosts use the spec’s frozen labels minus catalog matches (case-insensitive).
-- [ ] Ghost **Add** PATCHes `createCategory` and the new column appears in the real grid.
-- [ ] Last ghost has an editable title; **Add** creates with that trim; empty or duplicate does not PATCH.
-- [ ] Failed create shows visible error; catalog unchanged.
-- [ ] Suggestion/brief helpers tested in Node.
-- [ ] Automated tests pass.
+- [x] Brief lists active-source skill paths and current category labels; Copy writes it to the clipboard.
+- [x] Ghosts use the spec’s frozen labels minus catalog matches (case-insensitive).
+- [x] Ghost **Add** PATCHes `createCategory` and the new column appears in the real grid.
+- [x] Last ghost has an editable title; **Add** creates with that trim; empty or duplicate does not PATCH.
+- [x] Failed create shows visible error; catalog unchanged.
+- [x] Suggestion/brief helpers tested in Node.
+- [x] Automated tests pass.
 
 ## Implementation & Testing Notes
 
@@ -37,3 +37,4 @@ Fill the Add category panel with a copyable agent brief, ghost suggestions, cust
 ## Comments
 
 - 2026-12-24: Sliced from spec. Create path only.
+- 2026-12-24: Implemented. Empty catalog columns join the map; custom empty/duplicate stays client-side.

@@ -15,6 +15,23 @@ export function withSearchParam(href, label) {
 
 const UNCATEGORIZED = "uncategorized";
 export const SCORE_ERROR_MS = 2000;
+export const POINTER_DRAG_THRESHOLD_PX = 6;
+export const SUGGESTED_CATEGORY_LABELS = Object.freeze([
+  "Concept",
+  "Development",
+  "Stack",
+  "Native",
+  "Design",
+  "Documentation",
+  "Planning",
+  "Rules",
+  "Distribution",
+  "Config",
+  "Validation",
+  "Tools",
+  "Domain",
+  "Performance",
+]);
 
 const SHEET_SCORE_TRANSITIONS = {
   rest: { start: "rate", close: "rest" },
@@ -156,7 +173,8 @@ export function buildMapView(input) {
     visible.sort((left, right) => comparePosix(left.path, right.path));
   }
 
-  let columns = columnsFor(visible);
+  const includeEmptyCatalog = Boolean(input.includeEmptyCatalog ?? input.manageMode);
+  let columns = columnsFor(visible, input.catalog ?? [], includeEmptyCatalog);
   if (categoryFilter) {
     columns = columns.filter((column) => column.id === categoryFilter);
   }
@@ -172,7 +190,7 @@ export function buildMapView(input) {
       depCount,
       avgRating: skillMeans.length === 0 ? null : mean(skillMeans),
     },
-    sidebar: buildSidebar(skills, categoryFilter),
+    sidebar: buildSidebar(skills, categoryFilter, input.catalog ?? [], includeEmptyCatalog),
   };
 }
 
@@ -243,7 +261,7 @@ function categoryId(display) {
   return (display ?? "").trim().toLowerCase();
 }
 
-function columnsFor(skills) {
+function columnsFor(skills, catalog = [], includeEmptyCatalog = false) {
   const byId = new Map();
   const order = [];
   const pathSorted = skills.slice().sort((left, right) => comparePosix(left.path, right.path));
@@ -258,9 +276,33 @@ function columnsFor(skills) {
         label: String(item.category).trim(),
         icon: iconForCategory(id),
         skills: [],
+        catalogId: null,
       });
       order.push(id);
     }
+  }
+  for (const record of catalog) {
+    const label = String(record.label ?? "").trim();
+    const id = categoryId(label);
+    if (!id || id === UNCATEGORIZED) {
+      continue;
+    }
+    const existing = byId.get(id);
+    if (existing) {
+      existing.catalogId = record.id;
+      continue;
+    }
+    if (!includeEmptyCatalog) {
+      continue;
+    }
+    byId.set(id, {
+      id,
+      label,
+      icon: iconForCategory(id),
+      skills: [],
+      catalogId: record.id,
+    });
+    order.push(id);
   }
   for (const item of skills) {
     const id = categoryId(item.category);
@@ -274,8 +316,71 @@ function columnsFor(skills) {
   return [...rest, ...tail].map((id) => byId.get(id));
 }
 
-function buildSidebar(skills, categoryFilter) {
-  return columnsFor(skills.slice().sort((left, right) => comparePosix(left.path, right.path))).map(
+function labelKey(label) {
+  return String(label ?? "").trim().toLowerCase();
+}
+
+export function suggestedCategoryLabels(existingLabels) {
+  const existing = new Set((existingLabels ?? []).map((label) => labelKey(label)).filter(Boolean));
+  return SUGGESTED_CATEGORY_LABELS.filter((label) => !existing.has(labelKey(label)));
+}
+
+export function canCreateCategoryLabel(label, existingLabels) {
+  const trimmed = String(label ?? "").trim();
+  if (!trimmed) {
+    return false;
+  }
+  const key = labelKey(trimmed);
+  return !(existingLabels ?? []).some((entry) => labelKey(entry) === key);
+}
+
+export function categorizeBrief({ skills, categories }) {
+  const paths = (skills ?? [])
+    .map((skill) => skill.path)
+    .filter((path) => typeof path === "string" && path)
+    .slice()
+    .sort(comparePosix);
+  const labels = (categories ?? [])
+    .map((category) => String(category.label ?? "").trim())
+    .filter(Boolean);
+  const skillLines = paths.length === 0 ? "- (none)" : paths.map((path) => `- ${path}`).join("\n");
+  const labelLines = labels.length === 0 ? "- (none)" : labels.map((label) => `- ${label}`).join("\n");
+  return [
+    "Categorize the project's skills using White Room memory. Call createCategory for any missing column, then setCategory or clearCategory on each skill. Do not call an LLM from the dashboard.",
+    "",
+    "Current category labels:",
+    labelLines,
+    "",
+    "Skill paths:",
+    skillLines,
+  ].join("\n");
+}
+
+export function exceedsPointerDragThreshold(startX, startY, x, y) {
+  const dx = x - startX;
+  const dy = y - startY;
+  return dx * dx + dy * dy >= POINTER_DRAG_THRESHOLD_PX * POINTER_DRAG_THRESHOLD_PX;
+}
+
+export function dropAssignOp(target, sourceCategoryId) {
+  if (!target || target.kind === "add-panel") {
+    return null;
+  }
+  if (target.kind === "uncategorized") {
+    return sourceCategoryId == null ? null : { op: "clearCategory" };
+  }
+  if (target.kind === "catalog" && target.categoryId && target.categoryId !== sourceCategoryId) {
+    return { op: "setCategory", categoryId: target.categoryId };
+  }
+  return null;
+}
+
+function buildSidebar(skills, categoryFilter, catalog = [], includeEmptyCatalog = false) {
+  return columnsFor(
+    skills.slice().sort((left, right) => comparePosix(left.path, right.path)),
+    catalog,
+    includeEmptyCatalog,
+  ).map(
     (column) => ({
       id: column.id,
       label: column.label,

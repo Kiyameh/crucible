@@ -4,15 +4,22 @@ import {
   assignedTagsFor,
   buildMapView,
   canAcknowledge,
+  canCreateCategoryLabel,
   canStartSheetScore,
+  categorizeBrief,
   dependencyEdges,
+  dropAssignOp,
+  exceedsPointerDragThreshold,
   iconForCategory,
   memoryRecordFor,
   nextSheetScoreState,
+  POINTER_DRAG_THRESHOLD_PX,
   SCORE_ERROR_MS,
   scoreFor,
   scoreListsByLocator,
   skillsWithJoinedCategories,
+  SUGGESTED_CATEGORY_LABELS,
+  suggestedCategoryLabels,
   withSearchParam,
 } from "../../tree/skills-map-model.mjs";
 
@@ -382,4 +389,110 @@ test("assignedTagsFor joins tagIds to catalog labels in array order and skips un
 test("withSearchParam sets search on the current path and keeps other params", () => {
   assert.equal(withSearchParam("/?foo=1&bar=2", "Ops"), "/?foo=1&bar=2&search=Ops");
   assert.equal(withSearchParam("/?search=old", "Web"), "/?search=Web");
+});
+
+test("suggested labels are the frozen English set minus existing catalog labels", () => {
+  assert.deepEqual(SUGGESTED_CATEGORY_LABELS, [
+    "Concept",
+    "Development",
+    "Stack",
+    "Native",
+    "Design",
+    "Documentation",
+    "Planning",
+    "Rules",
+    "Distribution",
+    "Config",
+    "Validation",
+    "Tools",
+    "Domain",
+    "Performance",
+  ]);
+  assert.deepEqual(suggestedCategoryLabels(["development", "  Stack ", "Mystery"]), [
+    "Concept",
+    "Native",
+    "Design",
+    "Documentation",
+    "Planning",
+    "Rules",
+    "Distribution",
+    "Config",
+    "Validation",
+    "Tools",
+    "Domain",
+    "Performance",
+  ]);
+});
+
+test("canCreateCategoryLabel rejects empty and duplicate labels", () => {
+  assert.equal(canCreateCategoryLabel("Ops", ["Planning"]), true);
+  assert.equal(canCreateCategoryLabel("  Planning ", ["planning"]), false);
+  assert.equal(canCreateCategoryLabel("   ", ["Ops"]), false);
+  assert.equal(canCreateCategoryLabel("", []), false);
+});
+
+test("categorizeBrief lists every skill path and category label", () => {
+  const brief = categorizeBrief({
+    skills: [
+      { path: "kit/skills/planning/prd" },
+      { path: "kit/skills/web/tokens" },
+    ],
+    categories: [{ label: "Planning" }, { label: "Web" }],
+  });
+  assert.match(brief, /kit\/skills\/planning\/prd/);
+  assert.match(brief, /kit\/skills\/web\/tokens/);
+  assert.match(brief, /Planning/);
+  assert.match(brief, /Web/);
+  assert.match(brief, /createCategory/);
+  assert.match(brief, /setCategory/);
+  assert.match(brief, /clearCategory/);
+});
+
+test("buildMapView omits empty catalog columns unless includeEmptyCatalog", () => {
+  const catalog = [
+    { id: "11111111-1111-4111-8111-111111111111", label: "Planning" },
+    { id: "22222222-2222-4222-8222-222222222222", label: "Ops" },
+  ];
+  const base = {
+    skills: [skill({ name: "prd", category: "Planning", path: "kit/skills/planning/prd" })],
+    query: "",
+    categoryFilter: null,
+    sortByRating: false,
+    votes: {},
+    catalog,
+  };
+  const view = buildMapView(base);
+  assert.deepEqual(
+    view.columns.map((column) => column.id),
+    ["planning"],
+  );
+  assert.equal(view.columns[0]?.catalogId, "11111111-1111-4111-8111-111111111111");
+  assert.equal(view.sidebar.some((item) => item.id === "ops"), false);
+  const manage = buildMapView({ ...base, includeEmptyCatalog: true });
+  assert.deepEqual(
+    manage.columns.map((column) => column.id),
+    ["planning", "ops"],
+  );
+  assert.equal(manage.columns.find((column) => column.id === "ops")?.catalogId, "22222222-2222-4222-8222-222222222222");
+  assert.equal(manage.columns.find((column) => column.id === "ops")?.skills.length, 0);
+  assert.equal(manage.sidebar.find((item) => item.id === "ops")?.count, 0);
+});
+
+test("pointer drag threshold is six pixels", () => {
+  assert.equal(POINTER_DRAG_THRESHOLD_PX, 6);
+  assert.equal(exceedsPointerDragThreshold(0, 0, 5, 0), false);
+  assert.equal(exceedsPointerDragThreshold(0, 0, 6, 0), true);
+  assert.equal(exceedsPointerDragThreshold(10, 10, 14, 13), false);
+});
+
+test("dropAssignOp sets catalog, clears uncategorized, and ignores add panel miss and same column", () => {
+  assert.deepEqual(dropAssignOp({ kind: "catalog", categoryId: "cat-1" }, null), {
+    op: "setCategory",
+    categoryId: "cat-1",
+  });
+  assert.deepEqual(dropAssignOp({ kind: "uncategorized" }, "cat-1"), { op: "clearCategory" });
+  assert.equal(dropAssignOp({ kind: "add-panel" }, "cat-1"), null);
+  assert.equal(dropAssignOp(null, "cat-1"), null);
+  assert.equal(dropAssignOp({ kind: "catalog", categoryId: "cat-1" }, "cat-1"), null);
+  assert.equal(dropAssignOp({ kind: "uncategorized" }, null), null);
 });

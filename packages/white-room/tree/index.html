@@ -72,7 +72,7 @@
       </aside>
       <div class="flex-1 min-w-0 flex flex-col">
         
-        <header class="bg-surface border-b border-outline-variant px-gutter-xl py-gutter-lg flex flex-wrap items-center justify-between gap-gutter-lg">
+        <header class="sticky top-0 z-40 bg-surface border-b border-outline-variant px-gutter-xl py-gutter-lg flex flex-wrap items-center justify-between gap-gutter-lg">
           <div>
             <h2 class="font-headline text-headline-md text-on-surface">Skills map</h2>
             <p class="font-body text-body-sm text-on-surface-variant">Click a skill to inspect its sheet and cast a local vote. Columns follow categories on disk.</p>
@@ -103,6 +103,10 @@
               <span class="studio-icon text-rating" style="width:16px;height:16px;-webkit-mask-image:url(/icons/heart.svg);mask-image:url(/icons/heart.svg)" aria-hidden="true"></span>
               <span class="font-label text-label-md">Top rated</span>
             </button>
+            <button id="manage-categories-btn" type="button" aria-pressed="false" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-surface-container-lowest border border-outline-variant">
+              <span class="studio-icon" style="width:16px;height:16px;-webkit-mask-image:url(/icons/layers-linked.svg);mask-image:url(/icons/layers-linked.svg)" aria-hidden="true"></span>
+              <span class="font-label text-label-md">Manage categories</span>
+            </button>
             <button id="toggle-lines-btn" type="button" aria-pressed="true" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-xs rounded-full bg-primary text-on-primary">
               <span class="studio-icon" style="width:18px;height:18px;-webkit-mask-image:url(/icons/affiliate.svg);mask-image:url(/icons/affiliate.svg)" aria-hidden="true"></span>
               <span id="toggle-lines-label" class="font-label text-label-md">Routes visible</span>
@@ -123,7 +127,23 @@
           </svg>
           <section aria-labelledby="heading-categories" class="relative z-0">
             <h3 id="heading-categories" class="font-title text-title-sm mb-gutter-md">Categories</h3>
-            <div id="categories-grid" class="grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-gutter-md"></div>
+            <div id="categories-grid" class="categories-grid gap-gutter-md">
+              <article id="add-category-panel" data-drop-kind="add-panel" aria-label="Add category" class="rounded-md bg-surface-container-low border border-outline-variant p-gutter-md flex flex-col gap-gutter-sm">
+                <div class="add-category-inner flex flex-col gap-gutter-sm">
+                  <header class="flex items-center justify-between gap-gutter-xs pb-gutter-sm border-b border-outline-variant">
+                    <h4 class="font-title text-title-sm text-on-surface">Add category</h4>
+                    <button id="add-category-cancel-btn" type="button" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-0.5 rounded-full hover:bg-surface-container font-label text-label-sm"><span class="studio-icon" style="width:14px;height:14px;-webkit-mask-image:url(/icons/x.svg);mask-image:url(/icons/x.svg)" aria-hidden="true"></span>Cancel</button>
+                  </header>
+                  <section class="flex flex-col gap-gutter-xs" aria-labelledby="categorize-brief-heading">
+                    <h5 id="categorize-brief-heading" class="font-label text-label-sm text-on-surface-variant">Ask your agent to categorize your skills</h5>
+                    <textarea id="categorize-brief" readonly rows="8" class="w-full rounded-DEFAULT bg-surface-container-lowest border border-outline-variant font-mono text-mono-sm p-gutter-sm"></textarea>
+                    <button id="categorize-brief-copy-btn" type="button" class="self-start inline-flex items-center px-gutter-md py-gutter-xs rounded-full bg-surface-container-lowest border border-outline-variant font-label text-label-md">Copy</button>
+                  </section>
+                  <div id="suggested-categories" class="flex flex-col gap-gutter-xs"></div>
+                  <p id="add-category-error" hidden class="font-label text-label-sm"></p>
+                </div>
+              </article>
+            </div>
           </section>
           <aside id="skill-tooltip" hidden class="fixed z-30 w-80 rounded-md bg-surface-container-lowest border border-outline-variant p-gutter-lg shadow-lg">
             <header class="flex items-start justify-between gap-gutter-sm">

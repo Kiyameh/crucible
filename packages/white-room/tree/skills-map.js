@@ -2,14 +2,20 @@ import {
   assignedTagsFor,
   buildMapView,
   canAcknowledge,
+  canCreateCategoryLabel,
   canStartSheetScore,
+  categorizeBrief,
   dependencyEdges,
+  dropAssignOp,
+  exceedsPointerDragThreshold,
+  iconForCategory,
   memoryRecordFor,
   nextSheetScoreState,
   SCORE_ERROR_MS,
   scoreFor,
   scoreListsByLocator,
   skillsWithJoinedCategories,
+  suggestedCategoryLabels,
   withSearchParam,
 } from "./skills-map-model.mjs";
 
@@ -42,6 +48,12 @@ let tagAddNeedsFocus = false;
 let tagPatchPending = false;
 let tagError = "";
 let tagErrorPath = null;
+let manageMode = false;
+let categoryMutating = false;
+let addCategoryError = "";
+let customCategoryTitle = "";
+let customCategoryInvalid = false;
+let dragSession = null;
 let view = emptyView();
 
 const sidebarList = document.getElementById("sidebar-category-list");
@@ -52,6 +64,13 @@ const dependencySvg = document.getElementById("dependency-svg");
 const graphCanvas = document.getElementById("graph-canvas");
 const skillSearch = document.getElementById("skill-search");
 const sortRatingBtn = document.getElementById("sort-rating-btn");
+const manageCategoriesBtn = document.getElementById("manage-categories-btn");
+const addCategoryPanel = document.getElementById("add-category-panel");
+const addCategoryCancelBtn = document.getElementById("add-category-cancel-btn");
+const categorizeBriefEl = document.getElementById("categorize-brief");
+const categorizeBriefCopyBtn = document.getElementById("categorize-brief-copy-btn");
+const suggestedCategoriesEl = document.getElementById("suggested-categories");
+const addCategoryErrorEl = document.getElementById("add-category-error");
 const toggleLinesBtn = document.getElementById("toggle-lines-btn");
 const toggleLinesLabel = document.getElementById("toggle-lines-label");
 const statTotalSkills = document.getElementById("stat-total-skills");
@@ -118,7 +137,13 @@ function rebuildView() {
     categoryFilter,
     sortByRating,
     votes: votesFromMemory(),
+    catalog: categoryRecords,
+    includeEmptyCatalog: manageMode,
   });
+}
+
+function catalogLabels() {
+  return categoryRecords.map((record) => record.label);
 }
 
 function renderSidebar() {
@@ -160,6 +185,12 @@ function renderStats() {
 function createColumn(col) {
   const article = document.createElement("article");
   article.dataset.categoryCol = col.id;
+  if (col.catalogId) {
+    article.dataset.categoryId = col.catalogId;
+    article.dataset.dropKind = "catalog";
+  } else if (col.id === "uncategorized") {
+    article.dataset.dropKind = "uncategorized";
+  }
   article.className =
     "rounded-md bg-surface-container-low border border-outline-variant p-gutter-md flex flex-col gap-gutter-sm";
   const header = document.createElement("header");
@@ -175,6 +206,19 @@ function createColumn(col) {
   count.className = "font-mono text-mono-sm text-on-surface-variant tabular-nums";
   count.textContent = String(col.skills.length);
   header.append(titleWrap, count);
+  if (manageMode && col.catalogId) {
+    const trash = document.createElement("button");
+    trash.type = "button";
+    trash.setAttribute("aria-label", `Delete ${col.label}`);
+    trash.className =
+      "inline-flex items-center justify-center w-7 h-7 rounded-full hover:bg-surface-container";
+    trash.append(studioIcon("/icons/trash.svg", 14));
+    trash.addEventListener("click", (event) => {
+      event.stopPropagation();
+      deleteCatalogCategory(col.catalogId);
+    });
+    header.append(trash);
+  }
   const list = document.createElement("div");
   list.className = "flex flex-col gap-gutter-xs flex-1";
   for (const item of col.skills) {
@@ -215,6 +259,9 @@ function createCard(item) {
   });
   card.addEventListener("click", (event) => {
     event.stopPropagation();
+    if (manageMode) {
+      return;
+    }
     selectedPath = item.path;
     updateHighlightAndEdges();
     openSheet(item, card);
@@ -222,16 +269,37 @@ function createCard(item) {
   card.addEventListener("keydown", (event) => {
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
+      if (manageMode) {
+        return;
+      }
       selectedPath = item.path;
       updateHighlightAndEdges();
       openSheet(item, card);
     }
   });
+  card.addEventListener("pointerdown", (event) => {
+    startSkillDrag(event, item, card);
+  });
   return card;
 }
 
+function gridColumns() {
+  const columns = (view.columns ?? []).slice();
+  if (manageMode && !columns.some((column) => column.id === "uncategorized")) {
+    columns.push({
+      id: "uncategorized",
+      label: "uncategorized",
+      icon: iconForCategory("uncategorized"),
+      skills: [],
+      catalogId: null,
+    });
+  }
+  return columns;
+}
+
 function renderGrids() {
-  categoriesGrid.replaceChildren(...(view.columns ?? []).map(createColumn));
+  categoriesGrid.replaceChildren(addCategoryPanel, ...gridColumns().map(createColumn));
+  renderAddCategoryPanel();
   requestAnimationFrame(drawDependencyEdges);
 }
 
@@ -240,6 +308,10 @@ function skillByPath(path) {
 }
 
 function drawDependencyEdges() {
+  if (manageMode) {
+    svgEdgesLayer.replaceChildren();
+    return;
+  }
   const canvasRect = graphCanvas.getBoundingClientRect();
   dependencySvg.setAttribute("width", String(canvasRect.width));
   dependencySvg.setAttribute("height", String(canvasRect.height));
@@ -884,6 +956,279 @@ function renderAll() {
   renderGrids();
 }
 
+function setManageMode(next) {
+  if (manageMode === next) {
+    return;
+  }
+  manageMode = next;
+  document.body.classList.toggle("manage-categories", manageMode);
+  manageCategoriesBtn.setAttribute("aria-pressed", manageMode ? "true" : "false");
+  manageCategoriesBtn.className = manageMode
+    ? "inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-primary text-on-primary"
+    : "inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-surface-container-lowest border border-outline-variant";
+  addCategoryError = "";
+  customCategoryInvalid = false;
+  if (manageMode) {
+    closeTooltip();
+  } else {
+    clearSkillDrag();
+  }
+  renderAll();
+}
+
+function renderAddCategoryPanel() {
+  categorizeBriefEl.value = categorizeBrief({ skills, categories: categoryRecords });
+  addCategoryErrorEl.hidden = !addCategoryError;
+  addCategoryErrorEl.textContent = addCategoryError;
+  const restoreCustom = document.activeElement?.id === "custom-category-title";
+  const ghosts = suggestedCategoryLabels(catalogLabels()).map((label) => createSuggestionGhost(label));
+  ghosts.push(createCustomGhost());
+  suggestedCategoriesEl.replaceChildren(...ghosts);
+  if (restoreCustom) {
+    const input = document.getElementById("custom-category-title");
+    if (input) {
+      input.focus();
+      input.setSelectionRange(input.value.length, input.value.length);
+    }
+  }
+}
+
+function createSuggestionGhost(label) {
+  const row = document.createElement("div");
+  row.className =
+    "rounded-DEFAULT border border-dashed border-outline-variant px-gutter-sm py-1.5 flex items-center justify-between gap-gutter-xs";
+  const title = document.createElement("span");
+  title.className = "font-title text-label-md text-on-surface-variant";
+  title.textContent = label;
+  const add = document.createElement("button");
+  add.type = "button";
+  add.className =
+    "inline-flex items-center px-gutter-md py-gutter-xs rounded-full bg-surface-container-lowest border border-outline-variant font-label text-label-md";
+  add.textContent = "Add";
+  add.disabled = categoryMutating;
+  add.addEventListener("click", () => {
+    createCatalogCategory(label);
+  });
+  row.append(title, add);
+  return row;
+}
+
+function createCustomGhost() {
+  const row = document.createElement("div");
+  row.className =
+    "rounded-DEFAULT border border-dashed border-outline-variant px-gutter-sm py-1.5 flex items-center justify-between gap-gutter-xs";
+  const input = document.createElement("input");
+  input.id = "custom-category-title";
+  input.type = "text";
+  input.placeholder = "Custom";
+  input.value = customCategoryTitle;
+  input.setAttribute("aria-invalid", customCategoryInvalid ? "true" : "false");
+  input.className =
+    "min-w-0 flex-1 bg-transparent font-title text-label-md text-on-surface outline-none";
+  input.addEventListener("input", (event) => {
+    customCategoryTitle = event.target.value;
+    customCategoryInvalid = false;
+  });
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      submitCustomCategory();
+    }
+  });
+  const add = document.createElement("button");
+  add.id = "custom-category-add-btn";
+  add.type = "button";
+  add.className =
+    "inline-flex items-center px-gutter-md py-gutter-xs rounded-full bg-surface-container-lowest border border-outline-variant font-label text-label-md";
+  add.textContent = "Add";
+  add.disabled = categoryMutating;
+  add.addEventListener("click", () => {
+    submitCustomCategory();
+  });
+  row.append(input, add);
+  return row;
+}
+
+function submitCustomCategory() {
+  if (!canCreateCategoryLabel(customCategoryTitle, catalogLabels())) {
+    customCategoryInvalid = true;
+    renderAddCategoryPanel();
+    return;
+  }
+  createCatalogCategory(customCategoryTitle.trim());
+}
+
+function createCatalogCategory(label) {
+  if (categoryMutating) {
+    return;
+  }
+  categoryMutating = true;
+  addCategoryError = "";
+  renderAddCategoryPanel();
+  patchMemory("/api/memory/categories", { op: "createCategory", label })
+    .then((record) => {
+      categoryRecords = [...categoryRecords, record];
+      categoryMutating = false;
+      customCategoryTitle = "";
+      customCategoryInvalid = false;
+      renderAll();
+    })
+    .catch((error) => {
+      categoryMutating = false;
+      addCategoryError = memoryErrorMessage(error);
+      renderAddCategoryPanel();
+    });
+}
+
+function deleteCatalogCategory(id) {
+  if (categoryMutating) {
+    return;
+  }
+  categoryMutating = true;
+  addCategoryError = "";
+  patchMemory("/api/memory/categories", { op: "deleteCategory", id })
+    .then(() => {
+      categoryRecords = categoryRecords.filter((record) => record.id !== id);
+      memoryRecords = memoryRecords.map((record) =>
+        record.categoryId === id ? { ...record, categoryId: null } : record,
+      );
+      categoryMutating = false;
+      renderAll();
+    })
+    .catch((error) => {
+      categoryMutating = false;
+      showCategoryActionError(memoryErrorMessage(error));
+    });
+}
+
+function patchSkillCategory(skillId, command) {
+  if (categoryMutating || !skillId) {
+    return;
+  }
+  categoryMutating = true;
+  const body =
+    command.op === "setCategory"
+      ? { id: skillId, op: "setCategory", categoryId: command.categoryId }
+      : { id: skillId, op: "clearCategory" };
+  patchMemory("/api/memory/skills", body)
+    .then((updated) => {
+      memoryRecords = memoryRecords.map((item) => (item.id === updated.id ? updated : item));
+      categoryMutating = false;
+      renderAll();
+    })
+    .catch((error) => {
+      categoryMutating = false;
+      showCategoryActionError(memoryErrorMessage(error));
+    });
+}
+
+function patchMemory(url, body) {
+  return fetch(url, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  }).then(async (response) => {
+    if (!response.ok) {
+      await throwHttpError(response);
+    }
+    return response.json();
+  });
+}
+
+function showCategoryActionError(message) {
+  memoryStatus.hidden = false;
+  memoryStatus.textContent = message;
+}
+
+function startSkillDrag(event, item, card) {
+  if (!manageMode || event.button !== 0 || categoryMutating || dragSession) {
+    return;
+  }
+  const record = memoryRecordFor(item.path, memoryRecords);
+  dragSession = {
+    pointerId: event.pointerId,
+    startX: event.clientX,
+    startY: event.clientY,
+    active: false,
+    path: item.path,
+    skillId: record?.id ?? null,
+    sourceCategoryId: record && typeof record.categoryId === "string" ? record.categoryId : null,
+    card,
+    ghost: null,
+  };
+  window.addEventListener("pointermove", onSkillDragMove);
+  window.addEventListener("pointerup", onSkillDragEnd);
+  window.addEventListener("pointercancel", onSkillDragEnd);
+}
+
+function onSkillDragMove(event) {
+  if (!dragSession || event.pointerId !== dragSession.pointerId) {
+    return;
+  }
+  if (!dragSession.active) {
+    if (!exceedsPointerDragThreshold(dragSession.startX, dragSession.startY, event.clientX, event.clientY)) {
+      return;
+    }
+    dragSession.active = true;
+    try {
+      dragSession.card.setPointerCapture(event.pointerId);
+    } catch (error) {}
+    const ghost = dragSession.card.cloneNode(true);
+    ghost.classList.add("skill-drag-ghost");
+    ghost.removeAttribute("data-skill-path");
+    ghost.removeAttribute("role");
+    ghost.tabIndex = -1;
+    document.body.append(ghost);
+    dragSession.ghost = ghost;
+  }
+  if (dragSession.ghost) {
+    dragSession.ghost.style.left = `${event.clientX + 8}px`;
+    dragSession.ghost.style.top = `${event.clientY + 8}px`;
+  }
+}
+
+function onSkillDragEnd(event) {
+  if (!dragSession || event.pointerId !== dragSession.pointerId) {
+    return;
+  }
+  const session = dragSession;
+  const active = session.active;
+  const x = event.clientX;
+  const y = event.clientY;
+  clearSkillDrag();
+  if (!active) {
+    return;
+  }
+  const hit = document.elementFromPoint(x, y);
+  const panel = hit?.closest("#add-category-panel");
+  const article = hit?.closest("article[data-category-col]");
+  let target = null;
+  if (panel) {
+    target = { kind: "add-panel" };
+  } else if (article?.dataset.dropKind === "catalog") {
+    target = { kind: "catalog", categoryId: article.dataset.categoryId };
+  } else if (article?.dataset.dropKind === "uncategorized") {
+    target = { kind: "uncategorized" };
+  }
+  const command = dropAssignOp(target, session.sourceCategoryId);
+  if (command) {
+    patchSkillCategory(session.skillId, command);
+  }
+}
+
+function clearSkillDrag() {
+  if (!dragSession) {
+    return;
+  }
+  if (dragSession.ghost) {
+    dragSession.ghost.remove();
+  }
+  window.removeEventListener("pointermove", onSkillDragMove);
+  window.removeEventListener("pointerup", onSkillDragEnd);
+  window.removeEventListener("pointercancel", onSkillDragEnd);
+  dragSession = null;
+}
+
 resetCategoryBtn.addEventListener("click", () => {
   categoryFilter = null;
   closeTooltip();
@@ -898,6 +1243,15 @@ sortRatingBtn.addEventListener("click", () => {
   sortByRating = !sortByRating;
   sortRatingBtn.setAttribute("aria-pressed", sortByRating ? "true" : "false");
   renderAll();
+});
+manageCategoriesBtn.addEventListener("click", () => {
+  setManageMode(!manageMode);
+});
+addCategoryCancelBtn.addEventListener("click", () => {
+  setManageMode(false);
+});
+categorizeBriefCopyBtn.addEventListener("click", () => {
+  navigator.clipboard.writeText(categorizeBriefEl.value);
 });
 toggleLinesBtn.addEventListener("click", () => {
   showAllLines = !showAllLines;
