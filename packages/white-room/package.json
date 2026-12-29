@@ -1,6 +1,6 @@
 {
   "name": "@kiyameh/crucible-white-room",
-  "version": "0.2.1",
+  "version": "1.0.0",
   "description": "Install the local Crucible dashboard into a project.",
   "type": "module",
   "bin": {
