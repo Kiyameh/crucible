@@ -12,11 +12,20 @@ export function parseMemoryPatchBody(kind, parsed) {
     return { kind: "invalid" };
   }
   const keys = Object.keys(parsed);
-  if (typeof parsed.id !== "string" || !parsed.id) {
-    return { kind: "invalid" };
-  }
   const op = parsed.op === undefined ? "acknowledge" : parsed.op;
   if (kind === "rules" && op !== "acknowledge") {
+    return { kind: "invalid" };
+  }
+  if (op === "clearScores" || op === "clearCategory" || op === "clearTags") {
+    if (parsed.id === undefined && keys.length === 1) {
+      return { kind: "ok", op, all: true };
+    }
+    if (typeof parsed.id === "string" && parsed.id && keys.length === 2) {
+      return { kind: "ok", op, id: parsed.id };
+    }
+    return { kind: "invalid" };
+  }
+  if (typeof parsed.id !== "string" || !parsed.id) {
     return { kind: "invalid" };
   }
   if (op === "acknowledge") {
@@ -52,12 +61,6 @@ export function parseMemoryPatchBody(kind, parsed) {
       return { kind: "invalid" };
     }
     return { kind: "ok", op, id: parsed.id, categoryId: parsed.categoryId };
-  }
-  if (op === "clearCategory") {
-    if (keys.length !== 2) {
-      return { kind: "invalid" };
-    }
-    return { kind: "ok", op, id: parsed.id };
   }
   return { kind: "invalid" };
 }
@@ -128,17 +131,38 @@ export async function acknowledgeMemory(repository, kind, inventoryItems, projec
 
 export async function applySkillScoreOp(repository, inventoryItems, projectId, command) {
   const envelope = await repository.loadEnvelope("skills");
+  const locators = new Set(inventoryItems.map((item) => item.path));
+  if (command.op === "clearScores" && command.all) {
+    const now = new Date().toISOString();
+    const records = { ...envelope.records };
+    let cleared = 0;
+    for (const record of Object.values(records)) {
+      if (record.projectId !== projectId || !locators.has(record.locator)) {
+        continue;
+      }
+      records[record.id] = {
+        ...record,
+        scores: [],
+        updatedAt: now,
+        authorId: AUTHOR_ID,
+      };
+      cleared += 1;
+    }
+    await repository.saveEnvelope("skills", { version: 1, records });
+    return { kind: "ok", record: { cleared } };
+  }
   const record = envelope.records[command.id];
   if (!record || record.projectId !== projectId) {
     return { kind: "missing" };
   }
-  const locators = new Set(inventoryItems.map((item) => item.path));
   if (!locators.has(record.locator)) {
     return { kind: "orphan" };
   }
   const scores = [...record.scores];
   if (command.op === "appendScore") {
     scores.push(command.value);
+  } else if (command.op === "clearScores") {
+    scores.length = 0;
   } else if (scores.length === 0) {
     return { kind: "empty" };
   } else {
@@ -425,7 +449,61 @@ export async function deleteCategory(repository, projectId, id) {
   return { kind: "ok", record: { id } };
 }
 
+async function mutateLiveSkills(repository, inventoryItems, projectId, command, mutate) {
+  const envelope = await repository.loadEnvelope("skills");
+  const locators = new Set(inventoryItems.map((item) => item.path));
+  const now = new Date().toISOString();
+  if (command.all) {
+    const records = { ...envelope.records };
+    let cleared = 0;
+    for (const record of Object.values(envelope.records)) {
+      if (record.projectId !== projectId || !locators.has(record.locator)) {
+        continue;
+      }
+      records[record.id] = {
+        ...mutate(record),
+        updatedAt: now,
+        authorId: AUTHOR_ID,
+      };
+      cleared += 1;
+    }
+    await repository.saveEnvelope("skills", { version: 1, records });
+    return { kind: "ok", record: { cleared } };
+  }
+  const record = envelope.records[command.id];
+  if (!record || record.projectId !== projectId) {
+    return { kind: "missing" };
+  }
+  if (!locators.has(record.locator)) {
+    return { kind: "orphan" };
+  }
+  const next = {
+    ...mutate(record),
+    updatedAt: now,
+    authorId: AUTHOR_ID,
+  };
+  await repository.saveEnvelope("skills", {
+    version: 1,
+    records: { ...envelope.records, [command.id]: next },
+  });
+  const liveHash = await repository.hashFile(hashLocatorFor("skills", next.locator));
+  return { kind: "ok", record: toMemoryDto(next, locators, new Map([[next.locator, liveHash]])) };
+}
+
+export async function applyClearTags(repository, inventoryItems, projectId, command) {
+  return mutateLiveSkills(repository, inventoryItems, projectId, command, (record) => ({
+    ...record,
+    tagIds: [],
+  }));
+}
+
 export async function applySkillCategoryOp(repository, inventoryItems, projectId, command) {
+  if (command.op === "clearCategory" && command.all) {
+    return mutateLiveSkills(repository, inventoryItems, projectId, command, (record) => ({
+      ...record,
+      categoryId: null,
+    }));
+  }
   const envelope = await repository.loadEnvelope("skills");
   const record = envelope.records[command.id];
   if (!record || record.projectId !== projectId) {
@@ -493,6 +571,15 @@ export function parseDependenciesPatchBody(parsed) {
     }
     return { kind: "ok", op, id: parsed.id };
   }
+  if (op === "clearDependencies") {
+    if (keys.length === 1) {
+      return { kind: "ok", op, all: true };
+    }
+    if (keys.length === 2 && typeof parsed.skillId === "string" && parsed.skillId) {
+      return { kind: "ok", op, skillId: parsed.skillId };
+    }
+    return { kind: "invalid" };
+  }
   return { kind: "invalid" };
 }
 
@@ -556,6 +643,24 @@ export async function createDependency(repository, inventoryItems, projectId, fr
     records: { ...envelope.records, [id]: record },
   });
   return { kind: "ok", record: toDependencyDto(record) };
+}
+
+export async function clearDependencies(repository, projectId, skillId) {
+  const envelope = await repository.loadEnvelope("dependencies");
+  const records = { ...envelope.records };
+  let cleared = 0;
+  for (const record of Object.values(envelope.records)) {
+    if (record.projectId !== projectId) {
+      continue;
+    }
+    if (skillId && record.fromId !== skillId && record.toId !== skillId) {
+      continue;
+    }
+    delete records[record.id];
+    cleared += 1;
+  }
+  await repository.saveEnvelope("dependencies", { version: 1, records });
+  return { kind: "ok", record: { cleared } };
 }
 
 export async function deleteDependency(repository, projectId, id) {

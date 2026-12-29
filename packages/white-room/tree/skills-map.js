@@ -85,6 +85,7 @@ const graphCanvas = document.getElementById("graph-canvas");
 const relationToast = document.getElementById("relation-toast");
 const relationToastText = document.getElementById("relation-toast-text");
 const relationToastCheck = document.getElementById("relation-toast-check");
+const relationToastTrash = document.getElementById("relation-toast-trash");
 const skillSearch = document.getElementById("skill-search");
 const skillSearchMenu = document.getElementById("skill-search-menu");
 const skillSearchStars = document.getElementById("skill-search-stars");
@@ -592,11 +593,7 @@ function drawDependencyEdges(previewOnly = false) {
   svgEdgesLayer.replaceChildren();
   const showDeleteHits = isAddRelationPanelOpen();
   relationDeleteLayer.hidden = !showDeleteHits;
-  if (!showDeleteHits) {
-    relationDeleteLayer.replaceChildren();
-  } else if (!previewOnly) {
-    relationDeleteLayer.replaceChildren();
-  }
+  relationDeleteLayer.replaceChildren();
   const focusPath = linkingFromPath ? null : (hoveredPath || selectedPath);
   const cardMap = {};
   document.querySelectorAll("[data-skill-path]").forEach((el) => {
@@ -646,7 +643,7 @@ function drawDependencyEdges(previewOnly = false) {
       path.setAttribute("marker-end", "url(#arrow-idle)");
     }
     svgEdgesLayer.append(path);
-    if (!previewOnly && showDeleteHits && edge.id) {
+    if (showDeleteHits && edge.id) {
       relationDeleteLayer.append(
         createRelationDeleteButton(edge.id, edge.from, edge.to, edgePathMidpoint(geo)),
       );
@@ -735,6 +732,7 @@ function hideRelationToast() {
   relationToastTimer = 0;
   relationToast.hidden = true;
   relationToastCheck.hidden = true;
+  relationToastTrash.hidden = true;
   relationToast.setAttribute("inert", "");
 }
 
@@ -742,7 +740,8 @@ function showRelationToast(fromName, toName, complete = false, removed = false) 
   clearTimeout(relationToastTimer);
   relationToastTimer = 0;
   relationToastText.textContent = formatRelationToast(fromName, toName, removed);
-  relationToastCheck.hidden = !complete;
+  relationToastCheck.hidden = !complete || removed;
+  relationToastTrash.hidden = !removed;
   relationToast.hidden = false;
   relationToast.removeAttribute("inert");
 }
@@ -829,10 +828,6 @@ function submitDeleteDependency(id, fromPath, toPath) {
   relationDeletePending = true;
   const fromName = skillByPath(fromPath)?.name ?? "";
   const toName = skillByPath(toPath)?.name ?? "";
-  dependencyRecords = dependencyRecords.filter((edge) => edge.id !== id);
-  showRelationToast(fromName, toName, true, true);
-  dismissRelationToastSoon();
-  renderAll();
   fetch("/api/memory/dependencies", {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
@@ -842,7 +837,12 @@ function submitDeleteDependency(id, fromPath, toPath) {
       if (!response.ok) {
         await throwHttpError(response);
       }
+      dependencyRecords = dependencyRecords.filter((edge) => edge.id !== id);
       relationDeletePending = false;
+      showRelationToast(fromName, toName, true, true);
+      dismissRelationToastSoon();
+      renderAll();
+      drawDependencyEdges();
     })
     .catch(() => {
       relationDeletePending = false;
@@ -1601,8 +1601,15 @@ function setAddRelationPanelOpen(open) {
   }
   if (open) {
     closeTooltip();
-  } else if (linkingFromPath) {
-    clearLinking();
+    showStudioHelp({
+      id: "manage-relations",
+      text: "Click a skill, then the skill it depends on, to add a relation. Click the × on an arrow to remove it. Click away or Escape to cancel.",
+    });
+  } else {
+    hideStudioHelp();
+    if (linkingFromPath) {
+      clearLinking();
+    }
   }
   renderGrids();
 }

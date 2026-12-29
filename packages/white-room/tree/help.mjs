@@ -130,7 +130,7 @@ export function mountStudioHelpCard() {
   mute.id = "studio-help-mute-btn";
   mute.type = "button";
   mute.className = "self-start font-label text-label-sm text-primary hover:underline bg-transparent border-0 p-0";
-  mute.textContent = "Don't show again";
+  mute.textContent = "Hide help";
   mute.addEventListener("click", () => {
     muteCurrent();
   });

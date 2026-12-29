@@ -15,9 +15,11 @@ import {
 import { createFsMetadataRepository } from "./fs-metadata-repository.mjs";
 import {
   acknowledgeMemory,
+  applyClearTags,
   applySkillCategoryOp,
   applySkillScoreOp,
   applySkillTagOp,
+  clearDependencies,
   createCategory,
   createDependency,
   createTag,
@@ -225,9 +227,11 @@ async function handleMemory(request, response, context, kind) {
       ? await acknowledgeMemory(synced.repository, kind, synced.items, synced.projectId, command.id)
       : command.op === "addTag" || command.op === "removeTag"
         ? await applySkillTagOp(synced.repository, synced.items, synced.projectId, command)
-        : command.op === "setCategory" || command.op === "clearCategory"
-          ? await applySkillCategoryOp(synced.repository, synced.items, synced.projectId, command)
-          : await applySkillScoreOp(synced.repository, synced.items, synced.projectId, command);
+        : command.op === "clearTags"
+          ? await applyClearTags(synced.repository, synced.items, synced.projectId, command)
+          : command.op === "setCategory" || command.op === "clearCategory"
+            ? await applySkillCategoryOp(synced.repository, synced.items, synced.projectId, command)
+            : await applySkillScoreOp(synced.repository, synced.items, synced.projectId, command);
   if (result.kind === "missing") {
     throw new HttpError(404, "Not found");
   }
@@ -364,7 +368,9 @@ async function handleDependencies(request, response, context) {
           command.fromId,
           command.toId,
         )
-      : await deleteDependency(synced.repository, synced.projectId, command.id);
+      : command.op === "clearDependencies"
+        ? await clearDependencies(synced.repository, synced.projectId, command.skillId ?? null)
+        : await deleteDependency(synced.repository, synced.projectId, command.id);
   if (result.kind === "invalid") {
     throw new HttpError(400, "Invalid memory patch");
   }

@@ -116,6 +116,9 @@ html.dark .studio-select {
 #relation-toast-check {
   color: var(--color-success);
 }
+#relation-toast-trash {
+  color: var(--color-error);
+}
 .studio-icon {
   display: inline-block;
   width: 1em;

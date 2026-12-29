@@ -459,6 +459,8 @@ test("GET / is the Skills map chrome", async () => {
     assert.match(response.body, /id="relation-toast-text"/);
     assert.match(response.body, /id="relation-toast-check"/);
     assert.match(response.body, /id="relation-toast-check"[^>]*check\.svg/);
+    assert.match(response.body, /id="relation-toast-trash"/);
+    assert.match(response.body, /id="relation-toast-trash"[^>]*trash\.svg/);
     assert.match(response.body, /id="add-relation-panel"/);
     assert.match(response.body, /add-relation-panel-inner/);
     assert.match(response.body, /id="heading-add-relation"/);
@@ -556,6 +558,12 @@ test("skills and rules pages fetch memory and omit node:fs", () => {
   assert.match(skillsMap, /createCategory/);
   assert.match(skillsMap, /createDependency/);
   assert.match(skillsMap, /deleteDependency/);
+  assert.match(
+    skillsMap,
+    /if \(!response\.ok\) \{\s*await throwHttpError\(response\);\s*\}\s*dependencyRecords = dependencyRecords.filter/,
+  );
+  assert.match(skillsMap, /if \(showDeleteHits && edge\.id\)/);
+  assert.equal(skillsMap.includes("if (!previewOnly && showDeleteHits"), false);
   assert.match(skillsMap, /Remove relation/);
   assert.match(skillsMap, /w-4 h-4 p-0/);
   assert.equal(skillsMap.includes("w-5 h-5"), false);
@@ -573,6 +581,8 @@ test("skills and rules pages fetch memory and omit node:fs", () => {
   assert.match(skillsMap, /no longer depends on/);
   assert.match(skillsMap, /relation-toast-text/);
   assert.match(skillsMap, /relation-toast-check/);
+  assert.match(skillsMap, /relation-toast-trash/);
+  assert.match(skillsMap, /relationToastTrash\.hidden = !removed/);
   assert.equal(skillsMap.includes("[${fromName}]"), false);
   assert.equal(skillsMap.includes("updateCategory"), false);
   assert.match(skillsMap, /deleteCategory/);
@@ -606,6 +616,8 @@ test("skills and rules pages fetch memory and omit node:fs", () => {
   assert.match(skillsMap, /harness_studio_relation_agent_prompt_hidden/);
   assert.match(skillsMap, /showStudioHelp/);
   assert.match(skillsMap, /Drag a skill onto a category column/);
+  assert.match(skillsMap, /id: "manage-relations"/);
+  assert.match(skillsMap, /Click a skill, then the skill it depends on/);
   assert.match(
     skillsMap,
     /function drawDependencyEdges\(previewOnly = false\) \{\s*if \(\s*isAddCategoryPanelOpen\(\) \|\|\s*categoryPanelAnimating\s*\)/,
@@ -620,7 +632,8 @@ test("skills and rules pages fetch memory and omit node:fs", () => {
   const help = readFileSync(path.join(shippedStudio, "help.mjs"), "utf8");
   assert.match(chrome, /mountStudioHelpCard/);
   assert.match(help, /studio-help-card/);
-  assert.match(help, /Don't show again/);
+  assert.match(help, /Hide help/);
+  assert.equal(help.includes("Don't show again"), false);
   assert.match(help, /harness_studio_help_enabled/);
   assert.match(help, /harness_studio_help_dismissed/);
   assert.equal(help.includes("harness_studio_help_session"), false);
@@ -948,11 +961,55 @@ test("GET /settings.html is the Settings chrome", async () => {
     assert.match(response.body, /id="appearance-cycle"/);
     assert.match(response.body, /id="help-enabled-checkbox"/);
     assert.match(response.body, /Show help cards/);
+    assert.match(response.body, /Repository config/);
+    assert.match(response.body, /Crucible config/);
+    assert.match(response.body, />Sources</);
+    assert.match(response.body, />Metadata</);
+    assert.match(response.body, /Stored metadata from/);
+    assert.match(response.body, /Delete usage &amp; scores/);
+    assert.match(response.body, /Delete categories/);
+    assert.match(response.body, /Delete relations/);
+    assert.match(response.body, /Delete tags/);
+    assert.match(response.body, /id="reset-scores-skill"/);
+    assert.match(response.body, /id="reset-scores-btn"/);
+    assert.match(response.body, /id="metadata-stats"/);
+    assert.match(response.body, /id="metadata-warning"/);
+    assert.match(response.body, /\/icons\/heart\.svg/);
+    assert.match(response.body, /\/icons\/numbers\.svg/);
+    assert.match(response.body, /\/icons\/category\.svg/);
+    assert.match(response.body, /\/icons\/affiliate\.svg/);
+    assert.match(response.body, /\/icons\/tag\.svg/);
+    assert.equal(response.body.includes("id=\"ws-form-title\""), false);
+    assert.ok(
+      response.body.indexOf("Repository config") < response.body.indexOf("Crucible config") &&
+        response.body.indexOf("Sources") < response.body.indexOf("Metadata") &&
+        response.body.indexOf("Metadata") < response.body.indexOf('id="remove-linked"') &&
+        response.body.indexOf('id="remove-linked"') < response.body.indexOf(">Save<"),
+    );
+    assert.match(response.body, /lg:grid-cols-2/);
+    assert.match(response.body, /<option value="all">All<\/option>/);
     assert.equal(response.body.includes("id=\"source-list\""), false);
     assert.equal(/[áéíóúñÁÉÍÓÚÑ]/.test(response.body), false);
   } finally {
     rmSync(project, { recursive: true, force: true });
   }
+});
+
+test("settings page can reset skill scores with double confirmation", () => {
+  const script = readFileSync(path.join(shippedStudio, "settings.js"), "utf8");
+  assert.match(script, /\/api\/memory\/skills/);
+  assert.match(script, /"clearScores"/);
+  assert.match(script, /=== "all"/);
+  assert.match(script, /Delete usage & scores/);
+  assert.match(script, /Confirm/);
+  assert.equal(script.includes("Sure?"), false);
+  assert.match(script, /clearTags/);
+  assert.match(script, /clearDependencies/);
+  assert.match(script, /metadata-warning/);
+  assert.match(script, /reset-scores-btn/);
+  assert.match(script, /reset-scores-skill/);
+  assert.match(script, /kind === "user"/);
+  assert.match(script, /localeCompare/);
 });
 
 async function withStudio(
@@ -1624,6 +1681,161 @@ test("PATCH removeLastScore pops the last score and empty list is 409", async ()
       });
       assert.equal(empty.status, 409);
       assert.deepEqual(memoryEnvelope(project, "skills").records[minted.id].scores, []);
+    });
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("PATCH clearScores empties one skill even when already empty", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "wr-memory-http-"));
+  try {
+    writeKitOverlay(project);
+    writeFile(project, "kit/skills/ops/lantern/SKILL.md", LANTERN_SKILL);
+    writeFile(project, "kit/skills/ops/beacon/SKILL.md", LANTERN_SKILL);
+    await withStudio(project, async (request) => {
+      const records = JSON.parse((await request("/api/memory/skills")).body).records;
+      const lantern = records.find((record: { locator: string }) => record.locator.includes("lantern"));
+      const beacon = records.find((record: { locator: string }) => record.locator.includes("beacon"));
+      await request("/api/memory/skills", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: lantern.id, op: "appendScore", value: 4 }),
+      });
+      await request("/api/memory/skills", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: beacon.id, op: "appendScore", value: 2 }),
+      });
+      const cleared = await request("/api/memory/skills", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: lantern.id, op: "clearScores" }),
+      });
+      assert.equal(cleared.status, 200);
+      assert.deepEqual(JSON.parse(cleared.body).scores, []);
+      const envelope = memoryEnvelope(project, "skills");
+      assert.deepEqual(envelope.records[lantern.id].scores, []);
+      assert.deepEqual(envelope.records[beacon.id].scores, [2]);
+      const again = await request("/api/memory/skills", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: lantern.id, op: "clearScores" }),
+      });
+      assert.equal(again.status, 200);
+      assert.deepEqual(JSON.parse(again.body).scores, []);
+    });
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("PATCH clearScores without id empties every live skill", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "wr-memory-http-"));
+  try {
+    writeKitOverlay(project);
+    writeFile(project, "kit/skills/ops/lantern/SKILL.md", LANTERN_SKILL);
+    writeFile(project, "kit/skills/ops/beacon/SKILL.md", LANTERN_SKILL);
+    await withStudio(project, async (request) => {
+      const records = JSON.parse((await request("/api/memory/skills")).body).records;
+      for (const record of records) {
+        await request("/api/memory/skills", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: record.id, op: "appendScore", value: 5 }),
+        });
+      }
+      const cleared = await request("/api/memory/skills", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ op: "clearScores" }),
+      });
+      assert.equal(cleared.status, 200);
+      const envelope = memoryEnvelope(project, "skills");
+      for (const record of records) {
+        assert.deepEqual(envelope.records[record.id].scores, []);
+      }
+    });
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("PATCH clearCategory, clearTags, and clearDependencies wipe selection or all live skills", async () => {
+  const project = mkdtempSync(path.join(tmpdir(), "wr-memory-http-"));
+  try {
+    writeKitOverlay(project);
+    writeFile(project, "kit/skills/ops/lantern/SKILL.md", LANTERN_SKILL);
+    writeFile(project, "kit/skills/ops/beacon/SKILL.md", LANTERN_SKILL);
+    await withStudio(project, async (request) => {
+      const records = JSON.parse((await request("/api/memory/skills")).body).records;
+      const lantern = records.find((record: { locator: string }) => record.locator.includes("lantern"));
+      const beacon = records.find((record: { locator: string }) => record.locator.includes("beacon"));
+      const category = JSON.parse(
+        (
+          await request("/api/memory/categories", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ op: "createCategory", label: "ops" }),
+          })
+        ).body,
+      );
+      const tag = JSON.parse(
+        (
+          await request("/api/memory/tags", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ op: "createTag", label: "core" }),
+          })
+        ).body,
+      );
+      for (const skill of [lantern, beacon]) {
+        await request("/api/memory/skills", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: skill.id, op: "setCategory", categoryId: category.id }),
+        });
+        await request("/api/memory/skills", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: skill.id, op: "addTag", tagId: tag.id }),
+        });
+      }
+      await request("/api/memory/dependencies", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ op: "createDependency", fromId: lantern.id, toId: beacon.id }),
+      });
+      const oneTag = await request("/api/memory/skills", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: lantern.id, op: "clearTags" }),
+      });
+      assert.equal(oneTag.status, 200);
+      assert.deepEqual(JSON.parse(oneTag.body).tagIds, []);
+      assert.deepEqual(memoryEnvelope(project, "skills").records[beacon.id].tagIds, [tag.id]);
+      const allCats = await request("/api/memory/skills", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ op: "clearCategory" }),
+      });
+      assert.equal(allCats.status, 200);
+      assert.equal(memoryEnvelope(project, "skills").records[lantern.id].categoryId, null);
+      assert.equal(memoryEnvelope(project, "skills").records[beacon.id].categoryId, null);
+      const allTags = await request("/api/memory/skills", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ op: "clearTags" }),
+      });
+      assert.equal(allTags.status, 200);
+      assert.deepEqual(memoryEnvelope(project, "skills").records[beacon.id].tagIds, []);
+      const clearedEdges = await request("/api/memory/dependencies", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ op: "clearDependencies", skillId: lantern.id }),
+      });
+      assert.equal(clearedEdges.status, 200);
+      assert.equal(Object.keys(memoryEnvelope(project, "dependencies").records).length, 0);
     });
   } finally {
     rmSync(project, { recursive: true, force: true });
