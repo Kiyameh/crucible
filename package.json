@@ -1,16 +1,19 @@
 {
   "name": "@kiyameh/crucible-workspace",
   "private": true,
-  "description": "Crucible workspace: CLI, Harness, and White Room.",
+  "description": "Crucible workspace: CLI, Harness, White Room, and docs site.",
   "workspaces": [
     "packages/cli",
     "packages/harness",
-    "packages/white-room"
+    "packages/white-room",
+    "packages/web"
   ],
   "scripts": {
     "prepare": "npm --prefix packages/cli install && npm --prefix packages/white-room install",
     "test": "npm --prefix packages/cli test && npm --prefix packages/white-room test",
-    "typecheck": "npm --prefix packages/cli run typecheck && npm --prefix packages/white-room run typecheck"
+    "typecheck": "npm --prefix packages/cli run typecheck && npm --prefix packages/white-room run typecheck",
+    "web": "npm --prefix packages/web run dev",
+    "web:build": "npm --prefix packages/web run build"
   },
   "engines": {
     "node": ">=20"
