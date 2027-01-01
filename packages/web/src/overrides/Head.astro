@@ -1,0 +1,28 @@
+---
+import Default from '@astrojs/starlight/components/Head.astro';
+import ogCli from '../assets/og-cli.jpeg';
+import ogHarness from '../assets/og-harness.jpeg';
+import ogHome from '../assets/og-home.jpeg';
+import ogWhiteRoom from '../assets/og-white-room.jpeg';
+
+const pathname = Astro.url.pathname;
+const og = pathname.startsWith('/cli')
+	? ogCli
+	: pathname.startsWith('/harness')
+		? ogHarness
+		: pathname.startsWith('/white-room')
+			? ogWhiteRoom
+			: ogHome;
+const origin = Astro.site ?? Astro.url.origin;
+const ogUrl = new URL(og.src, origin).href;
+---
+
+<Default />
+<meta property="og:image" content={ogUrl} />
+<meta name="twitter:image" content={ogUrl} />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+<script>
+	document.querySelectorAll('.expressive-code .frame.is-terminal .ec-line .code > span:first-child').forEach((token) => {
+		if (token.textContent === 'npx') token.classList.add('token-npx');
+	});
+</script>

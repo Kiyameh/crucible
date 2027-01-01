@@ -1,0 +1,107 @@
+---
+import { Image } from 'astro:assets';
+import { LinkButton } from '@astrojs/starlight/components';
+import ProductCards from '../components/ProductCards.astro';
+import imagotipo from '../assets/imagotipo.svg';
+import imagotipoDark from '../assets/imagotipo-dark.svg';
+
+const PAGE_TITLE_ID = '_top';
+
+const { data } = Astro.locals.starlightRoute.entry;
+const { title = data.title, tagline, image, actions = [] } = data.hero || {};
+
+const pathname = Astro.url.pathname;
+const isHome = pathname === '/' || pathname === '';
+const isNotFound =
+	Astro.locals.starlightRoute.entry.id === '404' ||
+	Astro.locals.starlightRoute.entry.id.endsWith('/404');
+
+const BANNER_WIDTHS = [800, 1200, 1600, 2400];
+const BANNER_SIZES = '(min-width: 72rem) 72rem, 100vw';
+
+const alt = image?.alt || '';
+const darkBanner = image && 'file' in image ? image.file : image && 'dark' in image ? image.dark : undefined;
+const lightBanner = image && 'file' in image ? image.file : image && 'light' in image ? image.light : undefined;
+const dualBanners = Boolean(darkBanner && lightBanner && darkBanner !== lightBanner);
+---
+
+<div class:list={['hero', { 'hero-home': isHome, 'hero-404': isNotFound }]}>
+	{
+		isNotFound ? (
+			<>
+				<img
+					class="hero-404-mark light:sl-hidden print:hidden"
+					src={imagotipoDark.src}
+					alt=""
+					width={imagotipoDark.width}
+					height={imagotipoDark.height}
+				/>
+				<img
+					class="hero-404-mark dark:sl-hidden print:block"
+					src={imagotipo.src}
+					alt=""
+					width={imagotipo.width}
+					height={imagotipo.height}
+				/>
+				<p class="hero-404-badge">ERROR 404</p>
+			</>
+		) : darkBanner || lightBanner ? (
+			<div class="hero-banner-frame">
+				{darkBanner ? (
+					<div class:list={dualBanners ? ['hero-banner-slot', 'light:sl-hidden', 'print:hidden'] : 'hero-banner-slot'}>
+						<Image
+							src={darkBanner}
+							{alt}
+							widths={BANNER_WIDTHS}
+							sizes={BANNER_SIZES}
+							loading="eager"
+							fetchpriority="high"
+							decoding="async"
+							class="hero-banner"
+						/>
+					</div>
+				) : null}
+				{dualBanners && lightBanner ? (
+					<div class="hero-banner-slot dark:sl-hidden print:block">
+						<Image
+							src={lightBanner}
+							{alt}
+							widths={BANNER_WIDTHS}
+							sizes={BANNER_SIZES}
+							loading="eager"
+							decoding="async"
+							class="hero-banner"
+						/>
+					</div>
+				) : null}
+			</div>
+		) : null
+	}
+	<div class="sl-flex stack">
+		<div class="sl-flex copy">
+			<h1 id={PAGE_TITLE_ID} data-page-title set:html={title} />
+			{tagline ? <div class="tagline" set:html={tagline} /> : null}
+		</div>
+		{
+			actions.length > 0 ? (
+				<div class="sl-flex actions">
+					{actions.map(
+						({
+							attrs: { class: className, ...attrs } = {},
+							icon,
+							link: href,
+							text,
+							variant,
+						}) => (
+							<LinkButton {href} {variant} icon={icon?.name} class:list={[className]} {...attrs}>
+								{text}
+								{icon?.html ? <Fragment set:html={icon.html} /> : null}
+							</LinkButton>
+						),
+					)}
+				</div>
+			) : null
+		}
+	</div>
+	{isHome ? <ProductCards /> : null}
+</div>

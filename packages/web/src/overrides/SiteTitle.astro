@@ -1,0 +1,134 @@
+---
+import logoDark from '../assets/logo-dark.svg';
+import logoLight from '../assets/logo-light.svg';
+
+const { siteTitle } = Astro.locals.starlightRoute;
+const { topics } = Astro.locals.starlightSidebarTopics;
+const pathname = Astro.url.pathname;
+const isHome = pathname === '/' || pathname === '';
+
+function isProductCurrent(link: string, isCurrent: boolean): boolean {
+	if (isCurrent) return true;
+	const prefix = link.endsWith('/') ? link : `${link}/`;
+	if (pathname === link) return true;
+	if (pathname === prefix.slice(0, -1)) return true;
+	return pathname.startsWith(prefix);
+}
+---
+
+<div class="site-brand">
+	<a href="/" class="site-title sl-flex" aria-current={isHome ? 'page' : undefined}>
+		<img class="light:sl-hidden print:hidden" src={logoDark.src} alt="" width={logoDark.width} height={logoDark.height} />
+		<img class="dark:sl-hidden print:block" src={logoLight.src} alt="" width={logoLight.width} height={logoLight.height} />
+		<span class="sr-only" translate="no">{siteTitle}</span>
+	</a>
+	<nav aria-label="Products">
+		<ul>
+			{
+				topics.map((topic) => (
+					<li>
+						<a
+							href={topic.link}
+							aria-current={isProductCurrent(topic.link, topic.isCurrent) ? 'page' : undefined}
+						>
+							{topic.label}
+						</a>
+					</li>
+				))
+			}
+			<li>
+				<span class="product-soon">
+					Extension
+					<span class="product-soon-badge">Soon</span>
+				</span>
+			</li>
+		</ul>
+	</nav>
+</div>
+
+<style>
+	.site-brand {
+		align-items: center;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.75rem 2rem;
+		min-width: 0;
+	}
+
+	.site-title {
+		align-items: center;
+		color: var(--crucible-on-surface);
+		font-size: var(--sl-text-h4);
+		font-weight: 600;
+		gap: var(--sl-nav-gap);
+		min-width: 0;
+		text-decoration: none;
+		white-space: nowrap;
+	}
+
+	.site-title img {
+		height: 2rem;
+		max-width: 9.5rem;
+		object-fit: contain;
+		object-position: 0 50%;
+		width: auto;
+	}
+
+	nav ul {
+		align-items: center;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.25rem 1rem;
+		list-style: none;
+		margin: 0;
+		padding: 0;
+	}
+
+	nav a {
+		color: var(--crucible-on-surface-variant);
+		font-size: 0.875rem;
+		font-weight: 500;
+		line-height: 1.25rem;
+		text-decoration: none;
+		transition: color var(--crucible-motion-state);
+	}
+
+	nav a:hover {
+		color: var(--crucible-on-surface);
+	}
+
+	nav a[aria-current='page'] {
+		color: var(--crucible-primary);
+	}
+
+	.site-title:focus-visible,
+	nav a:focus-visible {
+		border-radius: var(--crucible-radius-sm);
+		outline: 2px solid var(--crucible-focus);
+		outline-offset: 2px;
+	}
+
+	.product-soon {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.375rem;
+		color: var(--crucible-on-surface-variant);
+		font-size: 0.875rem;
+		font-weight: 500;
+		line-height: 1.25rem;
+		opacity: 0.55;
+		cursor: default;
+	}
+
+	.product-soon-badge {
+		display: inline-flex;
+		align-items: center;
+		padding: 0.0625rem 0.375rem;
+		border: 1px solid var(--crucible-outline);
+		border-radius: var(--crucible-radius-sm);
+		font-size: 0.6875rem;
+		font-weight: 600;
+		letter-spacing: 0.02em;
+		line-height: 1rem;
+	}
+</style>

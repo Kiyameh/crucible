@@ -1,0 +1,67 @@
+---
+import markCli from '../assets/mark-cli.svg';
+import markCliDark from '../assets/mark-cli-dark.svg';
+import markHarness from '../assets/mark-harness.svg';
+import markHarnessDark from '../assets/mark-harness-dark.svg';
+import markWhiteRoom from '../assets/mark-white-room.svg';
+import markWhiteRoomDark from '../assets/mark-white-room-dark.svg';
+
+const products = [
+	{
+		title: 'Crucible CLI',
+		href: '/cli/',
+		body: 'Installs, updates, removes, and proposes the harness into any repo.',
+		packageName: '@kiyameh/crucible-cli',
+		mark: markCli,
+		markDark: markCliDark,
+	},
+	{
+		title: 'Harness',
+		href: '/harness/',
+		body: 'Structured skills, rules, and context docs that the AI agent reads.',
+		packageName: '@kiyameh/crucible-harness',
+		mark: markHarness,
+		markDark: markHarnessDark,
+	},
+	{
+		title: 'White Room',
+		href: '/white-room/',
+		body: 'Local web dashboard that inspects the harness in .crucible/.',
+		packageName: '@kiyameh/crucible-white-room',
+		mark: markWhiteRoom,
+		markDark: markWhiteRoomDark,
+	},
+];
+---
+
+<section class="product-cards" aria-label="Products">
+	{
+		products.map((product) => (
+			<a class="product-card" href={product.href}>
+				<div>
+					<div class="product-card-head">
+						<span class="product-card-title">{product.title}</span>
+						<span class="product-card-mark">
+							<img
+								class="light:sl-hidden print:hidden"
+								src={product.markDark.src}
+								alt=""
+								width={product.markDark.width}
+								height={product.markDark.height}
+							/>
+							<img
+								class="dark:sl-hidden print:block"
+								src={product.mark.src}
+								alt=""
+								width={product.mark.width}
+								height={product.mark.height}
+							/>
+						</span>
+					</div>
+					<p class="product-card-body">{product.body}</p>
+				</div>
+				<span class="product-card-package">{product.packageName}</span>
+			</a>
+		))
+	}
+</section>
