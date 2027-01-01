@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "activeProjectId": "host",
+  "projects": [
+    {
+      "id": "host",
+      "kind": "host",
+      "label": "crucible",
+      "profile": "cursor",
+      "skillsRoot": ".cursor/skills",
+      "rulesRoot": ".cursor/rules",
+      "docsRoot": "docs",
+      "skillsLayout": "nested"
+    },
+    {
+      "id": "user",
+      "kind": "user",
+      "label": "User",
+      "profile": "cursor",
+      "skillsRoot": "skills",
+      "rulesRoot": "rules",
+      "docsRoot": "docs",
+      "skillsLayout": "nested",
+      "root": "/Users/andonigallardo/.cursor"
+    }
+  ]
+}

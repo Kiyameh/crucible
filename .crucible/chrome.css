@@ -1,0 +1,144 @@
+:root {
+  --color-rating: #fc0867;
+  --color-rating-container: #ffe0eb;
+  --color-on-rating-container: #8b0438;
+  --color-primary: #fc0867;
+  --color-on-primary: #ffffff;
+  --color-primary-container: #c00652;
+  --color-on-primary-container: #ffd6e5;
+  --color-secondary: #ac3400;
+  --color-on-secondary: #ffffff;
+  --color-secondary-container: #fd6b36;
+  --color-on-secondary-container: #5d1900;
+  --color-tertiary: #7f4025;
+  --color-on-tertiary: #ffffff;
+  --color-tertiary-container: #9c573a;
+  --color-on-tertiary-container: #ffe5db;
+  --color-error: #ba1a1a;
+  --color-on-error: #ffffff;
+  --color-error-container: #ffdad6;
+  --color-on-error-container: #93000a;
+  --color-background: #fbf9f6;
+  --color-on-background: #1b1c1a;
+  --color-surface: #fbf9f6;
+  --color-surface-dim: #dbdad7;
+  --color-surface-bright: #fbf9f6;
+  --color-surface-container-lowest: #ffffff;
+  --color-surface-container-low: #f5f3f0;
+  --color-surface-container: #efeeeb;
+  --color-surface-container-high: #eae8e5;
+  --color-surface-container-highest: #e4e2df;
+  --color-on-surface: #1b1c1a;
+  --color-surface-variant: #e8dde1;
+  --color-on-surface-variant: #4a3e42;
+  --color-outline: #796e72;
+  --color-outline-variant: #c9bdc1;
+  --color-inverse-surface: #30312f;
+  --color-inverse-on-surface: #f2f0ed;
+  --color-inverse-primary: #ff8ab4;
+  --edge-depends: #ac3400;
+  --edge-used: #fc0867;
+  --edge-idle: #bdc9c6;
+}
+html.dark {
+  --color-primary: #ff8ab4;
+  --color-on-primary: #6b0030;
+  --color-primary-container: #c00652;
+  --color-on-primary-container: #ffd6e5;
+  --color-secondary: #ffb59d;
+  --color-on-secondary: #5d1800;
+  --color-secondary-container: #b43700;
+  --color-on-secondary-container: #ffd8cc;
+  --color-tertiary: #ffb598;
+  --color-on-tertiary: #552007;
+  --color-tertiary-container: #9c573a;
+  --color-on-tertiary-container: #ffe5db;
+  --color-error: #ffb4ab;
+  --color-on-error: #690005;
+  --color-error-container: #93000a;
+  --color-on-error-container: #ffdad6;
+  --color-background: #131412;
+  --color-on-background: #e4e2df;
+  --color-surface: #131412;
+  --color-surface-dim: #131412;
+  --color-surface-bright: #393938;
+  --color-surface-container-lowest: #0e0e0d;
+  --color-surface-container-low: #1b1c1a;
+  --color-surface-container: #1f201e;
+  --color-surface-container-high: #2a2a28;
+  --color-surface-container-highest: #343533;
+  --color-on-surface: #e4e2df;
+  --color-surface-variant: #4a3e42;
+  --color-on-surface-variant: #c9bdc1;
+  --color-outline: #93888b;
+  --color-outline-variant: #4a3e42;
+  --color-inverse-surface: #e4e2df;
+  --color-inverse-on-surface: #30312f;
+  --color-inverse-primary: #c00652;
+  --edge-depends: #ffb59d;
+  --edge-used: #ff8ab4;
+  --edge-idle: #4a3e42;
+}
+[hidden] { display: none !important; }
+.studio-logotipo {
+  display: block;
+  width: auto;
+  height: 2.25rem;
+  max-width: 100%;
+  color: inherit;
+}
+.studio-select {
+  appearance: none;
+  -webkit-appearance: none;
+  box-sizing: border-box;
+  width: 100%;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M2.5 4.5L6 8l3.5-3.5' stroke='%234a3e42' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 12px;
+  padding-inline: 12px 32px;
+}
+html.dark .studio-select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M2.5 4.5L6 8l3.5-3.5' stroke='%23c9bdc1' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+.studio-icon {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  flex-shrink: 0;
+  vertical-align: middle;
+  background-color: currentColor;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+}
+.skill-card {
+  transition: opacity 120ms ease-out, border-color 120ms ease-out, box-shadow 120ms ease-out;
+}
+.rule-card {
+  transition: border-color 120ms ease-out, background-color 120ms ease-out;
+}
+.doc-item {
+  transition: border-color 120ms ease-out, background-color 120ms ease-out;
+}
+.studio-md h1, .studio-md h2, .studio-md h3, .studio-md h4 {
+  font-family: var(--font-headline, inherit);
+  margin: 0.75em 0 0.35em;
+}
+.studio-md p, .studio-md li {
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.studio-md pre, .studio-md code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.8rem;
+}
+.dep-path {
+  transition: opacity 120ms ease-out, stroke-width 120ms ease-out, stroke 120ms ease-out;
+}
+#skill-tooltip {
+  transition: opacity 180ms cubic-bezier(0.2, 0, 0, 1), transform 180ms cubic-bezier(0.2, 0, 0, 1);
+}
