@@ -18,6 +18,7 @@ test("repo root package.json is a private workspace without a product bin", () =
     "packages/cli",
     "packages/harness",
     "packages/white-room",
+    "packages/web",
   ]);
   assert.equal(manifest.workspaces.includes("packages/client"), false);
   assert.equal(manifest.files, undefined);

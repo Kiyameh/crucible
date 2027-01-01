@@ -1,6 +1,6 @@
 # @kiyameh/crucible-cli
 
-v0.2.1 · MIT · Node 20+ · bin `crucible-cli`
+v0.2.2 · MIT · Node 20+ · bin `crucible-cli`
 
 Crucible CLI installs, updates, removes, and proposes changes to the agent harness. The harness contains skills, rules, and `docs/context`. The CLI copies that content into a project and leaves an inventory in `crucible-lock.json`.
 
